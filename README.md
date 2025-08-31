@@ -83,20 +83,29 @@ Para rodar em dispositivos móveis, utilize o **Expo Go**.
   <tr>
     <td align="center">
       <a href="https://github.com/lessaconstant">
-        <img src="https://github.com/lessaconstant.png" width="100px;" alt="Foto do Lucas Lessa"/><br>
+        <img src="https://github.com/lessaconstant.png" width="100px;" alt="Lucas Lessa"/><br>
         <sub><b>Lucas Lessa</b></sub>
       </a>
       <br/>
-      📎 <a href="https://www.linkedin.com/in/constant-lucas/">LinkedIn</a>
+      <a href="https://github.com/lessaconstant">
+        <img src="https://cdn-icons-png.flaticon.com/16/25/25231.png" width="16px" alt="GitHub"/> GitHub
+      </a> | 
+      <a href="https://www.linkedin.com/in/constant-lucas/">
+        <img src="https://cdn-icons-png.flaticon.com/16/174/174857.png" width="16px" alt="LinkedIn"/> LinkedIn
+      </a>
     </td>
     <td align="center">
       <a href="https://github.com/New-Masster">
-        <img src="https://github.com/New-Masster.png" width="100px;" alt="Foto do Rogério Oliveira"/><br>
+        <img src="https://github.com/New-Masster.png" width="100px;" alt="Rogério Oliveira"/><br>
         <sub><b>Rogério Oliveira</b></sub>
       </a>
       <br/>
-      📎 <a href="https://www.linkedin.com/in/rogério-oliveira-0b656339/">LinkedIn</a>
+      <a href="https://github.com/New-Masster">
+        <img src="https://cdn-icons-png.flaticon.com/16/25/25231.png" width="16px" alt="GitHub"/> GitHub
+      </a> | 
+      <a href="https://www.linkedin.com/in/rogério-oliveira-0b656339/">
+        <img src="https://cdn-icons-png.flaticon.com/16/174/174857.png" width="16px" alt="LinkedIn"/> LinkedIn
+      </a>
     </td>
   </tr>
 </table>
-
