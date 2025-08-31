@@ -82,9 +82,9 @@ Para rodar em dispositivos móveis, utilize o **Expo Go**.
 <table>
   <tr>
     <td align="center">
-      <a href="https://github.com/lessaconstant">
+      <a >
         <img src="https://github.com/lessaconstant.png" width="100px;" alt="Lucas Lessa"/><br>
-        <sub><b>Lucas Lessa</b></sub>
+        <span style="font-size:18px; font-weight:bold;">Lucas Lessa</span>
       </a>
       <br/>
       <a href="https://github.com/lessaconstant">
@@ -95,9 +95,9 @@ Para rodar em dispositivos móveis, utilize o **Expo Go**.
       </a>
     </td>
     <td align="center">
-      <a href="https://github.com/New-Masster">
+      <a >
         <img src="https://github.com/New-Masster.png" width="100px;" alt="Rogério Oliveira"/><br>
-        <sub><b>Rogério Oliveira</b></sub>
+        <span style="font-size:18px; font-weight:bold;">Rogério Oliveira</b></span>
       </a>
       <br/>
       <a href="https://github.com/New-Masster">
