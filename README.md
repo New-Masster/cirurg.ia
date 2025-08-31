@@ -1,6 +1,6 @@
 # 📌 Cirurg.IA  
 
-**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar instrumentos cirúrgicas a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer **recursos 3D interativos** e **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.  
+**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar instrumentos cirúrgicos a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer  **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.  
 
 ---
 
