@@ -1,6 +1,6 @@
 # 📌 Cirurg.IA  
 
-**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar pinças cirúrgicas a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer **recursos 3D interativos** e **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.  
+**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar instrumentos cirúrgicas a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer **recursos 3D interativos** e **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.  
 
 ---
 
@@ -11,9 +11,8 @@ Facilitar o ensino e aprendizado em saúde por meio de uma ferramenta digital in
 
 ## ⚙️ Funcionalidades  
 - 📷 Upload de imagens via câmera ou galeria  
-- 🔍 Identificação automática de pinças cirúrgicas  
-- 🧾 Exibição de nome científico, popular e função da pinça  
-- 🖼️ Visualização 3D dos instrumentais  
+- 🔍 Identificação automática de instrumentos cirúrgicas  
+- 🧾 Exibição de nome científico, popular e função do instrumento 
 - 📝 Quizzes interativos para fixação do conteúdo  
 - 📊 Histórico de desempenho e estatísticas de aprendizado  
 - 👤 Perfis de usuário (Aluno, Professor, Administrador)  
@@ -70,7 +69,7 @@ Para rodar em dispositivos móveis, utilize o **Expo Go**.
 ---
 
 # 📈 Resultados Esperados  
-- Acurácia superior a **90%** na identificação das pinças  
+- Acurácia superior a **90%** na identificação dos instrumentos 
 - Aprendizado mais interativo e acessível  
 - Redução de erros em práticas clínicas  
 - Integração entre **saúde, tecnologia e educação**  
