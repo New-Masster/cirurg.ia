@@ -1,52 +1,149 @@
-# 📌 Cirurg.IA  
+# 📌 Cirurg.IA
 
-**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar instrumentos cirúrgicos a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer  **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.  
-
----
-
-## 🎯 Objetivo  
-Facilitar o ensino e aprendizado em saúde por meio de uma ferramenta digital inovadora, que combina **IA, usabilidade pedagógica e metodologias ativas** para promover a prática segura e interativa no reconhecimento de instrumentais cirúrgicos.  
+**Cirurg.IA** é uma aplicação multiplataforma (Android, iOS e Web) que utiliza **Visão Computacional** e **Inteligência Artificial** para identificar instrumentos cirúrgicos a partir de imagens capturadas ou anexadas. A solução exibe **nome científico, nome popular e função**, além de oferecer **quizzes pedagógicos**, apoiando estudantes e profissionais da saúde.
 
 ---
 
-## ⚙️ Funcionalidades  
-- 📷 Upload de imagens via câmera ou galeria  
-- 🔍 Identificação automática de instrumentos cirúrgicas  
-- 🧾 Exibição de nome científico, popular e função do instrumento 
-- 📝 Quizzes interativos para fixação do conteúdo  
-- 📊 Histórico de desempenho e estatísticas de aprendizado  
-- 👤 Perfis de usuário (Aluno, Professor, Administrador)  
-- 🛡️ Controle de acesso com autenticação segura  
+## 🎯 Objetivo
+
+Facilitar o ensino e aprendizado em saúde por meio de uma ferramenta digital inovadora, que combina **IA, usabilidade pedagógica e metodologias ativas** para promover a prática segura e interativa no reconhecimento de instrumentais cirúrgicos.
 
 ---
 
-## 🖥️ Tecnologias Utilizadas  
-- **Frontend Mobile:** React Native + Expo  
-- **Frontend Web:** React.js  
-- **Backend/API:** Node.js + Express  
-- **Banco de Dados:** PostgreSQL / Firebase (a definir)  
-- **IA & Visão Computacional:** TensorFlow / PyTorch + OpenCV  
-- **Autenticação:** JWT + Criptografia de Senhas  
-- **Infraestrutura:** Docker + Cloud Hosting (Heroku/AWS/GCP)  
+## ⚙️ Funcionalidades
+
+- 📷 Upload de imagens via câmera ou galeria
+- 🔍 Identificação automática de instrumentos cirúrgicas
+- 🧾 Exibição de nome científico, popular e função do instrumento
+- 📝 Quizzes interativos para fixação do conteúdo
+- 📊 Histórico de desempenho e estatísticas de aprendizado
+- 👤 Perfis de usuário (Aluno, Professor, Administrador)
+- 🛡️ Controle de acesso com autenticação segura
 
 ---
 
-## 🚀 Instalação e Execução  
+## 🖥️ Tecnologias Utilizadas
 
-```bash
-# Clone este repositório
-git clone https://github.com/usuario/cirurg.ia.git
+- **Frontend Mobile:** React Native + Expo
+- **Frontend Web:** React.js
+- **Backend:** FastAPI
+- **Banco de Dados:** PostgreSQL
+- **Visão Computacional:** TensorFlow / PyTorch + OpenCV
+- **Algoritmo utilizado:**
+- **Autenticação:** JWT + Criptografia de Senhas
+- **Infraestrutura:** Docker
 
-# Acesse a pasta do projeto
-cd cirurg.ia
+---
 
-# Instale as dependências
-npm install
+## 🚀 Como Configurar o Ambiente Local
 
-# Inicie a aplicação
-npm start
-````
+Siga os passos abaixo para clonar o projeto e configurar o ambiente de desenvolvimento em sua máquina.
 
+### 📋 Pré-requisitos
+
+Certifique-se de que os seguintes programas estão instalados em seu sistema:
+
+* **Git**
+* **Node.js (versão 14 ou superior)** e **npm**
+* **PostgreSQL**
+* **Python 3.9+**
+
+### 💻 Configuração em Linux (Pop!\_OS)
+
+1.  **Clone o repositório:**
+    ```bash
+    git clone https://github.com/New-Masster/cirurg.ia.git
+    cd cirurgia-ia
+    ```
+
+2.  **Configure o banco de dados:**
+    ```bash
+    # Acesse o shell do PostgreSQL
+    sudo -u postgres psql
+
+    # Crie o usuário e o banco de dados (substitua 'sua_senha_segura')
+    CREATE USER cirurgia_ia WITH PASSWORD 'sua_senha_segura';
+    CREATE DATABASE cirurgia_db OWNER cirurgia_ia;
+
+    # Saia do shell
+    \q
+    ```
+
+3.  **Configure e rode o Backend (API):**
+    ```bash
+    # Crie e ative um ambiente virtual
+    python -m venv venv
+    source venv/bin/activate
+
+    # Navegue para a pasta do backend
+    cd backend
+
+    # Instale as dependências
+    pip install -r requirements.txt
+    ```
+    * No arquivo `.env`, ajuste a URL de conexão para o seu banco de dados: `DB_URL=postgresql://cirurgia_ia:sua_senha_segura@localhost:5432/cirurgia_db`
+    * Rode o servidor em um terminal separado:
+        ```bash
+        uvicorn main:app --reload
+        ```
+
+4.  **Configure e rode o Frontend Web:**
+    ```bash
+    cd ../frontend-web
+    npm install
+    npm start
+    ```
+
+5.  **Configure e rode o Frontend Mobile:**
+    ```bash
+    cd ../frontend-mobile
+    npm install
+    npx expo start
+    ```
+
+### 💻 Configuração em Windows
+
+1.  **Clone o repositório:**
+    ```bash
+    git clone https://github.com/New-Masster/cirurg.ia.git
+    cd cirurgia-ia
+    ```
+
+2.  **Configure o banco de dados:**
+    * Use o **`pgAdmin`** (instalado com o PostgreSQL) para criar o usuário `cirurgia_ia` e o banco de dados `cirurgia_db`.
+
+3.  **Configure e rode o Backend (API):**
+    * Abra o **Prompt de Comando** ou **PowerShell**.
+    ```bash
+    # Crie e ative um ambiente virtual
+    python -m venv venv
+    .\venv\Scripts\activate
+
+    # Navegue para a pasta do backend
+    cd backend
+
+    # Instale as dependências
+    pip install -r requirements.txt
+    ```
+    * No arquivo `.env`, ajuste a URL de conexão para o seu banco de dados: `DB_URL=postgresql://cirurgia_ia:sua_senha_segura@localhost:5432/cirurgia_db`
+    * Rode o servidor em um terminal separado:
+        ```bash
+        uvicorn main:app --reload
+        ```
+
+4.  **Configure e rode o Frontend Web:**
+    ```bash
+    cd frontend-web
+    npm install
+    npm start
+    ```
+
+5.  **Configure e rode o Frontend Mobile:**
+    ```bash
+    cd frontend-mobile
+    npm install
+    npx expo start
+    ```
 
 # 📱 Execução em Dispositivos Móveis  
 Para rodar em dispositivos móveis, utilize o **Expo Go**.  
