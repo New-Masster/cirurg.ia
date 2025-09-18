@@ -6,6 +6,7 @@ from jose import jwt, JWTError
 from fastapi import HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordBearer
 from . import schemas
+import time
 
 # --- Configuração de Segurança ---
 
@@ -22,6 +23,11 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30  # Tempo de validade do token de acesso em minu
 # Configura o esquema de autenticação OAuth2, que informa ao FastAPI como
 # esperar o token nas requisições (no cabeçalho 'Authorization').
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+
+# Dicionário para armazenar tokens revogados (logout).
+# Futurarmente implementar Redis quando for implementar back end em Docker.
+# A chave é o token e o valor é o timestamp de expiração.
+revoked_tokens = {}
 
 # --- Funções de Segurança de Senha ---
 
@@ -64,6 +70,16 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         detail="Não foi possível validar as credenciais.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    now = time.time()
+    tokens_to_remove = [t for t, exp in revoked_tokens.items() if exp < now]
+    for t in tokens_to_remove:
+        del revoked_tokens[t]
+
+    if token in revoked_tokens:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token revogado. Por favor, faça login novamente.",
+        )
     try:
         # Decodifica o token usando a chave secreta e o algoritmo.
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
