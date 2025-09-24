@@ -50,3 +50,11 @@ class TokenData(BaseModel):
 class ChangePassword(BaseModel):
     old_password: str
     new_password: str
+    
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordCodeRequest(BaseModel):
+    email: str
+    code: str
+    new_password: str
