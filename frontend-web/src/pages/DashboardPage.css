@@ -1,0 +1,43 @@
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  background-color: #f8f9fa; /* Fundo cinza bem claro */
+  text-align: center;
+}
+
+.dashboard-container h1 {
+  color: #5398C5;
+  margin-bottom: 10px;
+}
+
+.dashboard-container p {
+  color: #666;
+  font-size: 1.1rem;
+  margin-bottom: 20px;
+}
+
+.status-box {
+  background-color: #e7f5ff; /* Um azul mais claro */
+  border: 1px solid #5398C5;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 30px;
+}
+
+.logout-button {
+  padding: 10px 20px;
+  background-color: #dc3545; /* Vermelho para o logout */
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background-color 0.3s;
+}
+
+.logout-button:hover {
+  background-color: #c82333;
+}

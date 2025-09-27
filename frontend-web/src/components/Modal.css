@@ -1,0 +1,68 @@
+/* O Fundo Escuro (Backdrop) */
+.modal-backdrop {
+  position: fixed; /* Fixa o modal na janela de visualização */
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6); /* Cor preta com 60% de transparência */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000; /* Garante que fique acima de todos os outros elementos */
+  animation: fadeIn 0.3s ease-out; /* Animação suave */
+}
+
+/* O Conteúdo do Modal (A caixa branca) */
+.modal-content {
+  background: white;
+  padding: 25px;
+  border-radius: 10px;
+  width: 90%;
+  max-width: 450px; /* Tamanho razoável para um pop-up */
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+  transform: translateY(0);
+  animation: slideIn 0.3s ease-out; /* Animação suave */
+}
+
+/* Cabeçalho */
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #eee;
+  padding-bottom: 15px;
+  margin-bottom: 15px;
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #333;
+}
+
+/* Botão de fechar (X) */
+.modal-close-button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #888;
+  padding: 5px;
+  border-radius: 50%;
+  transition: color 0.2s;
+}
+
+.modal-close-button:hover {
+  color: #5398C5; /* Usa a cor da sua marca no hover */
+}
+
+/* Animações (para a abertura e fechamento) */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateY(-50px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
