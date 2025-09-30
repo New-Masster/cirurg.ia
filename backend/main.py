@@ -7,12 +7,22 @@ from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
 from .routers import router_auth, router_users
+from fastapi.middleware.cors import CORSMiddleware
+
 
 # Cria todas as tabelas no banco de dados.
 models.Base.metadata.create_all(bind=engine)
 
 # Cria a instância principal da aplicação FastAPI.
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Ou especifique o domínio do frontend
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Inclui os roteadores na aplicação.
 app.include_router(router_auth.router)

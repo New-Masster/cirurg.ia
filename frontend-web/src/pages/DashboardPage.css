@@ -1,0 +1,119 @@
+
+/* Layout principal */
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #f8f9fa;
+}
+
+/* Barra lateral */
+.sidebar {
+  width: 260px;
+  background: #5398C5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 0 24px 0;
+  box-shadow: 2px 0 16px rgba(83,152,197,0.07);
+}
+
+.user-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 36px;
+}
+
+.user-photo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 2px 12px rgba(83,152,197,0.13);
+  margin-bottom: 12px;
+  background: #fff;
+}
+
+.user-name {
+  color: #fff;
+  font-size: 1.18rem;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(83,152,197,0.13);
+}
+
+.sidebar-nav {
+  width: 100%;
+  margin-bottom: auto;
+}
+.sidebar-nav ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sidebar-nav li {
+  padding: 14px 0 14px 32px;
+  margin-bottom: 10px;
+  color: #4177a6;
+  font-size: 1.08rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  border-left: 4px solid transparent;
+}
+.sidebar-nav li.active, .sidebar-nav li:hover {
+  background: #e7f5ff;
+  color: #5398C5;
+  border-left: 4px solid #5398C5;
+  border-top-left-radius: 25px;
+  border-bottom-left-radius: 25px;
+}
+.sidebar-nav li span {
+  display: block;
+}
+
+.logout-button {
+  margin-top: 32px;
+  padding: 10px 32px;
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1.08rem;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(220,53,69,0.10);
+  transition: background-color 0.3s;
+}
+.logout-button:hover {
+  background-color: #c82333;
+}
+
+/* Conteúdo principal */
+.dashboard-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+.dashboard-main h1 {
+  color: #5398C5;
+  margin-bottom: 10px;
+}
+.dashboard-main p {
+  color: #666;
+  font-size: 1.1rem;
+  margin-bottom: 20px;
+}
+.status-box {
+  background-color: #e7f5ff;
+  border: 1px solid #5398C5;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 30px;
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
+}

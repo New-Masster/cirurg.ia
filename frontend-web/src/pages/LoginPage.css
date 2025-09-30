@@ -1,0 +1,151 @@
+.login-container {
+  display: flex;
+  height: 100vh;
+}
+
+.login-left-panel {
+  flex: 3;
+  background: linear-gradient(135deg, #5398C5 60%, #e7f5ff 100%); /* Gradiente que harmoniza com o fundo da imagem */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  position: relative;
+}
+
+.login-illustration {
+  max-width: 320px;
+  max-height: 60vh;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  box-shadow: 0 4px 32px rgba(83,152,197,0.10);
+  border-radius: 18px;
+  background: transparent;
+}
+
+.login-right-panel {
+  flex: 1;
+  background: #fff;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 32px;
+  box-shadow: 0 8px 32px rgba(83,152,197,0.10);
+  border-radius: 24px;
+  animation: fadeInRight 0.7s cubic-bezier(.77,0,.18,1) both;
+}
+
+@keyframes fadeInRight {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.login-form {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 2px 16px rgba(83,152,197,0.08);
+  padding: 40px 32px;
+  text-align: left;
+  transition: box-shadow 0.3s, transform 0.3s;
+}
+
+.login-form h2 {
+  margin-bottom: 18px;
+  color: #5398C5;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+.login-form p {
+  color: #666;
+  margin-bottom: 32px;
+  font-size: 1.08rem;
+  text-align: center;
+}
+
+.input-group {
+  margin-bottom: 26px;
+  transition: box-shadow 0.2s;
+}
+.input-group.icon-input {
+  background: #f8f9fa;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(83,152,197,0.07);
+  padding: 8px 12px;
+}
+.input-group.icon-input:hover {
+  box-shadow: 0 4px 16px rgba(83,152,197,0.13);
+}
+
+.input-group input {
+  width: 92%;
+  padding: 14px 16px;
+  border: 1.5px solid #5398C5;
+  border-radius: 10px;
+  font-size: 1.08rem;
+  background: #f8f9fa;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-shadow: 0 1px 4px rgba(83,152,197,0.07);
+}
+.input-group input:focus {
+  border-color: #4177a6;
+  box-shadow: 0 4px 16px rgba(83,152,197,0.13);
+  outline: none;
+}
+
+/* Estiliza o botão */
+.login-button {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(90deg, #5398C5 60%, #4177a6 100%);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 1.13rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 22px;
+  box-shadow: 0 2px 8px rgba(83,152,197,0.10);
+  transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.login-button:hover {
+  background: linear-gradient(90deg, #4177a6 60%, #5398C5 100%);
+  box-shadow: 0 8px 24px rgba(83,152,197,0.18);
+  transform: scale(1.03);
+}
+
+/* Estilo para links (esqueceu senha, contato) */
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.contact-developer {
+  margin-top: 32px;
+  color: #666;
+  font-size: 1.02rem;
+}
+.contact-developer a {
+  color: #5398C5;
+  margin-left: 6px;
+  text-decoration: underline;
+  transition: color 0.2s;
+}
+.contact-developer a:hover {
+  color: #4177a6;
+}
