@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import './App.css';
+
 
 function App() {
   // Estado para verificar se o usuário está logado
@@ -10,30 +11,23 @@ function App() {
   const [userRole, setUserRole] = useState(null);
   const [userName, setUserName] = useState('');
   const [showRoleError, setShowRoleError] = useState(false);
+  const [pendingRoleError, setPendingRoleError] = useState(false);
+
+  useEffect(() => {
+    if (pendingRoleError) {
+      setShowRoleError(true);
+      setTimeout(() => {
+        setShowRoleError(false);
+        setPendingRoleError(false);
+      }, 3500);
+    }
+  }, [pendingRoleError]);
 
   // Função que será passada para a LoginPage para mudar o estado após o login
-  const handleLoginSuccess = async () => {
+  const handleLoginSuccess = (userData) => {
     setIsAuthenticated(true);
-    // Busca dados do usuário autenticado
-    const token = localStorage.getItem('userToken');
-    if (token) {
-      try {
-        const response = await fetch('http://localhost:8000/users/me/', {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-          },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setUserRole(data.role);
-          setUserName(data.name || 'Administrador');
-        } else {
-          setUserRole(null);
-        }
-      } catch (err) {
-        setUserRole(null);
-      }
-    }
+    setUserRole(userData.role);
+    setUserName(userData.name || 'Administrador');
     console.log("Login bem-sucedido! Redirecionando...");
   };
 
@@ -42,12 +36,6 @@ function App() {
     setIsAuthenticated(false);
     setUserRole(null);
     localStorage.removeItem('userToken');
-  };
-
-  // Função para mostrar popup de erro de credenciais
-  const handleRoleError = () => {
-    setShowRoleError(true);
-    setTimeout(() => setShowRoleError(false), 3500);
   };
 
   return (
@@ -85,8 +73,7 @@ function App() {
                 (userRole === 'admin' || userRole === 'super_admin') ? (
                   <DashboardPage userName={userName} onLogout={handleLogout} />
                 ) : (
-                  handleRoleError(),
-                  <Navigate to="/login" replace />
+                  <RoleErrorRedirect setPendingRoleError={setPendingRoleError} />
                 )
               ) : (
                 <Navigate to="/login" replace />
@@ -99,9 +86,18 @@ function App() {
             element={<Navigate to="/login" replace />} 
           />
         </Routes>
+
       </div>
     </Router>
   );
+}
+
+// Componente auxiliar para disparar o erro e redirecionar
+function RoleErrorRedirect({ setPendingRoleError }) {
+  useEffect(() => {
+    setPendingRoleError(true);
+  }, [setPendingRoleError]);
+  return <Navigate to="/login" replace />;
 }
 
 export default App;

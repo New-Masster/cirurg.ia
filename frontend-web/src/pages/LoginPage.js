@@ -19,13 +19,13 @@ const LoginPage = ({ onLoginSuccess }) => {
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const LOGIN_URL = 'http://192.168.0.21:8000/login/';
 
   // Função que lida com o envio do formulário
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError(null);
     setIsLoading(true);
-    const LOGIN_URL = 'http://localhost:8000/auth/login';
     try {
       const response = await axios.post(LOGIN_URL, {
         email: email,
@@ -33,18 +33,23 @@ const LoginPage = ({ onLoginSuccess }) => {
       });
       if (response.data && response.data.access_token) {
         localStorage.setItem('userToken', response.data.access_token);
-        // Buscar role do usuário
-        const userRes = await axios.get('http://localhost:8000/users/me/', {
-          headers: { Authorization: `Bearer ${response.data.access_token}` }
-        });
-        if (userRes.data && (userRes.data.role === 'admin' || userRes.data.role === 'super_admin')) {
-          onLoginSuccess();
-          navigate('/dashboard');
-        } else {
-          setLoginError('Acesso permitido apenas para administradores.');
-        }
+        // Pequeno delay para garantir que o token está salvo
+        setTimeout(async () => {
+          const userRes = await axios.get('http://192.168.0.21:8000/users/me/', {
+            headers: { Authorization: `Bearer ${response.data.access_token}` }
+          });
+          console.log('Dados do usuário:', userRes.data); // log para depuração
+          if (userRes.data && (userRes.data.role === 'admin' || userRes.data.role === 'super_admin')) {
+            onLoginSuccess(userRes.data);
+            navigate('/dashboard');
+          } else {
+            setLoginError('Acesso permitido apenas para administradores.');
+          }
+          setIsLoading(false);
+        }, 200); // 200ms de delay
       } else {
         setLoginError('Resposta inválida do servidor.');
+        setIsLoading(false);
       }
     } catch (error) {
       if (error.response && error.response.status === 401) {
@@ -52,7 +57,6 @@ const LoginPage = ({ onLoginSuccess }) => {
       } else {
         setLoginError('Ocorreu um erro na conexão. Tente mais tarde.');
       }
-    } finally {
       setIsLoading(false);
     }
   };
