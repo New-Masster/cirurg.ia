@@ -1,28 +1,34 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage'; // Importação do AsyncStorage
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../store/authStore';
+import StatusBar from '../components/StatusBar';
 
+// Logo principal do Cirurg.IA
+const logo = require('../../assets/images/Logo.png');
+const { width } = Dimensions.get('window');
 
-const API_URL = 'http://192.168.0.21:8000'; // Substitua 'SEU_IP_AQUI' pelo IP do seu servidor backend
+const API_URL = 'http://192.168.0.21:8000';
+
 // Define os tipos para a navegação
-// A interface 'RootStackParamList' é um objeto que mapeia o nome da rota (a chave) para o tipo dos seus parâmetros (o valor)
 type RootStackParamList = {
-  Login: undefined; // 'undefined' porque a tela de Login não recebe parâmetros
+  Login: undefined;
   Cadastro: undefined;
   EsqueciSenha: undefined;
   MainPage: undefined;
 };
 
-// Define os tipos das 'props' do componente de tela, incluindo a navegação
 type LoginScreenProps = StackScreenProps<RootStackParamList, 'Login'>;
 
 const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [email, setEmail] = useState<string>('');
   const [senha, setSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
   const setToken = useAuthStore((state) => state.setToken);
 
   const validateEmail = (email: string): boolean => {
@@ -72,43 +78,76 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Bem-vindo ao Cirurg.IA</Text>
-      
-      <TextInput
-        style={styles.input}
-        placeholder="E-mail"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
+      <LinearGradient
+        colors={['#B3DFFF', '#FFFFFF']}
+        style={styles.backgroundGradient}
       />
-      <TextInput
-        style={styles.input}
-        placeholder="Senha"
-        value={senha}
-        onChangeText={setSenha}
-        secureTextEntry
-      />
-
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleLogin}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Entrar</Text>
-        )}
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => navigation.navigate('Cadastro')}>
-        <Text style={styles.linkText}>Não tem uma conta? Cadastre-se</Text>
-      </TouchableOpacity>
+      <StatusBar />
       
-      <TouchableOpacity onPress={() => navigation.navigate('EsqueciSenha')}>
-        <Text style={styles.linkText}>Esqueceu a senha?</Text>
-      </TouchableOpacity>
+      <Image source={logo} style={styles.logo} resizeMode="contain" />
+
+      <View style={styles.contentContainer}>
+        <View style={styles.loginTextContainer}>
+          <Text style={styles.loginTitle}>Entrar</Text>
+          <Text style={styles.loginSubtitle}>
+            Lorem ipsum dolor sit amet consectetur. Eget nisl quisque
+            adipiscing nisl.
+          </Text>
+        </View>
+
+        <View style={styles.inputContainer}>
+          <View style={styles.inputField}>
+            <Feather name="mail" size={24} color="#8E8E93" />
+            <TextInput
+              style={styles.inputText}
+              placeholder="Email"
+              placeholderTextColor="#8E8E93"
+              keyboardType="email-address"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+            />
+          </View>
+          <View style={styles.inputField}>
+            <Ionicons name="lock-closed-outline" size={24} color="#8E8E93" />
+            <TextInput
+              style={styles.inputText}
+              placeholder="Senha"
+              placeholderTextColor="#8E8E93"
+              secureTextEntry={!showPassword}
+              value={senha}
+              onChangeText={setSenha}
+            />
+            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+              <Feather name={showPassword ? "eye" : "eye-off"} size={24} color="#8E8E93" />
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity 
+            style={styles.forgotPasswordContainer}
+            onPress={() => navigation.navigate('EsqueciSenha')}
+          >
+            <Feather name="help-circle" size={16} color="#000000" />
+            <Text style={styles.forgotPasswordText}>Esqueci minha senha</Text>
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity 
+          style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.loginButtonText}>Entrar</Text>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => navigation.navigate('Cadastro')}>
+          <Text style={styles.linkText}>Não tem uma conta? Cadastre-se</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -116,46 +155,96 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 20,
+    justifyContent: 'center',
   },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 40,
-    color: '#333',
+  backgroundGradient: {
+    ...StyleSheet.absoluteFillObject,
   },
-  input: {
-    width: '100%',
-    height: 50,
-    borderColor: '#ccc',
+  logo: {
+    position: 'absolute',
+    width: 200, // Ajustado para usar o splash-icon.png existente
+    height: 200,
+    left: (width - 200) / 2, // Centraliza a imagem horizontalmente
+    top: 98,
+  },
+  contentContainer: {
+    position: 'absolute',
+    width: 336,
+    left: (width - 336) / 2, // Centraliza o contêiner de conteúdo
+    top: 320, // Ajustado para acomodar o logo menor
+    gap: 44,
+  },
+  loginTextContainer: {
+    gap: 8,
+  },
+  loginTitle: {
+    fontWeight: '700',
+    fontSize: 32,
+    lineHeight: 48,
+    color: '#000000',
+  },
+  loginSubtitle: {
+    fontWeight: '400',
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#000000',
+  },
+  inputContainer: {
+    gap: 20,
+  },
+  inputField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    gap: 8,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    borderColor: '#8E8E93',
+    borderRadius: 12,
+    height: 44,
   },
-  button: {
-    width: '100%',
-    height: 50,
-    backgroundColor: '#007BFF',
+  inputText: {
+    flex: 1,
+    fontSize: 16,
+    lineHeight: 24,
+    color: '#000000',
+  },
+  forgotPasswordContainer: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    gap: 7,
+  },
+  forgotPasswordText: {
+    fontWeight: '400',
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#000000',
+  },
+  loginButton: {
+    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
-    marginTop: 10,
+    padding: 9,
+    backgroundColor: '#5FBDFF',
+    borderRadius: 100,
+    height: 44,
   },
-  buttonDisabled: {
-    backgroundColor: '#a3c9f5',
+  loginButtonDisabled: {
+    backgroundColor: '#B3DFFF',
   },
-  buttonText: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
+  loginButtonText: {
+    fontWeight: '600',
+    fontSize: 17,
+    lineHeight: 21,
+    color: '#FFFFFF',
+    textAlign: 'center',
   },
   linkText: {
     marginTop: 20,
     color: '#007BFF',
+    textAlign: 'center',
   },
 });
 

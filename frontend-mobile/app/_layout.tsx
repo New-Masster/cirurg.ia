@@ -2,6 +2,7 @@ import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuthStore } from './store/authStore';
 
+import SplashScreen from './screens/SplashScreen';
 import LoginScreen from './screens/LoginScreen';
 import CadastroScreen from './screens/CadastroScreen';
 import EsqueciSenhaScreen from './screens/EsqueciSenhaScreen';
@@ -11,6 +12,7 @@ import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
+  Splash: undefined;
   Login: undefined;
   Cadastro: undefined;
   EsqueciSenha: undefined;
@@ -24,7 +26,18 @@ const Stack = createStackNavigator<RootStackParamList>();
 
 export default function AppLayout() {
   const token = useAuthStore((state) => state.token);
+  const isFirstLaunch = useAuthStore((state) => state.isFirstLaunch);
 
+  // Se é o primeiro lançamento, mostra apenas a Splash
+  if (isFirstLaunch) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Splash" component={SplashScreen} />
+      </Stack.Navigator>
+    );
+  }
+
+  // Após o splash, mostra o fluxo normal
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {token ? (
