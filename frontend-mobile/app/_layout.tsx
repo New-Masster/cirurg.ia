@@ -10,7 +10,7 @@ import LoginScreen from './screens/LoginScreen';
 import CadastroScreen from './screens/CadastroScreen';
 import RecuperarSenhaScreen from './screens/RecuperarSenhaScreen';
 import EmailEnviadoScreen from './screens/EmailEnviadoScreen';
-import MainPage from './screens/MainPage';
+import HomeScreen from './screens/HomeScreen';
 import AlterarSenhaScreen from './screens/AlterarSenhaScreen';
 import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
 
@@ -24,7 +24,7 @@ type RootStackParamList = {
   Cadastro: undefined;
   RecuperarSenha: undefined;
   EmailEnviado: { email: string };
-  MainPage: undefined;
+  Home: undefined;
   AlterarSenha: undefined;
   RedefinirSenha: { email?: string; codigo?: string } | undefined;
 };
@@ -62,7 +62,7 @@ export default function AppLayout() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {token ? (
         <Stack.Group>
-          <Stack.Screen name="MainPage" component={MainPage} />
+          <Stack.Screen name="Home" component={HomeScreen} />
           <Stack.Screen name="AlterarSenha" component={AlterarSenhaScreen} />
         </Stack.Group>
       ) : (

@@ -104,13 +104,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logo: {
-    width: 200,
-    height: 200,
-    marginBottom: 50, // Adiciona espaço entre o logo e o spinner
+    width: Math.min(200, width * 0.53), // 53% da largura ou 200px, o que for menor
+    height: Math.min(200, width * 0.53), // Mantém proporção quadrada
+    marginBottom: height * 0.062, // 6.2% da altura
   },
   spinner: {
-    width: 100,
-    height: 100,
+    width: Math.min(100, width * 0.27), // 27% da largura ou 100px, o que for menor
+    height: Math.min(100, width * 0.27), // Mantém proporção quadrada
   },
 });
 

@@ -4,7 +4,8 @@ import {
   Text,
   StyleSheet,
   Image,
-  StatusBar,
+  StatusBar as RNStatusBar,
+  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -15,6 +16,8 @@ import { useAuthStore } from '../store/authStore';
 const logo = require('../../assets/images/Logo.png');
 const blobBlob07 = require('../../assets/images/Blob 07.png'); // Usando o mesmo blob
 const mulherQuiz = require('../../assets/images/Mulher + Quiz.png'); // Imagem específica do Onboarding 3
+
+const { width, height } = Dimensions.get('window');
 
 type RootStackParamList = {
   Login: undefined;
@@ -41,7 +44,7 @@ const Onboarding3Screen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#B3DFFF" />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
       
       {/* Gradiente de fundo */}
       <LinearGradient
@@ -90,8 +93,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#B3DFFF',
-    width: 402,
-    height: 874,
+    width: width,
+    height: height,
     position: 'relative',
   },
   backgroundGradient: {
@@ -99,8 +102,8 @@ const styles = StyleSheet.create({
   },
   // iPhone Status Bar
   iphone: {
-    width: 402,
-    height: 50,
+    width: width,
+    height: height * 0.057, // 5.7% da altura
   },
   statusBarIphone: {
     width: 0,
@@ -109,48 +112,48 @@ const styles = StyleSheet.create({
   // Logo principal no topo (igual aos outros onboardings)
   topLogo: {
     position: 'absolute',
-    top: 98,
-    width: 306,
-    height: 204,
-    left: 48,
+    top: height * 0.112, // 11.2% da altura
+    width: Math.min(306, width * 0.76), // 76% da largura ou 306px, o que for menor
+    height: Math.min(204, height * 0.23), // 23% da altura ou 204px, o que for menor
+    left: (width - Math.min(306, width * 0.76)) / 2, // Centraliza horizontalmente
     zIndex: 3,
   },
   // Blob/Blob 07 - elemento decorativo de fundo
   blobBlob07: {
     position: 'absolute',
-    top: 260,
-    left: 29,
-    width: 344,
-    height: 308,
+    top: height * 0.297, // 29.7% da altura
+    left: (width - Math.min(344, width * 0.856)) / 2, // Centraliza horizontalmente
+    width: Math.min(344, width * 0.856), // 85.6% da largura ou 344px, o que for menor
+    height: Math.min(308, height * 0.352), // 35.2% da altura ou 308px, o que for menor
     zIndex: 1,
   },
   // Imagem Mulher + Quiz por cima do Blob (306x249px conforme Figma)
   mulherQuiz: {
     position: 'absolute',
-    top: 260,
-    left: (402 - 306) / 2,
-    width: 306,
-    height: 287,
+    top: height * 0.297, // 29.7% da altura
+    left: (width - Math.min(306, width * 0.76)) / 2, // Centraliza horizontalmente
+    width: Math.min(306, width * 0.76), // 76% da largura ou 306px, o que for menor
+    height: Math.min(287, height * 0.328), // 32.8% da altura ou 287px, o que for menor
     zIndex: 2,
   },
   // Frame com textos conforme script (344x183px)
   frame1171275715: {
-    width: 344,
-    height: 183,
+    width: Math.min(344, width * 0.856), // 85.6% da largura ou 344px, o que for menor
+    height: Math.min(183, height * 0.209), // 20.9% da altura ou 183px, o que for menor
     position: 'absolute',
-    top: 580,
-    left: (402 - 344) / 2,
+    top: height * 0.663, // 66.3% da altura
+    left: (width - Math.min(344, width * 0.856)) / 2, // Centraliza horizontalmente
     flexDirection: 'column',
-    gap: 8,
+    gap: height * 0.009, // 0.9% da altura
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
     zIndex: 2,
   },
   // Título "Teste seu conhecimento com nossos quizzers" (344x80px)
   welcomeTitle: {
-    width: 344,
-    height: 80,
-    fontSize: 20,
+    width: Math.min(344, width * 0.856), // 85.6% da largura ou 344px, o que for menor
+    height: Math.min(80, height * 0.091), // 9.1% da altura ou 80px, o que for menor
+    fontSize: Math.max(16, width * 0.05), // Responsivo entre 16px e 5% da largura
     fontWeight: '700',
     color: 'rgb(0, 0, 0)',
     textAlign: 'center',
@@ -158,14 +161,14 @@ const styles = StyleSheet.create({
   },
   // Texto descritivo (344x95px)
   welcomeDescription: {
-    width: 344,
-    height: 95,
-    fontSize: 16,
+    width: Math.min(344, width * 0.856), // 85.6% da largura ou 344px, o que for menor
+    height: Math.min(95, height * 0.109), // 10.9% da altura ou 95px, o que for menor
+    fontSize: Math.max(14, width * 0.04), // Responsivo entre 14px e 4% da largura
     fontWeight: '500',
     color: 'rgb(0, 0, 0)',
     textAlign: 'center',
     fontFamily: 'Poppins',
-    lineHeight: 22,
+    lineHeight: Math.max(18, width * 0.055), // Proporcional ao fontSize
   },
 });
 

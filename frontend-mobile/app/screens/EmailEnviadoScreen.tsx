@@ -5,262 +5,193 @@ import {
   StyleSheet,
   TouchableOpacity,
   Image,
-  StatusBar,
+  StatusBar as RNStatusBar,
+  Dimensions,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 
+// Verifique e ajuste os caminhos das imagens
 const logo = require('../../assets/images/Logo.png');
+const mail = require('../../assets/images/Mail.png');
 
-type RootStackParamList = {
-  Login: undefined;
-  RecuperarSenha: undefined;
-  EmailEnviado: { email: string };
-};
+const { width, height } = Dimensions.get('window');
 
-type EmailEnviadoScreenNavigationProp = NativeStackNavigationProp<
-  RootStackParamList,
-  'EmailEnviado'
->;
-
+// Tipagem para as rotas
 interface RouteParams {
   email: string;
 }
 
-const EmailEnviadoScreen: React.FC = () => {
-  const navigation = useNavigation<EmailEnviadoScreenNavigationProp>();
+export default function EmailEnviadoScreen() {
+  const navigation = useNavigation();
   const route = useRoute();
-  const { email } = route.params as RouteParams;
+  const { email } = (route.params as RouteParams) || { email: 'exemplo@email.com' };
 
-  const handleVoltarLogin = () => {
-    navigation.navigate('Login');
-  };
-
-  const handleVoltarRecuperacao = () => {
-    navigation.goBack();
+  const handleReenviarEmail = () => {
+    // Implemente a lógica de reenviar o e-mail
+    console.log('Reenviando e-mail para:', email);
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#DDDDDD" />
-      
-      {/* Status Bar iPhone */}
-      <View style={styles.statusBar} />
-      
-      {/* Header Navigation */}
-      <View style={styles.headerContainer}>
-        <View style={styles.headerBackground} />
-        <View style={styles.headerContent}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity 
-              style={styles.backButton}
-              onPress={handleVoltarRecuperacao}
-            >
-              <Feather name="chevron-left" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-            <Text style={styles.headerTitle}>Verifique seu e-mail</Text>
-          </View>
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={['#B3DFFF', '#FFFFFF']}
+        style={styles.backgroundGradient}
+      />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.leftHeaderContent}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Feather name="arrow-left" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Verifique seu e-mail</Text>
         </View>
       </View>
 
-      {/* Main Content */}
-      <View style={styles.mainContent}>
-        <View style={styles.contentWrapper}>
-          {/* Email Icon with Decorative Lines */}
-          <View style={styles.iconSection}>
-            <View style={styles.decorativeLines}>
-              <View style={styles.line} />
-              <View style={styles.line} />
-              <View style={styles.line} />
-              <View style={styles.line} />
-              <View style={styles.line} />
-            </View>
-            <View style={styles.emailIconContainer}>
-              <Feather name="mail" size={80} color="#5FBDFF" />
-            </View>
-          </View>
-
-          {/* Text Information Group */}
-          <View style={styles.textGroup}>
-            <Text style={styles.confirmationText}>
-              Enviamos um link de confirmação para:
-            </Text>
-            <Text style={styles.emailText}>{email}</Text>
-            <Text style={styles.instructionText}>
-              Por favor, verifique sua caixa de entrada e clique no link para ativar sua conta.
-            </Text>
-          </View>
-        </View>
-
-        {/* Voltar ao Login Button */}
-        <TouchableOpacity 
-          style={styles.loginButton}
-          onPress={handleVoltarLogin}
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.loginButtonText}>Voltar ao Login</Text>
-        </TouchableOpacity>
-      </View>
+          {/* Main Content */}
+          <View style={styles.content}>
+            <Image source={logo} style={styles.logo} resizeMode="contain" />
+            <Image source={mail} style={styles.mailIcon} resizeMode="contain" />
+            
+            <View style={styles.textGroup}>
+              <Text style={styles.mainText}>Enviamos um link de confirmação para:</Text>
+              <Text style={styles.emailText}>{email}</Text>
+              <Text style={styles.instructionText}>
+                Por favor, verifique sua caixa de entrada e clique no link para ativar sua conta.
+              </Text>
+            </View>
 
-      {/* Logo no rodapé */}
-      <Image source={logo} style={styles.logo} resizeMode="contain" />
-    </View>
+            <TouchableOpacity style={styles.button} onPress={handleReenviarEmail}>
+              <Text style={styles.buttonText}>Reenviar e-mail</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: 'rgb(221, 221, 221)', // Cor de fundo conforme Figma
   },
-  statusBar: {
-    width: 402,
-    height: 50,
+  backgroundGradient: {
+    ...StyleSheet.absoluteFillObject,
   },
-  headerContainer: {
-    width: 402,
-    height: 48,
-    position: 'relative',
-  },
-  headerBackground: {
-    position: 'absolute',
-    width: 402,
-    height: 48,
-    backgroundColor: 'rgb(0, 0, 0)', // Fundo preto conforme Figma
-  },
-  headerContent: {
-    width: 362,
-    height: 60,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 8,
-    paddingBottom: 8,
-    paddingHorizontal: 20,
-  },
-  headerLeft: {
-    width: 246,
-    height: 30,
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-  },
-  backButton: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    width: 206,
-    height: 30,
-    fontSize: 20,
-    fontWeight: '500',
-    color: '#FFFFFF', // Texto branco no header preto
-    fontFamily: 'Poppins',
-  },
-  mainContent: {
-    width: 362,
-    height: 467,
-    alignSelf: 'center',
-    flexDirection: 'column',
-    gap: 72,
-    alignItems: 'center',
-  },
-  contentWrapper: {
-    width: 362,
-    height: 351,
-    flexDirection: 'column',
-    gap: 44,
-    alignItems: 'center',
-  },
-  iconSection: {
-    width: 200,
-    height: 192,
-    position: 'relative',
-  },
-  decorativeLines: {
+    paddingHorizontal: width * 0.053,
+    paddingTop: height * 0.012,
+    marginTop: height * 0.037,
     position: 'absolute',
     top: 0,
-    left: 0,
-    width: 200,
-    height: 76,
+    width: '100%',
+    zIndex: 1000,
+    backgroundColor: 'transparent',
+  },
+  leftHeaderContent: {
     flexDirection: 'row',
-    gap: 8,
     alignItems: 'center',
+    gap: width * 0.043,
   },
-  line: {
-    width: 20,
-    height: 4,
-    backgroundColor: 'rgb(95, 189, 255)', // Cor azul conforme Figma
+  backButton: {
+    padding: 12,
+    marginLeft: -4,
+    zIndex: 1001,
   },
-  emailIconContainer: {
-    width: 160,
-    height: 160,
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 80,
-  },
-  textGroup: {
-    width: 362,
-    height: 115,
-    alignItems: 'center',
-    gap: 16,
-  },
-  confirmationText: {
-    width: 299,
-    height: 19,
-    fontSize: 16,
-    fontWeight: '500',
-    color: 'rgb(0, 0, 0)',
-    textAlign: 'center',
-    fontFamily: 'Inter',
-  },
-  emailText: {
-    width: 267,
-    height: 22,
-    fontSize: 18,
-    fontWeight: '500',
-    color: 'rgb(74, 80, 85)', // Cor conforme Figma
-    textAlign: 'center',
-    fontFamily: 'Inter',
-  },
-  instructionText: {
-    width: 362,
-    height: 42,
-    fontSize: 16,
-    fontWeight: '400',
-    color: 'rgb(0, 0, 0)',
-    textAlign: 'center',
-    lineHeight: 21,
-    fontFamily: 'Poppins',
-  },
-  loginButton: {
-    height: 44,
-    backgroundColor: 'rgb(95, 189, 255)',
-    borderRadius: 100,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    minWidth: 200,
-  },
-  loginButtonText: {
-    fontSize: 17,
+  headerTitle: {
+    width: Math.min(206, width * 0.55),
+    height: Math.max(24, height * 0.037),
+    fontSize: Math.max(16, width * 0.053),
     fontWeight: '600',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    fontFamily: 'Inter',
+    color: 'rgb(0, 0, 0)',
+    fontFamily: 'Poppins',
+    textAlign: 'left',
   },
   logo: {
-    width: 306,
-    height: 204,
     alignSelf: 'center',
-    marginBottom: 20,
+    marginTop: height * 0.08,
+    marginBottom: height * 0.03,
+    width: Math.min(306, width * 0.82),
+    height: Math.min(204, height * 0.20),
+  },
+  mailIcon: {
+    alignSelf: 'center',
+    width: Math.min(160, width * 0.43),
+    height: Math.min(160, width * 0.43), 
+    marginBottom: height * 0.046,
+  },
+  textGroup: {
+    alignItems: 'center',
+    marginBottom: height * 0.05,
+    paddingHorizontal: width * 0.06,
+  },
+  mainText: {
+    fontSize: Math.max(14, width * 0.043),
+    color: '#000',
+    textAlign: 'center',
+  },
+  emailText: {
+    fontSize: Math.max(16, width * 0.048),
+    fontWeight: 'bold',
+    color: '#4A5055',
+    marginVertical: height * 0.011,
+  },
+  instructionText: {
+    fontSize: Math.max(14, width * 0.043),
+    color: '#000',
+    textAlign: 'center',
+    lineHeight: Math.max(20, width * 0.065),
+    marginTop: height * 0.011,
+    paddingHorizontal: width * 0.02,
+  },
+  button: {
+    borderColor: '#5FBDFF',
+    borderWidth: 2,
+    borderRadius: 12,
+    paddingVertical: height * 0.014,
+    paddingHorizontal: width * 0.08,
+    minWidth: Math.min(200, width * 0.53),
+    alignSelf: 'center',
+    justifyContent: 'center', 
+    alignItems: 'center', 
+  },
+  buttonText: {
+    color: '#7B66FF', 
+    fontSize: Math.max(14, width * 0.043),
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    paddingTop: height * 0.12, // Espaço para o header
+  },
+  content: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: width * 0.053,
+    paddingBottom: height * 0.18,
+    minHeight: height * 0.8,
   },
 });
-
-export default EmailEnviadoScreen;

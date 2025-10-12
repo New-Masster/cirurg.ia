@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert, ScrollView, StatusBar as RNStatusBar, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
-import StatusBar from '../components/StatusBar';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 const API_URL = 'http://192.168.0.21:8000';
 
@@ -61,6 +61,14 @@ const CadastroScreen: React.FC<CadastroScreenProps> = ({ navigation }) => {
 
     setLoading(true);
 
+    // MODO TESTE: Simula cadastro bem-sucedido
+    setTimeout(() => {
+      setLoading(false);
+      Alert.alert('Sucesso', 'Usuário cadastrado com sucesso! Agora você pode fazer login.');
+      navigation.navigate('Login');
+    }, 1500); // Simula 1.5s de loading
+
+    /* MODO PRODUÇÃO: Descomente para usar com backend real
     try {
       const response = await axios.post(`${API_URL}/users/`, {
         name: nome,
@@ -83,39 +91,47 @@ const CadastroScreen: React.FC<CadastroScreenProps> = ({ navigation }) => {
     } finally {
       setLoading(false);
     }
+    */
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <LinearGradient
         colors={['#B3DFFF', '#FFFFFF']}
         style={styles.backgroundGradient}
       />
-      <StatusBar />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
       
-      {/* Header com botão voltar */}
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Feather name="chevron-left" size={24} color="black" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Login</Text>
+        <View style={styles.leftHeaderContent}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Feather name="arrow-left" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Cadastro</Text>
+        </View>
       </View>
 
-      <Image source={logo} style={styles.logo} resizeMode="contain" />
-
-      <ScrollView 
-        style={styles.scrollContainer}
-        contentContainerStyle={styles.contentContainer}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <View style={styles.formContainer}>
-          <View style={styles.titleContainer}>
-            <Text style={styles.title}>Cadastrar</Text>
-            <Text style={styles.subtitle}>Lorem ipmsum</Text>
+        <ScrollView 
+          style={styles.scrollContainer}
+          contentContainerStyle={styles.scrollContentContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+
+          <View style={styles.contentContainer}>
+            <View style={styles.titleContainer}>
+              <Text style={styles.title}>Cadastrar</Text>
+              <Text style={styles.subtitle}>Lorem ipmsum</Text>
+            </View>
           </View>
+        <View style={styles.formContainer}>
 
           <View style={styles.inputContainer}>
             {/* Campo Nome */}
@@ -197,12 +213,13 @@ const CadastroScreen: React.FC<CadastroScreenProps> = ({ navigation }) => {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.linkText}>Já tem uma conta? Faça login</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </View>
+            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+              <Text style={styles.linkText}>Já tem uma conta? Faça login</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
@@ -214,118 +231,149 @@ const styles = StyleSheet.create({
   backgroundGradient: {
     ...StyleSheet.absoluteFillObject,
   },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 20,
+    paddingHorizontal: width * 0.053,
+    paddingTop: height * 0.012,
+    marginTop: height * 0.037,
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+  },
+  leftHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: width * 0.043,
   },
   backButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 10,
+    padding: 5,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: '500',
-    color: '#000000',
-    marginLeft: 16,
+    width: Math.min(206, width * 0.55),
+    height: Math.max(24, height * 0.037),
+    fontSize: Math.max(16, width * 0.053),
+    fontWeight: '600',
+    color: 'rgb(0, 0, 0)',
+    fontFamily: 'Poppins',
+    textAlign: 'left',
   },
   logo: {
-    width: 306,
-    height: 195,
     alignSelf: 'center',
-    marginTop: 10,
+    marginTop: height * 0.08,
+    marginBottom: height * 0.03,
+    width: Math.min(306, width * 0.82),
+    height: Math.min(204, height * 0.20),
   },
   scrollContainer: {
     flex: 1,
+    marginTop: height * 0.1,
+  },
+  scrollContentContainer: {
+    flexGrow: 1,
+    paddingHorizontal: width * 0.088,
+    paddingBottom: height * 0.15,
   },
   contentContainer: {
-    paddingHorizontal: 33,
-    paddingBottom: 40,
+    width: Math.min(336, width * 0.9),
+    alignSelf: 'center',
+    gap: height * 0.04,
   },
   formContainer: {
-    gap: 44,
+    gap: height * 0.055,
   },
   titleContainer: {
-    gap: 8,
+    gap: height * 0.01,
   },
   title: {
-    fontSize: 32,
+    fontSize: Math.max(24, width * 0.085),
     fontWeight: '700',
     color: '#000000',
-    lineHeight: 37,
+    lineHeight: Math.max(36, width * 0.128),
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: Math.max(12, width * 0.037),
     fontWeight: '400',
     color: '#000000',
-    lineHeight: 32,
+    lineHeight: Math.max(24, width * 0.085),
   },
   inputContainer: {
-    gap: 20,
+    gap: height * 0.025,
   },
   inputField: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 8,
+    justifyContent: 'center',
+    paddingHorizontal: width * 0.032,
+    paddingVertical: height * 0.015,
+    gap: width * 0.021,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#C7C7CC',
     borderRadius: 12,
-    height: 44,
+    height: Math.max(44, height * 0.055),
   },
   inputText: {
     flex: 1,
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: Math.max(14, width * 0.043),
+    fontWeight: '500',
     color: '#000000',
+    textAlign: 'left',
+    paddingTop: 0,
+    paddingBottom: 0,
+    margin: 0,
+    height: Math.max(18, height * 0.025),
+    fontFamily: 'Poppins',
   },
   passwordValidation: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 16,
+    alignItems: 'flex-start',
+    gap: width * 0.021,
+    minHeight: Math.max(16, height * 0.02),
+    paddingRight: width * 0.027,
   },
   validationDot: {
-    width: 9,
-    height: 9,
+    width: Math.max(9, width * 0.024),
+    height: Math.max(9, width * 0.024),
     backgroundColor: '#FF3B30',
-    borderRadius: 4.5,
+    borderRadius: Math.max(4.5, width * 0.012), 
+    marginTop: height * 0.0043, 
   },
   validationText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: Math.max(10, width * 0.032), 
     fontWeight: '400',
     color: '#FF3B30',
-    lineHeight: 16,
+    lineHeight: Math.max(14, width * 0.043), 
+    flexWrap: 'wrap',
   },
   registerButton: {
-    height: 44,
+    height: Math.max(44, height * 0.055), 
     backgroundColor: '#5FBDFF',
     borderRadius: 100,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: width * 0.043, 
   },
   registerButtonDisabled: {
     backgroundColor: '#B3DFFF',
   },
   registerButtonText: {
-    fontSize: 17,
+    fontSize: Math.max(15, width * 0.045), 
     fontWeight: '600',
     color: '#FFFFFF',
     textAlign: 'center',
   },
   linkText: {
-    marginTop: 20,
+    marginTop: height * 0.025, 
+    marginBottom: height * 0.03, 
     color: '#007BFF',
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: Math.max(14, width * 0.04), 
+    fontWeight: '500', 
   },
 });
 

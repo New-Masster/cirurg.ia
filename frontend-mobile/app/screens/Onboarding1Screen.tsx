@@ -4,7 +4,8 @@ import {
   Text,
   StyleSheet,
   Image,
-  StatusBar,
+  StatusBar as RNStatusBar,
+  Dimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
@@ -13,7 +14,9 @@ import { useAuthStore } from '../store/authStore';
 
 // Importar as imagens necessárias
 const logo = require('../../assets/images/Logo.png');
-const blobBlob07 = require('../../assets/images/Blob 07.png'); 
+const blobBlob07 = require('../../assets/images/Blob 07.png');
+
+const { width, height } = Dimensions.get('window'); 
 
 type RootStackParamList = {
   Login: undefined;
@@ -41,7 +44,7 @@ const Onboarding1Screen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#B3DFFF" />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
       
       {/* Gradiente de fundo */}
       <LinearGradient
@@ -83,8 +86,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#B3DFFF',
-    width: 402,
-    height: 874,
+    width: width,
+    height: height,
     position: 'relative',
   },
   backgroundGradient: {
@@ -92,8 +95,8 @@ const styles = StyleSheet.create({
   },
   // iPhone Status Bar
   iphone: {
-    width: 402,
-    height: 50,
+    width: width,
+    height: height * 0.057, // 5.7% da altura
   },
   statusBarIphone: {
     width: 0,
@@ -102,39 +105,39 @@ const styles = StyleSheet.create({
   
   topLogo: {
     position: 'absolute',
-    top: 98,
-    width: 306,
-    height: 204,
-    left: 48,
+    top: height * 0.112, // 11.2% da altura
+    width: Math.min(306, width * 0.76), // 76% da largura ou 306px, o que for menor
+    height: Math.min(204, height * 0.23), // 23% da altura ou 204px, o que for menor
+    left: (width - Math.min(306, width * 0.76)) / 2, // Centraliza horizontalmente
     zIndex: 3,
   },
   
   blobBlob07: {
     position: 'absolute',
-    top: 260,
-    left: 29,
-    width: 344,
-    height: 308,
+    top: height * 0.297, // 29.7% da altura
+    left: (width - Math.min(344, width * 0.856)) / 2, // Centraliza horizontalmente
+    width: Math.min(344, width * 0.856), // 85.6% da largura ou 344px, o que for menor
+    height: Math.min(308, height * 0.352), // 35.2% da altura ou 308px, o que for menor
     zIndex: 1,
   },
   
   frame1171275715: {
-    width: 341,
-    height: 135,
+    width: Math.min(341, width * 0.848), // 84.8% da largura ou 341px, o que for menor
+    height: Math.min(135, height * 0.154), // 15.4% da altura ou 135px, o que for menor
     position: 'absolute',
-    top: 600,
-    left: (402 - 341) / 2,
+    top: height * 0.686, // 68.6% da altura
+    left: (width - Math.min(341, width * 0.848)) / 2, // Centraliza horizontalmente
     flexDirection: 'column',
-    gap: 8,
+    gap: height * 0.009, // 0.9% da altura
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
     zIndex: 2,
   },
   // Título "Bem Vindo!"
   welcomeTitle: {
-    width: 341,
-    height: 32,
-    fontSize: 20,
+    width: Math.min(341, width * 0.848), // 84.8% da largura ou 341px, o que for menor
+    height: Math.max(24, height * 0.037), // Mínimo 24px ou 3.7% da altura
+    fontSize: Math.max(16, width * 0.05), // Responsivo entre 16px e 5% da largura
     fontWeight: '700',
     color: 'rgb(0, 0, 0)',
     textAlign: 'center',
@@ -142,14 +145,14 @@ const styles = StyleSheet.create({
   },
   // Texto descritivo
   welcomeDescription: {
-    width: 341,
-    height: 95,
-    fontSize: 16,
+    width: Math.min(341, width * 0.848), // 84.8% da largura ou 341px, o que for menor
+    height: Math.min(95, height * 0.109), // 10.9% da altura ou 95px, o que for menor
+    fontSize: Math.max(14, width * 0.04), // Responsivo entre 14px e 4% da largura
     fontWeight: '500',
     color: 'rgb(0, 0, 0)',
     textAlign: 'center',
     fontFamily: 'Poppins',
-    lineHeight: 22,
+    lineHeight: Math.max(18, width * 0.055), // Proporcional ao fontSize
   },
 
 });

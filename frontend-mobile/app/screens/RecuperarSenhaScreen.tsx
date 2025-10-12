@@ -1,18 +1,31 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert } from 'react-native';
+import { 
+  View, 
+  StyleSheet, 
+  Text, 
+  Image, 
+  TextInput, 
+  TouchableOpacity, 
+  Dimensions, 
+  ActivityIndicator, 
+  Alert, 
+  StatusBar as RNStatusBar, 
+  KeyboardAvoidingView, 
+  ScrollView, 
+  Platform 
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
-import StatusBar from '../components/StatusBar';
 
-// Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
 
 const API_URL = 'http://192.168.0.21:8000';
 
-// Define os tipos para a navegação
+// Tipos para navegação
 type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
@@ -40,23 +53,16 @@ const RecuperarSenhaScreen: React.FC<RecuperarSenhaScreenProps> = ({ navigation 
 
     setLoading(true);
 
-    // MODO TESTE: Simula envio de email sem backend
+    // 🔧 MODO TESTE: simula envio de e-mail
     setTimeout(() => {
       setLoading(false);
       navigation.navigate('EmailEnviado', { email });
-    }, 1500); // Simula 1.5s de loading
+    }, 1500);
 
-    /* MODO PRODUÇÃO: Descomente para usar com backend real
+    /* MODO PRODUÇÃO
     try {
-      const response = await axios.post(`${API_URL}/forgot-password/`, {
-        email,
-      });
-
-      console.log('Resposta da API:', response.data);
-
-      // Navegar para a tela de confirmação de email enviado
+      const response = await axios.post(`${API_URL}/forgot-password/`, { email });
       navigation.navigate('EmailEnviado', { email });
-
     } catch (error) {
       console.error('Erro ao solicitar recuperação de senha:', error);
       if (axios.isAxiosError(error) && error.response) {
@@ -72,175 +78,167 @@ const RecuperarSenhaScreen: React.FC<RecuperarSenhaScreenProps> = ({ navigation 
   };
 
   return (
-    <View style={styles.container}>
-      <LinearGradient
-        colors={['#B3DFFF', '#FFFFFF']}
-        style={styles.backgroundGradient}
-      />
-      <StatusBar />
-      
-      {/* Header com botão voltar */}
+    <SafeAreaView style={styles.container}>
+      <LinearGradient colors={['#B3DFFF', '#FFFFFF']} style={styles.backgroundGradient} />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
+
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Feather name="chevron-left" size={24} color="black" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Esqueci minha senha</Text>
+        <View style={styles.leftHeaderContent}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Feather name="arrow-left" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Esqueci minha senha</Text>
+        </View>
       </View>
 
-      <Image source={logo} style={styles.logo} resizeMode="contain" />
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
 
-      <View style={styles.contentContainer}>
-        <View style={styles.textContainer}>
-          <Text style={styles.title}>Esqueceu a senha?</Text>
-          <Text style={styles.subtitle}>
-            Digite o e-mail associado à sua conta e enviaremos um link para redefinir sua senha.
-          </Text>
-        </View>
+          <View style={styles.contentContainer}>
+            <View style={styles.textContainer}>
+              <Text style={styles.title}>Esqueceu a senha?</Text>
+              <Text style={styles.subtitle}>
+                Digite o e-mail associado à sua conta e enviaremos um link para redefinir sua senha.
+              </Text>
+            </View>
 
-        <View style={styles.inputContainer}>
-          <View style={styles.inputField}>
-            <Feather name="mail" size={24} color="#8E8E93" />
-            <TextInput
-              style={styles.inputText}
-              placeholder="Email"
-              placeholderTextColor="#8E8E93"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-            />
+            {/* Campo de e-mail */}
+            <View style={styles.inputContainer}>
+              <View style={styles.inputField}>
+                <Feather name="mail" size={22} color="#8E8E93" />
+                <TextInput
+                  style={styles.inputText}
+                  placeholder="Email"
+                  placeholderTextColor="#8E8E93"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+
+            {/* 🔧 Botão ajustado para mesmo tamanho do campo */}
+            <TouchableOpacity 
+              style={[styles.sendButton, loading && styles.sendButtonDisabled]}
+              onPress={handleRecuperarSenha}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.sendButtonText}>Enviar Link</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+              <Text style={styles.linkText}>Voltar ao Login</Text>
+            </TouchableOpacity>
           </View>
-        </View>
-
-        <TouchableOpacity 
-          style={[styles.sendButton, loading && styles.sendButtonDisabled]}
-          onPress={handleRecuperarSenha}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.sendButtonText}>Enviar Link</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-          <Text style={styles.linkText}>Voltar ao Login</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  backgroundGradient: {
-    ...StyleSheet.absoluteFillObject,
-  },
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  backgroundGradient: { ...StyleSheet.absoluteFillObject },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 8,
+    paddingHorizontal: width * 0.053,
+    paddingTop: height * 0.012,
+    marginTop: height * 0.037,
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+    zIndex: 1000,
+    backgroundColor: 'transparent',
   },
-  backButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 10,
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '500',
-    color: '#000000',
-    marginLeft: 16,
-    fontFamily: 'Poppins',
-  },
+  leftHeaderContent: { flexDirection: 'row', alignItems: 'center', gap: width * 0.043 },
+  backButton: { padding: 12, marginLeft: -4, zIndex: 1001 },
+  headerTitle: { fontSize: Math.max(16, width * 0.053), fontWeight: '600', color: '#000', fontFamily: 'Poppins' },
+
   logo: {
-    width: 306,
-    height: 204,
     alignSelf: 'center',
-    marginTop: 10,
+    marginTop: height * 0.08,
+    marginBottom: height * 0.05,
+    width: Math.min(306, width * 0.82),
+    height: Math.min(204, height * 0.20),
   },
   contentContainer: {
-    flex: 1,
-    paddingHorizontal: 33,
-    paddingTop: 20,
-    gap: 44,
-  },
-  textContainer: {
-    gap: 16,
+    paddingHorizontal: width * 0.088,
+    paddingBottom: height * 0.15,
+    gap: height * 0.05,
     alignItems: 'center',
+    width: '100%',
   },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#5FBDFF',
-    textAlign: 'center',
-    fontFamily: 'Poppins',
-  },
+  textContainer: { gap: height * 0.02, alignItems: 'center' },
+  title: { fontSize: Math.max(24, width * 0.085), fontWeight: '700', color: '#5FBDFF', textAlign: 'center', fontFamily: 'Poppins' },
   subtitle: {
-    fontSize: 14,
+    fontSize: Math.max(13, width * 0.04),
     fontWeight: '400',
     color: '#7B66FF',
     textAlign: 'center',
-    lineHeight: 21,
+    lineHeight: Math.max(18, width * 0.056),
     fontFamily: 'Poppins',
   },
-  inputContainer: {
-    gap: 20,
-  },
+
+  inputContainer: { width: '100%' },
   inputField: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    gap: 8,
+    paddingHorizontal: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#C7C7CC',
     borderRadius: 12,
-    height: 44,
+    height: 52,
+    width: '100%',
   },
   inputText: {
     flex: 1,
     fontSize: 16,
-    lineHeight: 24,
+    fontWeight: '500',
     color: '#000000',
+    marginLeft: 8,
     fontFamily: 'Poppins',
   },
+
   sendButton: {
-    height: 44,
+    width: '100%',
+    height: 52,
     backgroundColor: '#5FBDFF',
     borderRadius: 100,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 16,
   },
-  sendButtonDisabled: {
-    backgroundColor: '#B3DFFF',
-  },
-  sendButtonText: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    fontFamily: 'Inter',
-  },
+  sendButtonDisabled: { backgroundColor: '#B3DFFF' },
+  sendButtonText: { fontSize: 16, fontWeight: '600', color: '#FFFFFF', fontFamily: 'Inter' },
+
   linkText: {
-    marginTop: 20,
+    marginTop: height * 0.025,
+    marginBottom: height * 0.03,
     color: '#007BFF',
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Poppins',
+    fontWeight: '500',
   },
+  keyboardAvoidingView: { flex: 1 },
+  scrollContainer: { flexGrow: 1, paddingTop: height * 0.12 },
 });
 
 export default RecuperarSenhaScreen;

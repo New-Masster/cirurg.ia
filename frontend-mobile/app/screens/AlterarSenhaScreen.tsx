@@ -1,27 +1,49 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  StatusBar,
+  Image,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
+  Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore';
 
+const logo = require('../../assets/images/Logo.png');
+const { width, height } = Dimensions.get('window');
+
 type RootStackParamList = {
   MainPage: undefined;
-  AlterarSenha: undefined; // Nome da nova rota
-  // ... outras telas
+  AlterarSenha: undefined;
+  Login: undefined;
 };
 
 type AlterarSenhaScreenProps = StackScreenProps<RootStackParamList, 'AlterarSenha'>;
 
 const AlterarSenhaScreen: React.FC<AlterarSenhaScreenProps> = ({ navigation }) => {
-  const [senhaAtual, setSenhaAtual] = useState<string>('');
   const [novaSenha, setNovaSenha] = useState<string>('');
-  const [confirmarNovaSenha, setConfirmarNovaSenha] = useState<string>('');
+  const [confirmarSenha, setConfirmarSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const token = useAuthStore((state) => state.token);
+  const setToken = useAuthStore((state) => state.setToken);
   const API_URL = 'http://192.168.0.21:8000';
 
   const handleAlterarSenha = async () => {
-    if (!senhaAtual || !novaSenha || !confirmarNovaSenha) {
+    if (!novaSenha || !confirmarSenha) {
       Alert.alert('Erro', 'Por favor, preencha todos os campos.');
       return;
     }
@@ -29,129 +51,352 @@ const AlterarSenhaScreen: React.FC<AlterarSenhaScreenProps> = ({ navigation }) =
       Alert.alert('Erro', 'A nova senha deve ter no mínimo 6 caracteres.');
       return;
     }
-    if (novaSenha !== confirmarNovaSenha) {
+    if (novaSenha !== confirmarSenha) {
       Alert.alert('Erro', 'A nova senha e a confirmação não coincidem.');
       return;
     }
 
     setLoading(true);
 
-    try {
-    const response = await axios.post(
-      `${API_URL}/change-password/`,
-      {
-        old_password: senhaAtual,
-        new_password: novaSenha,
-      },
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+    // MODO TESTE: Simula alteração de senha
+    setTimeout(() => {
+      setLoading(false);
+      Alert.alert(
+        'Sucesso', 
+        'Sua senha foi alterada com sucesso! Faça login novamente com sua nova senha.',
+        [{ 
+          text: 'OK', 
+          onPress: () => {
+            console.log('Limpando token e retornando ao login...');
+            setToken(null); // Limpa o token para sair do estado autenticado
+          }
+        }]
+      );
+    }, 1500);
 
-    Alert.alert('Sucesso', 'Sua senha foi alterada com sucesso!');
-    navigation.goBack();
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response) {
-      Alert.alert('Erro', error.response.data.detail || 'Falha ao alterar a senha.');
-    } else {
-      Alert.alert('Erro', 'Falha na conexão com o servidor.');
+    /* MODO PRODUÇÃO: Descomente para usar com backend real
+    try {
+      const response = await axios.post(
+        `${API_URL}/change-password/`,
+        {
+          new_password: novaSenha,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      Alert.alert(
+        'Sucesso', 
+        'Sua senha foi alterada com sucesso! Faça login novamente com sua nova senha.',
+        [{ 
+          text: 'OK', 
+          onPress: () => {
+            setToken(null); // Limpa o token para sair do estado autenticado
+          }
+        }]
+      );
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response) {
+        Alert.alert('Erro', error.response.data.detail || 'Falha ao alterar a senha.');
+      } else {
+        Alert.alert('Erro', 'Falha na conexão com o servidor.');
+      }
+    } finally {
+      setLoading(false);
     }
-  } finally {
-    setLoading(false);
-  }
-};
+    */
+  };
+
+  const handleVoltar = () => {
+    navigation.goBack();
+  };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Alterar Senha</Text>
-      <Text style={styles.subtitle}>
-        Para sua segurança, insira a senha atual e a nova senha.
-      </Text>
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={['#B3DFFF', '#FFFFFF']}
+        style={styles.backgroundGradient}
+      />
+      <StatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
       
-      <TextInput
-        style={styles.input}
-        placeholder="Senha Atual"
-        value={senhaAtual}
-        onChangeText={setSenhaAtual}
-        secureTextEntry
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Nova Senha"
-        value={novaSenha}
-        onChangeText={setNovaSenha}
-        secureTextEntry
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Confirme a Nova Senha"
-        value={confirmarNovaSenha}
-        onChangeText={setConfirmarNovaSenha}
-        secureTextEntry
-      />
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.leftHeaderContent}>
+          <TouchableOpacity style={styles.backButton} onPress={handleVoltar}>
+            <Feather name="arrow-left" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Nova senha</Text>
+        </View>
+      </View>
 
-      <TouchableOpacity
-        style={[styles.button, loading && styles.buttonDisabled]}
-        onPress={handleAlterarSenha}
-        disabled={loading}
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Confirmar</Text>
-        )}
-      </TouchableOpacity>
-    </View>
+        <ScrollView 
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+
+          <View style={styles.contentContainer}>
+        <View style={styles.contentWrapper}>
+          <Text style={styles.title}>Mudar senha</Text>
+          
+          <View style={styles.inputContainer}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Nova senha</Text>
+              <View style={styles.inputFieldContainer}>
+                <Feather name="lock" size={20} color="rgb(178, 186, 193)" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.inputText}
+                  placeholder="••••••••"
+                  placeholderTextColor="rgb(178, 186, 193)"
+                  secureTextEntry={!showPassword}
+                  value={novaSenha}
+                  onChangeText={setNovaSenha}
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <Feather 
+                    name={showPassword ? "eye" : "eye-off"} 
+                    size={20} 
+                    color="rgb(178, 186, 193)" 
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+            
+            <Text style={styles.infoText}>
+              * Use no mínimo 8 caracteres com letras, números e símbolos.
+            </Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Confirmar senha</Text>
+              <View style={styles.inputFieldContainer}>
+                <Feather name="lock" size={20} color="rgb(178, 186, 193)" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.inputText}
+                  placeholder="••••••••"
+                  placeholderTextColor="rgb(178, 186, 193)"
+                  secureTextEntry={!showConfirmPassword}
+                  value={confirmarSenha}
+                  onChangeText={setConfirmarSenha}
+                />
+                <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)}>
+                  <Feather 
+                    name={showConfirmPassword ? "eye" : "eye-off"} 
+                    size={20} 
+                    color="rgb(178, 186, 193)" 
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+
+          <TouchableOpacity 
+            style={[styles.sendButton, loading && styles.sendButtonDisabled]}
+            onPress={handleAlterarSenha}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.sendButtonText}>Entrar</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  backgroundGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 20,
+    paddingHorizontal: width * 0.053,
+    paddingTop: height * 0.012,
+    marginTop: height * 0.037,
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+    zIndex: 1000,
+    backgroundColor: 'transparent',
+  },
+  leftHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: width * 0.043,
+  },
+  backButton: {
+    padding: 12,
+    marginLeft: -4,
+    zIndex: 1001,
+  },
+  headerTitle: {
+    fontSize: Math.max(16, width * 0.053),
+    fontWeight: '600',
+    color: 'rgb(0, 0, 0)',
+    fontFamily: 'Poppins',
+    textAlign: 'left',
+  },
+  logo: {
+    alignSelf: 'center',
+    marginTop: height * 0.08,
+    marginBottom: height * 0.03,
+    width: Math.min(306, width * 0.82),
+    height: Math.min(204, height * 0.20),
+  },
+  contentContainer: {
+    paddingHorizontal: width * 0.088,
+    gap: height * 0.03,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
+    flexDirection: 'column',
+    gap: 16,
+    alignItems: 'flex-start',
   },
   title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 10,
-    color: '#333',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#666',
+    fontSize: Math.max(18, width * 0.055),
+    fontWeight: '600',
+    color: 'rgb(74, 80, 85)',
     textAlign: 'center',
-    marginBottom: 40,
+    fontFamily: 'Poppins',
+    marginBottom: height * 0.01,
+    alignSelf: 'center',
   },
-  input: {
+  inputContainer: {
     width: '100%',
-    height: 50,
-    borderColor: '#ccc',
+    flexDirection: 'column',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  inputGroup: {
+    width: '100%',
+    flexDirection: 'column',
+    gap: 2,
+    alignItems: 'flex-start',
+    marginBottom: 2,
+  },
+  inputLabel: {
+    width: 336,
+    height: 19,
+    fontSize: 16,
+    fontWeight: '500',
+    color: 'rgb(33, 22, 17)',
+    textAlign: 'left',
+    fontFamily: 'Inter',
+    marginBottom: 2,
+  },
+  inputField: {
+    width: 336,
+    height: 44,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    borderColor: '#C7C7CC',
+    borderRadius: 12,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  inputFieldContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#8E8E93',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+  },
+  inputIcon: {
+    marginRight: 8,
+  },
+  inputText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#000000',
+    textAlign: 'left',
+    paddingTop: 0,
+    paddingBottom: 0,
+    margin: 0,
+    height: 20, 
+    fontFamily: 'Poppins',
+  },
+  inputLine: {
+    width: '100%',
+    height: 2,
+    backgroundColor: 'rgb(178, 186, 193)',
+    marginTop: 8,
+  },
+  infoText: {
+    fontSize: 12,
+    color: '#5FBDFF',
+    fontFamily: 'Poppins',
+    fontWeight: '400',
+    marginTop: 0,
+    marginBottom: 4,
+    lineHeight: 16,
   },
   button: {
+    backgroundColor: 'rgb(33, 22, 17)',
+    borderRadius: 30,
+    height: 55,
     width: '100%',
-    height: 50,
-    backgroundColor: '#28a745',
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
-    marginTop: 10,
-  },
-  buttonDisabled: {
-    backgroundColor: '#98d8ab',
+    marginTop: 32,
   },
   buttonText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontSize: 18,
-    fontWeight: 'bold',
+    fontFamily: 'Poppins',
+    fontWeight: '600',
+  },
+  sendButton: {
+    height: Math.max(44, height * 0.055),
+    backgroundColor: '#5FBDFF',
+    borderRadius: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: width * 0.043,
+    marginTop: height * 0.03,
+    width: '100%',
+  },
+  sendButtonDisabled: {
+    backgroundColor: '#B3DFFF',
+  },
+  sendButtonText: {
+    fontSize: Math.max(17, width * 0.045),
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    fontFamily: 'Inter',
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    paddingTop: height * 0.12,
+    paddingBottom: height * 0.15,
   },
 });
 

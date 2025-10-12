@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert, Image, StatusBar as RNStatusBar, Dimensions, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import axios from 'axios';
+
+const logo = require('../../assets/images/Logo.png');
+const { width, height } = Dimensions.get('window');
 
 const API_URL = 'http://192.168.0.21:8000'; // ajuste conforme seu backend
 
@@ -56,11 +62,40 @@ const RedefinirSenhaScreen: React.FC<RedefinirSenhaScreenProps> = ({ navigation,
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Redefinir Senha</Text>
-      <Text style={styles.subtitle}>
-        Digite o e-mail, o código recebido e a nova senha.
-      </Text>
+    <SafeAreaView style={styles.container}>
+      <LinearGradient
+        colors={['#B3DFFF', '#FFFFFF']}
+        style={styles.backgroundGradient}
+      />
+      <RNStatusBar barStyle="dark-content" backgroundColor="#B3DFFF" translucent={false} />
+      
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.leftHeaderContent}>
+          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+            <Feather name="arrow-left" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Redefinir Senha</Text>
+        </View>
+      </View>
+
+      <KeyboardAvoidingView 
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      >
+        <ScrollView 
+          contentContainerStyle={styles.scrollContainer}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Image source={logo} style={styles.logo} resizeMode="contain" />
+
+          <View style={styles.contentContainer}>
+        <Text style={styles.title}>Redefinir Senha</Text>
+        <Text style={styles.subtitle}>
+          Digite o e-mail, o código recebido e a nova senha.
+        </Text>
       <TextInput
         style={styles.input}
         placeholder="E-mail"
@@ -101,62 +136,127 @@ const RedefinirSenhaScreen: React.FC<RedefinirSenhaScreenProps> = ({ navigation,
           <Text style={styles.buttonText}>Redefinir Senha</Text>
         )}
       </TouchableOpacity>
-      <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-        <Text style={styles.linkText}>Voltar para o Login</Text>
-      </TouchableOpacity>
-    </View>
+          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+            <Text style={styles.linkText}>Voltar para o Login</Text>
+          </TouchableOpacity>
+        </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  backgroundGradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: width * 0.053,
+    paddingTop: height * 0.012,
+    marginTop: height * 0.037,
+    position: 'absolute',
+    top: 0,
+    width: '100%',
+    zIndex: 1000,
+    backgroundColor: 'transparent',
+  },
+  leftHeaderContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: width * 0.043,
+  },
+  backButton: {
+    padding: 12,
+    marginLeft: -4,
+    zIndex: 1001,
+  },
+  headerTitle: {
+    width: Math.min(206, width * 0.55),
+    height: Math.max(24, height * 0.037),
+    fontSize: Math.max(16, width * 0.053),
+    fontWeight: '600',
+    color: 'rgb(0, 0, 0)',
+    fontFamily: 'Poppins',
+    textAlign: 'left',
+  },
+  logo: {
+    alignSelf: 'center',
+    marginTop: height * 0.08,
+    marginBottom: height * 0.03,
+    width: Math.min(306, width * 0.82),
+    height: Math.min(204, height * 0.20),
+  },
+  contentContainer: {
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 20,
+    paddingHorizontal: width * 0.053,
+    paddingBottom: height * 0.15,
+    gap: height * 0.02,
   },
   title: {
-    fontSize: 24,
+    fontSize: Math.max(20, width * 0.064),
     fontWeight: 'bold',
-    marginBottom: 10,
+    marginBottom: height * 0.011,
     color: '#333',
   },
   subtitle: {
-    fontSize: 16,
+    fontSize: Math.max(14, width * 0.043),
     color: '#666',
     textAlign: 'center',
-    marginBottom: 40,
+    marginBottom: height * 0.046,
   },
   input: {
     width: '100%',
-    height: 50,
+    height: Math.max(44, height * 0.057),
     borderColor: '#ccc',
     borderWidth: 1,
     borderRadius: 8,
-    paddingHorizontal: 15,
-    marginBottom: 15,
+    paddingHorizontal: width * 0.04,
+    paddingVertical: height * 0.017,
+    marginBottom: height * 0.017,
+    fontSize: Math.max(14, width * 0.043),
+    fontWeight: '500',
+    color: '#000000',
+    textAlign: 'left',
   },
   button: {
     width: '100%',
-    height: 50,
+    height: Math.max(44, height * 0.057),
     backgroundColor: '#28a745',
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 8,
-    marginTop: 10,
+    marginTop: height * 0.011,
   },
   buttonDisabled: {
     backgroundColor: '#98d8ab',
   },
   buttonText: {
     color: '#fff',
-    fontSize: 18,
+    fontSize: Math.max(16, width * 0.048),
     fontWeight: 'bold',
   },
   linkText: {
-    marginTop: 20,
+    marginTop: height * 0.023,
+    marginBottom: height * 0.03,
     color: '#007BFF',
+    fontSize: Math.max(14, width * 0.04),
+    fontFamily: 'Poppins',
+    fontWeight: '500', // Adicionei peso para ficar mais visível
+    textAlign: 'center',
+  },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    paddingTop: height * 0.12, // Espaço para o header
   },
 });
 

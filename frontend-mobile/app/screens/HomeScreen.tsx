@@ -1,0 +1,524 @@
+import React from 'react';
+import { 
+  StyleSheet, 
+  Text, 
+  View, 
+  TouchableOpacity, 
+  StatusBar as RNStatusBar, 
+  ScrollView, 
+  Image,
+  TextInput,
+  Dimensions,
+  Platform
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StackScreenProps } from '@react-navigation/stack';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuthStore } from '../store/authStore';
+import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
+
+const { width } = Dimensions.get('window');
+
+// Ícones das estatísticas
+const targetIcon = require('../../assets/images/Target.png');
+const alarmClockIcon = require('../../assets/images/Alarm Clock.png');
+const increaseIcon = require('../../assets/images/Increase.png');
+const roundIcon = require('../../assets/images/Round.png');
+const lupaIcon = require('../../assets/images/Lupa.png');
+const cameraIcon = require('../../assets/images/Câmera.png');
+
+// Reutilizamos a tipagem de navegação
+type RootStackParamList = {
+  Login: undefined;
+  Home: undefined;
+  AlterarSenha: undefined;
+  // Adicione outras telas autenticadas aqui
+};
+
+type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
+
+const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
+  const setToken = useAuthStore((state) => state.setToken);
+
+  const handleLogout = async () => {
+    setToken(null);
+    try {
+      await AsyncStorage.removeItem('userToken');
+      console.log('Token de usuário removido. Realizando logout.');
+    } catch (e) {
+      console.error("Failed to remove token from storage", e);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <RNStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
+      
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+        {/* Header com perfil */}
+        <View style={styles.header}>
+          <View style={styles.profileSection}>
+            <Image 
+              source={{ uri: 'https://via.placeholder.com/50x50.png/4A90E2/FFFFFF?text=DC' }}
+              style={styles.profileImage}
+            />
+            <View style={styles.greetingSection}>
+              <Text style={styles.greetingText}>Bom Dia,</Text>
+              <Text style={styles.userName}>Diane Corolina</Text>
+            </View>
+          </View>
+          <TouchableOpacity style={styles.notificationButton}>
+            <Image source={roundIcon} style={styles.notificationIcon} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Resumo Quizzes */}
+        <Text style={styles.sectionTitle}>Resumo Quizzes</Text>
+        
+        {/* Cards de estatísticas */}
+        <View style={styles.statsWrapper}>
+          <View style={styles.statsContainer}>
+            <View style={[styles.statsCard, styles.successCard]}>
+              <View style={styles.statsContent}>
+                <Text style={styles.statsPercentage}>100%</Text>
+                <Text style={styles.statsLabel}>De acerto nos Quizzes</Text>
+              </View>
+              <View style={styles.statsIcon}>
+                <Image source={targetIcon} style={styles.iconImage} />
+              </View>
+            </View>
+
+            <View style={[styles.statsCard, styles.timeCard]}>
+              <View style={styles.statsContent}>
+                <View style={styles.timeContainer}>
+                  <Text style={styles.statsTime}>2:34</Text>
+                  <Text style={styles.minutesLabel}>Minutos</Text>
+                </View>
+                <Text style={styles.statsLabel}>Tempo médio</Text>
+              </View>
+              <View style={styles.statsIcon}>
+                <Image source={alarmClockIcon} style={styles.iconImage} />
+              </View>
+            </View>
+          </View>
+
+          <View style={[styles.statsCard, styles.chartCard]}>
+            <View style={styles.chartContainer}>
+              <View style={styles.chartLeftSection}>
+                <Text style={styles.chartLabel}>Evolução por{'\n'}categoria</Text>
+                <Image source={increaseIcon} style={styles.chartIconImage} />
+              </View>
+              <View style={styles.chartBars}>
+                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
+                <View style={[styles.chartBar, { height: 16, backgroundColor: 'rgb(224, 39, 83)' }]} />
+                <View style={[styles.chartBar, { height: 25, backgroundColor: 'rgb(90, 178, 103)' }]} />
+                <View style={[styles.chartBar, { height: 22, backgroundColor: 'rgb(224, 39, 83)' }]} />
+                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
+                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Pesquisar instrumento */}
+        <View style={styles.searchSection}>
+          <View style={styles.searchRow}>
+            <View style={styles.searchContainer}>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Pesquisar instrumento"
+                placeholderTextColor="rgb(136, 136, 143)"
+              />
+              <Image source={lupaIcon} style={styles.lupaIcon} />
+            </View>
+            <TouchableOpacity style={styles.cameraButton}>
+              <Image source={cameraIcon} style={styles.cameraIconImage} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Histórico de pesquisas */}
+        <Text style={styles.sectionTitle}>Histórico de pesquisas</Text>
+        
+        <View style={styles.historyContainer}>
+          <TouchableOpacity style={styles.historyCard}>
+            <View style={styles.historyContent}>
+              <View style={styles.historyIcon} />
+              <View style={styles.historyTextContainer}>
+                <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
+                <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
+              </View>
+            </View>
+            <View style={styles.historyDivider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.historyCard}>
+            <View style={styles.historyContent}>
+              <View style={styles.historyIcon} />
+              <View style={styles.historyTextContainer}>
+                <Text style={styles.historyTitle}>Pinça Crile</Text>
+                <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
+              </View>
+            </View>
+            <View style={styles.historyDivider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.historyCard}>
+            <View style={styles.historyContent}>
+              <View style={styles.historyIcon} />
+              <View style={styles.historyTextContainer}>
+                <Text style={styles.historyTitle}>Pinça Backhaus</Text>
+                <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
+              </View>
+            </View>
+            <View style={styles.historyDivider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.historyCard}>
+            <View style={styles.historyContent}>
+              <View style={styles.historyIcon} />
+              <View style={styles.historyTextContainer}>
+                <Text style={styles.historyTitle}>Pinça anatômica</Text>
+                <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Botão temporário de logout - removeremos depois */}
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+        >
+          <Text style={styles.logoutButtonText}>Sair (Temporário)</Text>
+        </TouchableOpacity>
+      </ScrollView>
+
+      {/* Bottom Navigation */}
+      <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem}>
+          <Ionicons name="home" size={24} color="rgb(95, 189, 255)" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <Feather name="layers" size={24} color="rgb(136, 136, 143)" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <MaterialIcons name="quiz" size={24} color="rgb(136, 136, 143)" />
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={styles.navItem}
+          onPress={() => navigation.navigate('AlterarSenha')}
+        >
+          <Feather name="settings" size={24} color="rgb(136, 136, 143)" />
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  scrollView: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 60,
+    paddingBottom: 20,
+    gap: 105,
+  },
+  profileSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 15,
+  },
+  profileImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  greetingSection: {
+    flexDirection: 'column',
+  },
+  greetingText: {
+    fontSize: 15,
+    color: '#4A5055',
+    fontWeight: '300',
+    fontFamily: 'Poppins',
+  },
+  userName: {
+    fontSize: 15,
+    color: '#4A5055',
+    fontWeight: 'bold',
+    fontFamily: 'Poppins',
+  },
+  notificationButton: {
+    padding: 8,
+  },
+  notificationIcon: {
+    width: 45,
+    height: 45,
+    resizeMode: 'contain',
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'rgb(74, 80, 85)',
+    fontFamily: 'Poppins',
+    marginBottom: 16,
+    marginTop: 10,
+  },
+  statsWrapper: {
+    backgroundColor: 'rgb(179, 223, 255)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 20,
+  },
+  statsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    gap: 8,
+  },
+  statsCard: {
+    borderRadius: 12,
+    padding: 8,
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
+    position: 'relative',
+  },
+  successCard: {
+    backgroundColor: '#FFFFFF80',
+    flex: 0.65,
+  },
+  timeCard: {
+    backgroundColor: '#FFFFFF80',
+    flex: 0.40,
+  },
+  chartCard: {
+    backgroundColor: '#FFFFFF80',
+    marginBottom: 20,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  statsContent: {
+    flex: 1,
+  },
+  statsPercentage: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#4A5055',
+    fontFamily: 'Poppins',
+  },
+  statsTime: {
+    fontSize: 26,
+    fontWeight: 'bold',
+    color: '#4A5055',
+    fontFamily: 'Poppins',
+  },
+  timeContainer: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  minutesLabel: {
+    fontSize: 6,
+    fontWeight: '600',
+    color: '#4A5055',
+    fontFamily: 'Poppins',
+  },
+  statsLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6F7980',
+    fontFamily: 'Poppins',
+    marginTop: 2,
+  },
+  statsIcon: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+  },
+  iconImage: {
+    width: 30,
+    height: 30,
+    resizeMode: 'contain',
+  },
+  chartIconImage: {
+    width: 30,
+    height: 30,
+    resizeMode: 'contain',
+  },
+  chartPlaceholder: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginTop: 8,
+    gap: 4,
+  },
+  chartBar: {
+    width: 12,
+    borderRadius: 0,
+  },
+  chartContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: 24,
+  },
+  chartLeftSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  chartLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6F7980',
+    fontFamily: 'Poppins',
+    lineHeight: 22,
+  },
+  chartBars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 3,
+  },
+  searchSection: {
+    marginBottom: 20,
+    marginTop: 10,
+  },
+  searchTitle: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#4A5055',
+    fontFamily: 'Poppins',
+    marginBottom: 12,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#5FBDFF10',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+    height: 44,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#4A5055',
+    fontFamily: 'Poppins',
+    fontWeight: '600',
+    paddingVertical: 0,
+  },
+  lupaIcon: {
+    width: 30,
+    height: 30,
+    resizeMode: 'contain',
+  },
+  cameraIconImage: {
+    width: 50,
+    height: 50,
+    resizeMode: 'contain',
+  },
+  cameraButton: {
+    width: 44,
+    height: 44,
+    backgroundColor: 'rgb(255, 255, 255)',
+    borderRadius: 12,
+    borderWidth: 0,
+    borderColor: 'rgb(216, 216, 218)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  historyContainer: {
+    gap: 0,
+    paddingBottom: 20,
+  },
+  historyCard: {
+    backgroundColor: 'rgb(255, 255, 255)',
+    paddingVertical: 8,
+    flexDirection: 'column',
+  },
+  historyContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 0,
+    paddingVertical: 8,
+  },
+  historyIcon: {
+    width: 60,
+    height: 60,
+    backgroundColor: 'rgb(255, 255, 255)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  historyTextContainer: {
+    flex: 1,
+  },
+  historyTitle: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: 'rgb(74, 80, 85)',
+    fontFamily: 'Poppins',
+    marginBottom: 0,
+  },
+  historySubtitle: {
+    fontSize: 12,
+    fontWeight: '400',
+    color: 'rgb(111, 121, 128)',
+    fontFamily: 'Poppins',
+    lineHeight: 18,
+  },
+  historyDivider: {
+    height: 1,
+    backgroundColor: 'rgb(60, 60, 67)',
+    width: '100%',
+    opacity: 0.1,
+  },
+  bottomNav: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgb(255, 255, 255)',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderTopWidth: 1,
+    borderTopColor: 'rgb(95, 189, 255)',
+    marginTop: 'auto',
+    gap: 46,
+  },
+  navItem: {
+    padding: 8,
+  },
+  logoutButton: {
+    backgroundColor: '#dc3545',
+    paddingVertical: 12,
+    paddingHorizontal: 25,
+    borderRadius: 8,
+    marginBottom: 20,
+    alignSelf: 'center',
+  },
+  logoutButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+});
+
+export default HomeScreen;
