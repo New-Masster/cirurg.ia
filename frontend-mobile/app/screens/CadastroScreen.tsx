@@ -17,7 +17,7 @@ const API_URL = 'http://192.168.0.21:8000';
 type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
-  EsqueciSenha: undefined;
+  RecuperarSenha: undefined;
   MainPage: undefined;
 };
 

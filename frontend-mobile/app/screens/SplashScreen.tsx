@@ -13,10 +13,12 @@ const { width, height } = Dimensions.get('window');
 // Define os tipos para a navegação
 type RootStackParamList = {
   Splash: undefined;
+  Onboarding1: undefined;
+  Onboarding2: undefined;
   Login: undefined;
   MainPage: undefined;
   Cadastro: undefined;
-  EsqueciSenha: undefined;
+  RecuperarSenha: undefined;
   AlterarSenha: undefined;
   RedefinirSenha: { email?: string; codigo?: string } | undefined;
 };

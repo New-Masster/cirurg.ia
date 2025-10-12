@@ -18,7 +18,7 @@ const API_URL = 'http://192.168.0.21:8000';
 type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
-  EsqueciSenha: undefined;
+  RecuperarSenha: undefined;
   MainPage: undefined;
 };
 
@@ -125,7 +125,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
           <TouchableOpacity 
             style={styles.forgotPasswordContainer}
-            onPress={() => navigation.navigate('EsqueciSenha')}
+            onPress={() => navigation.navigate('RecuperarSenha')}
           >
             <Feather name="help-circle" size={16} color="#000000" />
             <Text style={styles.forgotPasswordText}>Esqueci minha senha</Text>

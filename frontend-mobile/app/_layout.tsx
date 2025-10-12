@@ -3,9 +3,13 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { useAuthStore } from './store/authStore';
 
 import SplashScreen from './screens/SplashScreen';
+import Onboarding1Screen from './screens/Onboarding1Screen';
+import Onboarding2Screen from './screens/Onboarding2Screen';
+import Onboarding3Screen from './screens/Onboarding3Screen';
 import LoginScreen from './screens/LoginScreen';
 import CadastroScreen from './screens/CadastroScreen';
-import EsqueciSenhaScreen from './screens/EsqueciSenhaScreen';
+import RecuperarSenhaScreen from './screens/RecuperarSenhaScreen';
+import EmailEnviadoScreen from './screens/EmailEnviadoScreen';
 import MainPage from './screens/MainPage';
 import AlterarSenhaScreen from './screens/AlterarSenhaScreen';
 import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
@@ -13,9 +17,13 @@ import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
   Splash: undefined;
+  Onboarding1: undefined;
+  Onboarding2: undefined;
+  Onboarding3: undefined;
   Login: undefined;
   Cadastro: undefined;
-  EsqueciSenha: undefined;
+  RecuperarSenha: undefined;
+  EmailEnviado: { email: string };
   MainPage: undefined;
   AlterarSenha: undefined;
   RedefinirSenha: { email?: string; codigo?: string } | undefined;
@@ -27,6 +35,7 @@ const Stack = createStackNavigator<RootStackParamList>();
 export default function AppLayout() {
   const token = useAuthStore((state) => state.token);
   const isFirstLaunch = useAuthStore((state) => state.isFirstLaunch);
+  const hasSeenOnboarding = useAuthStore((state) => state.hasSeenOnboarding);
 
   // Se é o primeiro lançamento, mostra apenas a Splash
   if (isFirstLaunch) {
@@ -37,7 +46,18 @@ export default function AppLayout() {
     );
   }
 
-  // Após o splash, mostra o fluxo normal
+  // Após o splash, verifica se já viu o onboarding
+  if (!hasSeenOnboarding) {
+    return (
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="Onboarding1" component={Onboarding1Screen} />
+        <Stack.Screen name="Onboarding2" component={Onboarding2Screen} />
+        <Stack.Screen name="Onboarding3" component={Onboarding3Screen} />
+      </Stack.Navigator>
+    );
+  }
+
+  // Após onboarding, mostra o fluxo normal
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {token ? (
@@ -49,7 +69,8 @@ export default function AppLayout() {
         <Stack.Group>
           <Stack.Screen name="Login" component={LoginScreen} />
           <Stack.Screen name="Cadastro" component={CadastroScreen} />
-          <Stack.Screen name="EsqueciSenha" component={EsqueciSenhaScreen} />
+          <Stack.Screen name="RecuperarSenha" component={RecuperarSenhaScreen} />
+          <Stack.Screen name="EmailEnviado" component={EmailEnviadoScreen} />
           <Stack.Screen name="RedefinirSenha" component={RedefinirSenhaScreen} />
         </Stack.Group>
       )}
