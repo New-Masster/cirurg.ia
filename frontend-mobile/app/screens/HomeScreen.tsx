@@ -27,11 +27,20 @@ const roundIcon = require('../../assets/images/Round.png');
 const lupaIcon = require('../../assets/images/Lupa.png');
 const cameraIcon = require('../../assets/images/Câmera.png');
 
+// Ícones da navegação
+const navCasaIcon = require('../../assets/images/Nav-casa.png');
+const navCasaSelectedIcon = require('../../assets/images/Nav-casa selecionado.png');
+const instrumentoIcon = require('../../assets/images/Instrumento.png');
+const quizIcon = require('../../assets/images/Quiz.png');
+const settingsIcon = require('../../assets/images/Settings.png');
+
 // Reutilizamos a tipagem de navegação
 type RootStackParamList = {
   Login: undefined;
   Home: undefined;
+  Instrumento: undefined;
   AlterarSenha: undefined;
+  CameraSearch: undefined;
   // Adicione outras telas autenticadas aqui
 };
 
@@ -131,7 +140,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               />
               <Image source={lupaIcon} style={styles.lupaIcon} />
             </View>
-            <TouchableOpacity style={styles.cameraButton}>
+            <TouchableOpacity 
+              style={styles.cameraButton}
+              onPress={() => navigation.navigate('CameraSearch')}
+            >
               <Image source={cameraIcon} style={styles.cameraIconImage} />
             </TouchableOpacity>
           </View>
@@ -197,19 +209,22 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       {/* Bottom Navigation */}
       <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem}>
-          <Ionicons name="home" size={24} color="rgb(95, 189, 255)" />
+          <Image source={navCasaSelectedIcon} style={styles.navIcon} />
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={styles.navItem}
+          onPress={() => navigation.navigate('Instrumento')}
+        >
+          <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem}>
-          <Feather name="layers" size={24} color="rgb(136, 136, 143)" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
-          <MaterialIcons name="quiz" size={24} color="rgb(136, 136, 143)" />
+          <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
           onPress={() => navigation.navigate('AlterarSenha')}
         >
-          <Feather name="settings" size={24} color="rgb(136, 136, 143)" />
+          <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -495,15 +510,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: 'rgb(255, 255, 255)',
-    paddingVertical: 16,
     paddingHorizontal: 24,
-    borderTopWidth: 1,
     borderTopColor: 'rgb(95, 189, 255)',
     marginTop: 'auto',
     gap: 46,
   },
   navItem: {
     padding: 8,
+  },
+  navIcon: {
+    width: 40,
+    height: 40,
+    resizeMode: 'contain',
   },
   logoutButton: {
     backgroundColor: '#dc3545',
