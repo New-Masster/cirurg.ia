@@ -6,8 +6,10 @@ from fastapi import FastAPI
 from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
-from .routers import router_auth, router_users
+from .routers import router_auth, router_users, router_notifications
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+import os
 
 
 # Cria todas as tabelas no banco de dados.
@@ -15,6 +17,12 @@ models.Base.metadata.create_all(bind=engine)
 
 # Cria a instância principal da aplicação FastAPI.
 app = FastAPI()
+
+# Garante que o diretório de arquivos estáticos exista (onde salvamos avatares)
+os.makedirs(os.path.join(os.getcwd(), 'backend', 'static'), exist_ok=True)
+
+# Monta o diretório static para servir arquivos (ex: /static/avatars/...)
+app.mount('/static', StaticFiles(directory=os.path.join(os.getcwd(), 'backend', 'static')), name='static')
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +35,7 @@ app.add_middleware(
 # Inclui os roteadores na aplicação.
 app.include_router(router_auth.router)
 app.include_router(router_users.router)
+app.include_router(router_notifications.router)
 
 @app.get("/")
 def read_root():

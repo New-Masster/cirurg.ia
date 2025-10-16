@@ -1,0 +1,157 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from ..database import get_db
+from .. import models, schemas
+from ..auth import get_current_user, get_current_active_user_with_role
+import datetime
+from ..auth import hash_password
+import uuid
+from fastapi import Body
+from .. import models as _models
+from typing import List
+
+router = APIRouter(tags=["Notificações"])
+
+required_admin = get_current_active_user_with_role(["admin", "super_admin"])
+
+@router.get("/notifications/", response_model=List[dict], summary="Listar notificações (Admins)")
+def list_notifications(db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Retorna notificações visíveis para admins. Apenas administradores podem ver."""
+    notes = db.query(models.Notification).filter(models.Notification.visibility == 'admin').order_by(models.Notification.created_at.desc()).all()
+    result = []
+    for n in notes:
+        result.append({
+            "id": n.id,
+            "message": n.message,
+            "related_email": n.related_email,
+            "visibility": n.visibility,
+            "created_at": n.created_at.isoformat() if n.created_at else None,
+            "read_by": n.read_by or '',
+            "status": n.status,
+            "completed_by": n.completed_by
+        })
+    return result
+
+@router.post("/notifications/internal", status_code=status.HTTP_201_CREATED, summary="Criar notificação interna (uso do servidor)")
+def create_notification(message: str, related_email: str | None = None, visibility: str = 'admin', db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Cria uma notificação (apenas admins podem criar via API). Intended for server use when an admin triggers an action.
+    For calls that should be created by the server automatically, consider calling the DB directly or implement a background task that has proper privileges.
+    """
+    n = models.Notification(message=message, related_email=related_email, visibility=visibility)
+    db.add(n)
+    db.commit()
+    db.refresh(n)
+    return {"id": n.id, "message": n.message}
+
+@router.post("/notifications/{note_id}/mark-read", status_code=status.HTTP_200_OK, summary="Marcar notificação como lida")
+def mark_read(note_id: int, db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    n = db.query(models.Notification).filter(models.Notification.id == note_id).first()
+    if not n:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notificação não encontrada")
+    # adiciona o email do usuário ao campo read_by (csv)
+    existing = (n.read_by or '').split(',') if n.read_by else []
+    if current_user.email not in existing:
+        existing.append(current_user.email)
+        n.read_by = ','.join(existing)
+        db.commit()
+    return {"message": "Marked read"}
+
+
+@router.post('/notifications/{note_id}/complete', summary='Marcar notificação como concluída (admin)')
+def complete_notification(note_id: int, db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    n = db.query(models.Notification).filter(models.Notification.id == note_id).first()
+    if not n:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notificação não encontrada")
+    if n.status == 'completed':
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Notificação já concluída')
+    n.status = 'completed'
+    n.completed_by = current_user.email
+    n.completed_at = datetime.datetime.utcnow()
+    db.commit()
+    return {"message": "Notificação marcada como concluída", "completed_by": n.completed_by}
+
+
+@router.post('/notifications/{note_id}/accept', summary='Aceitar solicitação: criar usuário ou resetar senha')
+def accept_notification(note_id: int, data: dict | None = Body(None), db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Aceita a solicitação representada pela notificação.
+    - Se for uma solicitação de cadastro, cria o usuário e retorna senha temporária.
+    - Se for uma solicitação de recuperação, redefine a senha e retorna a senha temporária.
+    Opcional: enviar {'role': 'admin'|'common'} no body para definir role ao criar usuário.
+    """
+    n = db.query(_models.Notification).filter(_models.Notification.id == note_id).first()
+    if not n:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notificação não encontrada")
+    if n.status == 'completed':
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Notificação já concluída')
+
+    # Detecta tipo pela mensagem
+    msg = (n.message or '').lower()
+    related_email = n.related_email
+
+    if 'nova solicitação de cadastro' in msg or 'solicitação de cadastro' in msg:
+        # criar usuário
+        if not related_email:
+            raise HTTPException(status_code=400, detail='E-mail relacionado ausente')
+        existing = db.query(_models.User).filter(_models.User.email == related_email).first()
+        if existing:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Usuário já existe')
+
+        # extrai nome do texto se possível
+        name = None
+        if ':' in n.message:
+            try:
+                name = n.message.split(':',1)[1].strip()
+            except Exception:
+                name = None
+
+        temp_pass = uuid.uuid4().hex[:10]
+        hashed = hash_password(temp_pass)
+
+        # role opcional no body
+        role_str = (data or {}).get('role') if data else None
+        try:
+            role_enum = _models.RoleEnum(role_str) if role_str else _models.RoleEnum.common
+        except Exception:
+            role_enum = _models.RoleEnum.common
+
+        new_user = _models.User(
+            email=related_email,
+            name=name or related_email,
+            hashed_password=hashed,
+            role=role_enum,
+            created_by=current_user.email
+        )
+        db.add(new_user)
+        n.status = 'completed'
+        n.completed_by = current_user.email
+        n.completed_at = datetime.datetime.utcnow()
+        db.commit()
+        db.refresh(new_user)
+
+        return {"message": "Usuário criado", "email": new_user.email, "temp_password": temp_pass, "id": new_user.id}
+
+    elif 'código de recuperação' in msg or 'recuperação' in msg or 'recuperar' in msg:
+        # reset de senha
+        if not related_email:
+            raise HTTPException(status_code=400, detail='E-mail relacionado ausente')
+        user = db.query(_models.User).filter(_models.User.email == related_email).first()
+        if not user:
+            raise HTTPException(status_code=404, detail='Usuário não encontrado')
+        temp_pass = uuid.uuid4().hex[:10]
+        user.hashed_password = hash_password(temp_pass)
+        user.reset_code = None
+        user.reset_code_expiry = None
+
+        n.status = 'completed'
+        n.completed_by = current_user.email
+        n.completed_at = datetime.datetime.utcnow()
+        db.commit()
+        return {"message": "Senha redefinida", "email": user.email, "temp_password": temp_pass}
+
+    else:
+        # fallback: apenas marca como concluída
+        n.status = 'completed'
+        n.completed_by = current_user.email
+        n.completed_at = datetime.datetime.utcnow()
+        db.commit()
+        return {"message": "Notificação marcada como concluída (fallback)", "completed_by": n.completed_by}

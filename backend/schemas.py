@@ -10,12 +10,19 @@ class UserBase(BaseModel):
     email: str
     name: str
     role: Optional[RoleEnum] = None
+    avatar: Optional[str] = None
+    created_by: Optional[str] = None
 
 # Schema usado para criar um novo usuário.
 # Herda do UserBase e adiciona o campo de senha.
 # A senha será fornecida pelo cliente e usada para o hashing.
 class UserCreate(UserBase):
     password: str
+
+
+class RegistrationRequest(BaseModel):
+    name: str
+    email: str
 
 # Schema de resposta para um usuário.
 # Herda do UserBase e adiciona o ID gerado pelo banco de dados.
@@ -58,3 +65,12 @@ class ResetPasswordCodeRequest(BaseModel):
     email: str
     code: str
     new_password: str
+
+class UserUpdate(BaseModel): 
+    name: Optional[str] = None
+    email: Optional[str] = None
+    role: Optional[str] = None
+    password: Optional[str] = None
+
+class PasswordCheckRequest(BaseModel):
+    password: str

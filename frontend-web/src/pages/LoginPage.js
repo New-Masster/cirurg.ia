@@ -1,66 +1,81 @@
-import React, { useState } from 'react'; // <--- Adicione o useState aqui
-import Modal from '../components/Modal'; // <--- Importe o componente Modal
+import React, { useState } from 'react';
+import Modal from '../components/Modal'; 
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './LoginPage.css';
 import estetoscopio from '../assets/estetoscopio.png';
+import { API_BASE_URL } from '../config';
 
-import { FiMail, FiLock, FiEye, FiInfo, FiUser } from 'react-icons/fi';
-import { FaCheckCircle } from 'react-icons/fa'; // Ícone de sucesso
+import { FiMail, FiLock, FiEye, FiInfo } from 'react-icons/fi';
+import { FaCheckCircle } from 'react-icons/fa';
+
 
 const LoginPage = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
-  // Novos estados para gerenciar os dados do formulário e possíveis erros
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState(null);
-  // Estados para modais
   const [isForgotPassModalOpen, setIsForgotPassModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactName, setContactName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const LOGIN_URL = 'http://192.168.0.21:8000/login/';
+
+  const LOGIN_URL = `${API_BASE_URL}/login/`;
 
   // Função que lida com o envio do formulário
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError(null);
     setIsLoading(true);
+
     try {
+      // 1. CHAMA O LOGIN
       const response = await axios.post(LOGIN_URL, {
         email: email,
         password: password,
       });
+
       if (response.data && response.data.access_token) {
-        localStorage.setItem('userToken', response.data.access_token);
-        // Pequeno delay para garantir que o token está salvo
-        setTimeout(async () => {
-          const userRes = await axios.get('http://192.168.0.21:8000/users/me/', {
-            headers: { Authorization: `Bearer ${response.data.access_token}` }
-          });
-          console.log('Dados do usuário:', userRes.data); // log para depuração
-          if (userRes.data && (userRes.data.role === 'admin' || userRes.data.role === 'super_admin')) {
-            onLoginSuccess(userRes.data);
-            navigate('/dashboard');
-          } else {
-            setLoginError('Acesso permitido apenas para administradores.');
-          }
-          setIsLoading(false);
-        }, 200); // 200ms de delay
+        const token = response.data.access_token;
+        localStorage.setItem('userToken', token);
+        
+        // 2. BUSCA OS DADOS DO USUÁRIO LOGADO (para checar a role)
+        const userRes = await axios.get(`${API_BASE_URL}/users/me/`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        // 3. VALIDA PERMISSÃO E REDIRECIONA
+        if (userRes.data && (userRes.data.role === 'admin' || userRes.data.role === 'super_admin')) {
+          onLoginSuccess(userRes.data);
+          navigate('/dashboard');
+        } else {
+          setLoginError('Acesso permitido apenas para administradores.');
+          localStorage.removeItem('userToken'); // Limpa o token se não for admin
+        }
       } else {
         setLoginError('Resposta inválida do servidor.');
-        setIsLoading(false);
       }
     } catch (error) {
-      if (error.response && error.response.status === 401) {
-        setLoginError('Email ou senha inválidos. Tente novamente.');
+      if (error.response) {
+        if (error.response.status === 401) {
+          setLoginError('Email ou senha inválidos. Tente novamente.');
+        } else if (error.response.status === 404) {
+          setLoginError('Erro de servidor: Endpoint de usuário não encontrado (404). Verifique a URL do backend.');
+        } else {
+           setLoginError(`Erro ${error.response.status}: Falha na autenticação.`);
+        }
       } else {
-        setLoginError('Ocorreu um erro na conexão. Tente mais tarde.');
+        setLoginError('Ocorreu um erro na conexão. Verifique se o backend está online.');
       }
+    } finally {
       setIsLoading(false);
     }
   };
   
+  // O JSX do retorno permanece inalterado
   return (
     <div className="login-container">
       {/* PAINEL ESQUERDO: ILUSTRAÇÃO */}
@@ -134,17 +149,23 @@ const LoginPage = ({ onLoginSuccess }) => {
         onClose={() => setIsForgotPassModalOpen(false)}
         title="Recuperar Senha"
       >
-        <p>Insira seu e-mail para que possamos enviar um link de recuperação.</p>
+        <p>Insira seu e-mail; o gerente receberá uma notificação para processar a recuperação.</p>
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
             <FiMail className="input-icon" />
-            <input type="email" placeholder="Seu e-mail" style={{border: 'none', padding: '10px 0'}} />
+            <input type="email" placeholder="Seu e-mail" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
         <button 
           className="login-button" 
-          style={{marginTop: '15px'}} 
-          onClick={() => {
-            setIsForgotPassModalOpen(false); // Fecha o modal atual
-            setIsSuccessModalOpen(true);    // Abre o modal de sucesso/confirmação
+          style={{marginTop: '15px'}}
+          onClick={async () => {
+            try {
+              await axios.post(`${API_BASE_URL}/forgot-password/`, { email: forgotEmail });
+              setIsForgotPassModalOpen(false);
+              setIsSuccessModalOpen(true);
+            } catch (err) {
+              console.error('Erro ao solicitar recuperação:', err.response ? err.response.data : err.message);
+              alert('Falha ao enviar solicitação.');
+            }
           }}
         >
           Enviar Solicitação
@@ -157,17 +178,27 @@ const LoginPage = ({ onLoginSuccess }) => {
         onClose={() => setIsContactModalOpen(false)}
         title="Solicitar Acesso (Criação de Conta)"
       >
-        <p>Para solicitar acesso, envie seu e-mail. Um administrador analisará sua solicitação.</p>
+        <p>Para solicitar acesso, informe seu nome completo e e-mail. Um administrador analisará sua solicitação.</p>
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
+            <input type="text" placeholder="Nome e Sobrenome" value={contactName} onChange={e => setContactName(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
+        </div>
+        <div className="input-group icon-input" style={{marginTop: '8px'}}>
             <FiMail className="input-icon" />
-            <input type="email" placeholder="Seu e-mail de contato" style={{border: 'none', padding: '10px 0'}} />
+            <input type="email" placeholder="Seu e-mail de contato" value={contactEmail} onChange={e => setContactEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
         <button 
           className="login-button" 
           style={{marginTop: '15px'}}
-          onClick={() => {
-            setIsContactModalOpen(false); // Fecha o modal atual
-            setIsSuccessModalOpen(true);  // Abre o modal de sucesso/confirmação
+          onClick={async () => {
+            try {
+              await axios.post(`${API_BASE_URL}/request-registration/`, { name: contactName, email: contactEmail });
+              setIsContactModalOpen(false);
+              setIsSuccessModalOpen(true);
+            } catch (err) {
+              console.error('Erro ao solicitar acesso:', err.response ? err.response.data : err.message);
+              if (err.response && err.response.status === 409) alert('Email já cadastrado.');
+              else alert('Falha ao enviar solicitação.');
+            }
           }}
         >
           Enviar Solicitação
@@ -181,7 +212,7 @@ const LoginPage = ({ onLoginSuccess }) => {
         title="Solicitação Enviada"
       >
         <div style={{textAlign: 'center'}}>
-          <FaCheckCircle size={50} color="#5398C5" style={{marginBottom: '15px'}} />
+          <FaCheckCircle size={50} className="success-icon" style={{marginBottom: '15px'}} />
           <p style={{fontWeight: 'bold'}}>
             Sua solicitação foi registrada com sucesso!
           </p>

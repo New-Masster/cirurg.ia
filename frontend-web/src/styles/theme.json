@@ -1,0 +1,45 @@
+{
+"primary": {
+"primary": "#5FBDFF",
+"var1": "#7B66FF",
+"var2": "#96EFFF",
+"var3": "#B3DFFF"
+},
+"secondary": {
+"secondary": "#FFBE5E",
+"var1": "#FFD25E",
+"var2": "#FFE65E"
+},
+"tertiary": { 
+"tertiary": "#6F7980",
+"var1": "#4A5055"
+},
+"semantic": {
+"principal_action": "#0069AD",
+"success": "#34C759",
+"warning": "#FF3B30",
+"danger": "#FF9500",
+"info": "#FFCC00",
+"highlight": "#AF52DE"
+},
+"neutral": {
+"900": "#0A0A0B",
+"800": "#1A1A1B",
+"700": "#2A2A2B",
+"100": "#F7F7FB",
+"50": "#FFFFFF"
+},
+"text": {
+"primary": "#000000",
+"secondary": "#3C3C43",
+"tertiary": "#3C3C43",
+"button": "#8E8E93",
+"muted": "#C7C7CC"
+},
+"background": {
+"page": "#FFFFFF",
+"secondary": "#F2F2F7",
+"tertiary": "#F3F7FB"
+},
+"divider": "#3C3C43"
+}

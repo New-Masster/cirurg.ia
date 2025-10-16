@@ -1,0 +1,54 @@
+/* Generated theme variables from frontend-web/src/styles/theme.json */
+:root{
+  /* Primary group (from design) */
+  --color-primary: #5FBDFF; /* primary.primary */
+  --color-primary-var1: #7B66FF; /* primary.var1 */
+  --color-primary-var2: #96EFFF; /* primary.var2 */
+  --color-primary-var3: #B3DFFF; /* primary.var3 */
+
+  /* Secondary */
+  --color-secondary: #FFBE5E; /* secondary.secondary */
+  --color-secondary-var1: #FFD25E;
+  --color-secondary-var2: #FFE65E;
+
+  /* Tertiary (fixed typo if any) */
+  --color-tertiary: #6F7980; /* tertiary.tertiary */
+  --color-tertiary-var1: #4A5055;
+
+  /* Semantic / actions */
+  --color-brand: #0069AD; /* semantic.principal_action */
+  --color-success: #34C759;
+  --color-warning: #FF3B30;
+  --color-danger: #FF9500;
+  --color-info: #FFCC00;
+  --color-highlight: #AF52DE;
+
+  /* Neutral / text / background */
+  --neutral-900: #0A0A0B;
+  --neutral-800: #1A1A1B;
+  --neutral-700: #2A2A2B;
+  --neutral-100: #F7F7FB;
+  --neutral-50: #FFFFFF;
+
+  --text-primary: #000000;
+  --text-secondary: #3C3C43;
+  --text-tertiary: #3C3C43;
+  --text-button: #8E8E93;
+  --text-muted: #C7C7CC;
+
+  --bg-page: #FFFFFF;
+  --bg-secondary: #F2F2F7;
+  --bg-tertiary: #F3F7FB;
+
+  --divider: #3C3C43;
+
+  /* Semantic mappings */
+  --color-primary-200: var(--color-primary-var2);
+  --color-primary-400: var(--color-primary-var3);
+  --color-primary-500: var(--color-primary);
+  --color-primary-hover: var(--color-brand);
+  --on-primary: #ffffff;
+}
+
+/* Utility helpers */
+.text-on-brand { color: var(--on-primary); }

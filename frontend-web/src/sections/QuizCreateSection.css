@@ -1,0 +1,122 @@
+.registration-form-quiz {
+  padding: 18px 6px 28px 6px;
+}
+.registration-form-quiz label {
+  display: block;
+  font-weight: 600;
+  color: var(--color-primary-500);
+  margin-bottom: 6px;
+}
+.registration-form-quiz input[type="text"],
+.registration-form-quiz input[type="file"],
+.registration-form-quiz input[type="email"],
+.registration-form-quiz select,
+.registration-form-quiz textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dfeaf6;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.98rem;
+  box-shadow: 0 1px 4px rgba(83,152,197,0.04);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.06s;
+}
+.registration-form-quiz select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-primary-500) 50%), linear-gradient(135deg, var(--color-primary-500) 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(1em + 2px), calc(100% - 13px) calc(1em + 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 36px;
+}
+.registration-form-quiz textarea:focus,
+.registration-form-quiz input:focus,
+.registration-form-quiz select:focus {
+  border-color: var(--color-primary-500);
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+  outline: none;
+}
+
+.btn-primary {
+  background-color: var(--color-primary-500);
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(6,54,86,0.08); }
+.btn-primary[disabled] { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--color-primary-500);
+  border: 1px solid rgba(255,255,255,0.12);
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.12s, color 0.12s, transform 0.12s;
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.04); transform: translateY(-1px); }
+.btn-secondary[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+.question-card {
+  background: var(--bg-page);
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--color-primary-200);
+  box-shadow: 0 4px 18px rgba(6,54,86,0.04);
+}
+.question-card img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+}
+
+.registration-form-quiz .token-primary { color: var(--color-primary-500); margin-bottom: 8px; }
+
+.registration-form-quiz .options-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.registration-form-quiz .options-row input[type="radio"] {
+  accent-color: var(--color-primary-500);
+  width: 18px;
+  height: 18px;
+}
+.registration-form-quiz .options-row input[type="text"] {
+  flex: 1;
+}
+.registration-form-quiz .option-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.registration-form-quiz .preview-small {
+  width: 120px;
+  border-radius: 8px;
+  margin-top: 8px;
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+}
+
+/* Small utility spacing inside quiz form */
+.registration-form-quiz .spaced { margin-top: 10px; }
+
+/* Ensure submit area aligns nicely */
+.registration-form-quiz .form-actions { display:flex; justify-content:flex-end; gap:12px; margin-top:18px; }
+
+/* Responsive tweaks */
+@media (max-width: 880px) {
+  .registration-form-quiz > form > div[style] { flex-direction: column; }
+  .registration-form-quiz .preview-small { width: 100%; max-width: 320px; }
+}

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import './App.css';
-
+import { API_BASE_URL } from './config';
 
 function App() {
   // Estado para verificar se o usuário está logado
@@ -12,6 +13,7 @@ function App() {
   const [userName, setUserName] = useState('');
   const [showRoleError, setShowRoleError] = useState(false);
   const [pendingRoleError, setPendingRoleError] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true); // aguardamos restauração da sessão
 
   useEffect(() => {
     if (pendingRoleError) {
@@ -22,6 +24,41 @@ function App() {
       }, 3500);
     }
   }, [pendingRoleError]);
+
+  // Ao montar a aplicação, tenta restaurar sessão a partir do token salvo
+  useEffect(() => {
+    const tryRestoreSession = async () => {
+      const token = localStorage.getItem('userToken');
+      if (!token) {
+        // No token: stop the auth checking so the app can render login
+        setAuthChecking(false);
+        return;
+      }
+      try {
+        const res = await axios.get(`${API_BASE_URL}/users/me/`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.data && (res.data.role === 'admin' || res.data.role === 'super_admin')) {
+          setIsAuthenticated(true);
+          setUserRole(res.data.role);
+          setUserName(res.data.name || 'Administrador');
+        } else {
+          // Caso o token seja válido mas não seja admin, limpa o token
+          localStorage.removeItem('userToken');
+        }
+      } catch (err) {
+        // Token inválido/expirado: limpa e força login
+        localStorage.removeItem('userToken');
+        setIsAuthenticated(false);
+        setUserRole(null);
+        setUserName('');
+      }
+      finally {
+        setAuthChecking(false);
+      }
+    };
+    tryRestoreSession();
+  }, []);
 
   // Função que será passada para a LoginPage para mudar o estado após o login
   const handleLoginSuccess = (userData) => {
@@ -59,7 +96,11 @@ function App() {
             Credenciais insuficientes para acessar o painel administrativo.
           </div>
         )}
-        <Routes>
+        {/* Enquanto verificamos o token, não renderizamos as rotas para evitar redirects prematuros */}
+        {authChecking ? (
+          <div style={{padding: '40px', textAlign: 'center'}}>Verificando sessão...</div>
+        ) : (
+          <Routes>
           {/* Rota da Página de Login */}
           <Route 
             path="/login" 
@@ -85,7 +126,8 @@ function App() {
             path="/" 
             element={<Navigate to="/login" replace />} 
           />
-        </Routes>
+          </Routes>
+        )}
 
       </div>
     </Router>
