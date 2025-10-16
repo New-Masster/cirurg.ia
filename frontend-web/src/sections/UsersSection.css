@@ -1,0 +1,118 @@
+/* Estilos mínimos para UsersSection e UserViewSection */
+.users-content-wrapper {
+  padding: 16px;
+}
+
+.dashboard-users-card.full-width-card {
+  background: var(--bg-page);
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(6,54,86,0.04);
+  padding: 12px;
+}
+
+/* Inner wrapper for the users table so it can have its own border inside the card */
+.users-table-card {
+  background: transparent;
+  border-radius: 12px;
+  padding: 8px;
+  border: 1px solid var(--color-primary-200);
+}
+
+/* User detail (view) styles */
+.user-view-card {
+  padding: 28px 28px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--bg-page), var(--bg-tertiary));
+  box-shadow: 0 8px 28px rgba(6,54,86,0.06);
+  max-width: 900px;
+  margin: 0 auto;
+}
+.user-view-header {
+  display:flex; align-items:center; gap:18px; margin-bottom:18px;
+}
+.user-view-avatar {
+  width:88px; height:88px; border-radius:14px; object-fit:cover; border:2px solid rgba(6,54,86,0.06);
+}
+.user-view-name { font-size:1.35rem; color:var(--neutral-800); font-weight:700; }
+.user-view-role-badge { background: var(--bg-tertiary); color: var(--color-brand); padding:6px 10px; border-radius:999px; font-weight:700; margin-left:8px; font-size:0.95rem; }
+
+.user-view-grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:12px; }
+.user-view-row { background:#fff; border-radius:10px; padding:12px 14px; box-shadow: 0 3px 10px rgba(14,44,62,0.04); display:flex; align-items:center; gap:12px; }
+.user-view-label { color:#667; font-weight:600; width:140px; }
+.user-view-value { color:#213645; font-weight:500; }
+
+.user-view-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:18px; }
+.user-view-actions .btn-primary { background: var(--color-primary-500); color: var(--on-primary); border-radius:10px; padding:10px 16px; border:none; cursor:pointer; }
+.user-view-actions .btn-danger { background: var(--color-warning); color: var(--on-primary); border-radius:10px; padding:10px 16px; border:none; cursor:pointer; }
+
+
+.users-table-wrapper {
+  /* allow vertical scrolling inside the card while keeping header visible */
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 56vh;
+  border-radius: 8px;
+  background: transparent;
+}
+.users-table { width: 100%; border-collapse: collapse; font-size: 0.98rem; box-sizing: border-box; }
+.users-table th, .users-table td {
+  padding: 12px 14px;
+  text-align: left;
+  box-sizing: border-box;
+  white-space: normal; /* allow wrapping so rows can expand */
+}
+
+/* Use a full-width separator drawn on the table row to ensure the line reaches the table's right edge */
+.users-table tbody tr { position: relative; }
+.users-table tbody tr::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--color-primary-200);
+  pointer-events: none;
+}
+
+/* Remove cell-level bottom borders to avoid double lines */
+.users-table tbody td { border-bottom: none; }
+
+/* sticky header */
+.users-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-secondary);
+  z-index: 5;
+}
+
+.users-table th:first-child, .users-table td:first-child { width: 45%; }
+.users-table th:nth-child(2), .users-table td:nth-child(2) { width: 35%; }
+.users-table th:nth-child(3), .users-table td:nth-child(3) { width: 20%; }
+
+/* Ensure action column content is visible (buttons won't be clipped) */
+.users-table td:nth-child(3) { overflow: visible; white-space: nowrap; }
+.users-table td .actions-cell { display: inline-flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.action-btn { line-height: 1; display: inline-flex; align-items: center; }
+
+.actions-cell { display: flex; gap: 8px;}
+.action-btn { background: transparent; border: none; padding: 6px; cursor: pointer; border-radius: 6px; }
+.action-btn:hover { background: rgba(0,0,0,0.04); }
+.view-btn { color: var(--color-primary-500); }
+.edit-btn { color: var(--color-primary-500); }
+.delete-btn { color: var(--color-warning); }
+
+.back-button { background: transparent; border: none; color: var(--color-primary-500); cursor: pointer; padding: 6px 8px; display:flex; align-items:center; gap:6px; }
+.cancel-button { background: #e9eef7; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.delete-link { background: transparent; color: #d9534f; border: none; cursor: pointer; }
+
+.section-title { margin: 12px 0; font-size: 1.25rem; }
+
+/* Modal-specific small styles reused */
+.form-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:12px; }
+
+@media (max-width: 600px) {
+  .actions-cell { gap: 4px; }
+  .users-table th, .users-table td { padding: 8px; }
+  .user-view-grid { grid-template-columns: 1fr; }
+}

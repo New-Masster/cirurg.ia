@@ -1,5 +1,6 @@
 import enum
 from sqlalchemy import Column, Integer, String, Enum, DateTime
+from sqlalchemy import Text
 import datetime
 from .database import Base
 
@@ -20,3 +21,25 @@ class User(Base):
     role = Column(Enum(RoleEnum), nullable=False, default=RoleEnum.common)
     reset_code = Column(String, nullable=True)
     reset_code_expiry = Column(DateTime, nullable=True)
+    avatar = Column(Text, nullable=True)  # armazena o storage_key (s3 path) ou URL pública
+    # Armazena o email do usuário que criou este usuário (opcional)
+    created_by = Column(String, nullable=True, index=False)
+
+
+# Modelo para armazenar notificações internas do sistema
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # Mensagem textual que descreve a notificação (curta)
+    message = Column(Text, nullable=False)
+    # Opcional: e-mail relacionado ao evento (não expor indiscriminadamente)
+    related_email = Column(String, nullable=True)
+    # Quem pode ver: 'admin' significa apenas admins; 'all' poderia ser público
+    visibility = Column(String, nullable=False, default='admin')
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    read_by = Column(Text, nullable=True)  # armazenar lista simples de emails que leram (csv) — simplificação
+    # estado da solicitação: 'open' ou 'completed'
+    status = Column(String, nullable=False, default='open')
+    completed_by = Column(String, nullable=True)
+    completed_at = Column(DateTime, nullable=True)

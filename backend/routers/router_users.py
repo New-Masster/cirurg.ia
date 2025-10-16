@@ -3,33 +3,97 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from .. import models, schemas
 from ..auth import get_current_user, get_current_active_user_with_role, hash_password, verify_password
+import os
+import shutil
+import uuid
+from fastapi import UploadFile, File
 
+# Dependência para garantir que apenas Admin ou Super Admin acessem as rotas de gestão
 required_admin = get_current_active_user_with_role(["admin", "super_admin"])
 
-router = APIRouter(tags=["Usuários"])
+# --- Definição do Router ---
+router = APIRouter(tags=["Usuários (Gestão de Admin)"])
 
-@router.get("/users/", response_model=list[schemas.User])
-def read_users(db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(get_current_user)):
-    users = db.query(models.User).all()
-    return users
-
-@router.get("/users/me/", response_model=schemas.UserBase)
+# ----------------------------------------------------
+# READ: Obter Dados do Próprio Usuário (CORRIGIDA - ESTAVA FALTANDO!)
+# ----------------------------------------------------
+@router.get("/users/me/", response_model=schemas.UserBase, summary="Obter Dados do Usuário Logado")
 def read_users_me(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Retorna os dados (email, nome, role) do usuário autenticado atualmente, usando o token."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
-        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
     return {
         "email": db_user.email,
         "name": db_user.name,
         "role": db_user.role.value
     }
 
-@router.post("/change-password/", status_code=status.HTTP_200_OK)
+
+# ----------------------------------------------------
+# UPDATE: Atualizar dados do próprio usuário (nome)
+# ----------------------------------------------------
+@router.patch("/users/me/", response_model=schemas.UserBase, summary="Atualizar dados do próprio usuário")
+def update_users_me(
+    user_data: schemas.UserUpdate,
+    current_user: schemas.TokenData = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Permite que o usuário autenticado atualize seu próprio perfil (apenas campos permitidos, como 'name').
+    Não permite alteração de email/role por este endpoint (use rota admin quando aplicável).
+    """
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    # Apenas permitimos alteração do nome por aqui. Emails/roles devem ser geridos por admin.
+    if user_data.name is not None:
+        db_user.name = user_data.name
+
+    # Se o cliente tentar enviar email/role, ignoramos ou retornamos erro.
+    if user_data.email is not None and user_data.email != db_user.email:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Alteração de email não permitida por este endpoint.")
+    if user_data.role is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Alteração de role não permitida por este endpoint.")
+
+    db.commit()
+    db.refresh(db_user)
+    return {
+        "email": db_user.email,
+        "name": db_user.name,
+        "role": db_user.role.value
+    }
+
+
+# Compatibilidade: alguns clientes ou proxies podem enviar POST em vez de PATCH.
+# Registramos um endpoint POST que delega para a mesma lógica.
+@router.post("/users/me/", response_model=schemas.UserBase, summary="Atualizar dados do próprio usuário (compat POST)")
+def update_users_me_post(
+    user_data: schemas.UserUpdate,
+    current_user: schemas.TokenData = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    return update_users_me(user_data=user_data, current_user=current_user, db=db)
+
+# ----------------------------------------------------
+# READ: Listar Todos os Usuários
+# ----------------------------------------------------
+@router.get("/users/", response_model=list[schemas.User], summary="Listar Todos os Usuários (Apenas Admin)")
+def read_users(db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Retorna a lista de todos os usuários cadastrados. Requer permissão de Administrador."""
+    users = db.query(models.User).all()
+    return users
+
+# ----------------------------------------------------
+# AÇÃO: Alterar Senha do Próprio Usuário
+# ----------------------------------------------------
+@router.post("/change-password/", status_code=status.HTTP_200_OK, summary="Alterar Senha do Próprio Usuário")
 def change_password(
     passwords: schemas.ChangePassword,
     current_user: schemas.TokenData = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    """Permite que o usuário logado altere sua própria senha, exigindo a senha antiga para validação."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not verify_password(passwords.old_password, db_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Senha antiga incorreta.")
@@ -37,69 +101,159 @@ def change_password(
     db.commit()
     return {"message": "Senha alterada com sucesso."}
 
-@router.post("/admin/register-admin", response_model=schemas.User)
-def register_admin(user: schemas.UserCreate, current_user: schemas.TokenData = Depends(required_admin), db: Session = Depends(get_db)):
+# ----------------------------------------------------
+# CREATE: Cadastro de Usuário por Admin
+# ----------------------------------------------------
+@router.post("/admin/register-user", response_model=schemas.User, summary="Cadastrar Novo Usuário (Admin)")
+def register_user_by_admin(
+    user: schemas.UserCreate, 
+    current_user: schemas.TokenData = Depends(required_admin),
+    db: Session = Depends(get_db)
+):
+    """Permite que um Admin crie novos usuários ('common' ou 'admin'). Protegido contra duplicação de email."""
     db_user = db.query(models.User).filter(models.User.email == user.email).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
+    
+    try:
+        user_role = models.RoleEnum(user.role) 
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Role de usuário inválido. Deve ser 'common' ou 'admin'.")
+        
+    # Proteção: Admins não podem criar Super Admins
+    if user_role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
+         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Apenas Super Admins podem criar Super Admins.")
+    
     hashed_password = hash_password(user.password)
-    new_admin = models.User(
+    
+    new_user = models.User(
         email=user.email,
         name=user.name,
         hashed_password=hashed_password,
-        role=models.RoleEnum.admin
+        role=user_role 
     )
-    db.add(new_admin)
+    # registra o email do usuário autenticado que realizou o cadastro
+    try:
+        new_user.created_by = current_user.email
+    except Exception:
+        # se por algum motivo o current_user não tiver email, deixamos como None
+        new_user.created_by = None
+    db.add(new_user)
     db.commit()
-    db.refresh(new_admin)
-    return new_admin
+    db.refresh(new_user)
+    return new_user
 
-@router.delete("/admin/users/{user_id}", status_code=status.HTTP_200_OK)
+# ----------------------------------------------------
+# UPDATE: Edição de Usuário (PUT)
+# ----------------------------------------------------
+@router.put("/admin/users/{user_id}", response_model=schemas.User, summary="Editar Usuário por ID (Admin)")
+def update_user(
+    user_id: int,
+    user_data: schemas.UserUpdate, # Recebe o Schema com campos opcionais
+    current_user: schemas.TokenData = Depends(required_admin),
+    db: Session = Depends(get_db)
+):
+    """Atualiza nome, email, role ou senha de um usuário. Protegido contra edição de Super Admins por Admin comum."""
+    db_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    # 1. Proteção: Não permite que Admins editem Super Admins
+    if db_user.role == models.RoleEnum.super_admin.value and current_user.role != models.RoleEnum.super_admin.value:
+         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permissão negada para editar Super Admin.")
+
+    # 2. Atualiza os campos se eles não forem None
+    if user_data.name is not None:
+        db_user.name = user_data.name
+        
+    if user_data.email is not None and user_data.email != db_user.email:
+        existing_email = db.query(models.User).filter(models.User.email == user_data.email).first()
+        if existing_email and existing_email.id != db_user.id: # Checagem de duplicação
+             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este email já está em uso.")
+        db_user.email = user_data.email
+        
+    if user_data.role is not None:
+        try:
+            new_role = models.RoleEnum(user_data.role)
+            if new_role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
+                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permissão negada para atribuir este role.")
+            db_user.role = new_role
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Role de usuário inválido.")
+
+    if user_data.password is not None and user_data.password != "":
+        db_user.hashed_password = hash_password(user_data.password)
+
+    db.commit()
+    db.refresh(db_user)
+    return db_user
+
+# ----------------------------------------------------
+# DELETE: Exclusão de Usuário
+# ----------------------------------------------------
+@router.delete("/admin/users/{user_id}", status_code=status.HTTP_200_OK, summary="Excluir Usuário por ID (Admin)")
 def delete_user(
     user_id: int,
     current_user: schemas.TokenData = Depends(required_admin),
     db: Session = Depends(get_db)
 ):
+    """Exclui um usuário do sistema. Protegido contra exclusão de Super Admins por Admin comum."""
     db_user = db.query(models.User).filter(models.User.id == user_id).first()
     if not db_user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Usuário não encontrado."
-        )
-    if db_user.role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    # 1. Proteção: Não permite que Admins excluam Super Admins
+    if db_user.role == models.RoleEnum.super_admin.value and current_user.role != models.RoleEnum.super_admin.value:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Você não tem permissão para excluir um super admin."
         )
+    
+    # 2. Executa a exclusão
     db.delete(db_user)
     db.commit()
     return {"message": f"Usuário com ID {user_id} excluído com sucesso."}
 
-def required_super_admin(current_user=Depends(get_current_user)):
-    if current_user.role != "super_admin":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso permitido apenas para super admin."
-        )
-    return current_user
 
-@router.get("/super-admin-only/")
-def super_admin_route(current_user=Depends(required_super_admin)):
-    return {"message": "Bem-vindo, super admin!"}
+# ----------------------------------------------------
+# AVATAR: Gerar presigned URL para upload de avatar
+# ----------------------------------------------------
+@router.post('/users/me/avatar-upload', summary='Fazer upload do avatar (multipart)')
+def upload_avatar(file: UploadFile = File(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Recebe multipart file e salva no diretório estático do servidor. Retorna URL pública relativa (/static/...)."""
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail='Usuário não encontrado')
 
-@router.post("/create-super-admin/", response_model=schemas.User)
-def create_super_admin(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
-    if db_user:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
-    hashed_password = hash_password(user.password)
-    super_admin = models.User(
-        email=user.email,
-        name=user.name,
-        hashed_password=hashed_password,
-        role=models.RoleEnum.super_admin
-    )
-    db.add(super_admin)
+    # cria pasta para avatares
+    base_dir = os.path.join(os.getcwd(), 'backend', 'static', 'avatars', str(db_user.id))
+    os.makedirs(base_dir, exist_ok=True)
+
+    # salva com nome único
+    ext = os.path.splitext(file.filename)[1] or '.jpg'
+    filename = f"{uuid.uuid4().hex}{ext}"
+    dest_path = os.path.join(base_dir, filename)
+    try:
+        with open(dest_path, 'wb') as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    finally:
+        file.file.close()
+
+    # URL pública relativa
+    public_url = f"/static/avatars/{db_user.id}/{filename}"
+    db_user.avatar = public_url
     db.commit()
-    db.refresh(super_admin)
-    return super_admin
+    db.refresh(db_user)
+    return {'avatar_url': public_url}
+
+
+# ----------------------------------------------------
+# ----------------------------------------------------
+# AVATAR: Atualizar avatar path para o usuário autenticado
+# ----------------------------------------------------
+@router.get('/users/me/avatar', summary='Obter URL pública do avatar do usuário autenticado')
+def get_avatar_url(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user or not db_user.avatar:
+        raise HTTPException(status_code=404, detail='Avatar não encontrado')
+    return {'avatar_url': db_user.avatar}

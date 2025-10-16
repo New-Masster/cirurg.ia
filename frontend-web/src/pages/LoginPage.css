@@ -5,7 +5,7 @@
 
 .login-left-panel {
   flex: 3;
-  background: linear-gradient(135deg, #5398C5 60%, #e7f5ff 100%); /* Gradiente que harmoniza com o fundo da imagem */
+  background: linear-gradient(135deg, var(--color-primary-500) 60%, var(--bg-tertiary) 100%); /* Gradiente que harmoniza com o fundo da imagem */
   display: flex;
   justify-content: center;
   align-items: center;
@@ -14,7 +14,7 @@
 }
 
 .login-illustration {
-  max-width: 320px;
+  max-width: 480px;
   max-height: 60vh;
   width: 100%;
   height: auto;
@@ -62,7 +62,7 @@
 
 .login-form h2 {
   margin-bottom: 18px;
-  color: #5398C5;
+  color: var(--color-primary-500);
   font-size: 2.1rem;
   font-weight: 700;
   letter-spacing: 1px;
@@ -81,19 +81,19 @@
   transition: box-shadow 0.2s;
 }
 .input-group.icon-input {
-  background: #f8f9fa;
+  background: var(--bg-tertiary);
   border-radius: 10px;
-  box-shadow: 0 1px 4px rgba(83,152,197,0.07);
+  box-shadow: 0 1px 4px rgba(6,54,86,0.06);
   padding: 8px 12px;
 }
 .input-group.icon-input:hover {
-  box-shadow: 0 4px 16px rgba(83,152,197,0.13);
+  box-shadow: 0 4px 16px rgba(6,54,86,0.08);
 }
 
 .input-group input {
   width: 92%;
   padding: 14px 16px;
-  border: 1.5px solid #5398C5;
+  border: 1.5px solid var(--color-primary-500);
   border-radius: 10px;
   font-size: 1.08rem;
   background: #f8f9fa;
@@ -101,8 +101,8 @@
   box-shadow: 0 1px 4px rgba(83,152,197,0.07);
 }
 .input-group input:focus {
-  border-color: #4177a6;
-  box-shadow: 0 4px 16px rgba(83,152,197,0.13);
+  border-color: var(--color-primary-500);
+  box-shadow: 0 4px 16px rgba(6,54,86,0.08);
   outline: none;
 }
 
@@ -110,20 +110,20 @@
 .login-button {
   width: 100%;
   padding: 14px;
-  background: linear-gradient(90deg, #5398C5 60%, #4177a6 100%);
-  color: #fff;
+  background: linear-gradient(90deg, var(--color-primary-500) 60%, var(--color-primary-var1) 100%);
+  color: var(--on-primary);
   border: none;
   border-radius: 10px;
   font-size: 1.13rem;
   font-weight: 600;
   cursor: pointer;
   margin-top: 22px;
-  box-shadow: 0 2px 8px rgba(83,152,197,0.10);
+  box-shadow: 0 2px 8px rgba(6,54,86,0.06);
   transition: background 0.2s, box-shadow 0.2s, transform 0.2s;
 }
 .login-button:hover {
-  background: linear-gradient(90deg, #4177a6 60%, #5398C5 100%);
-  box-shadow: 0 8px 24px rgba(83,152,197,0.18);
+  background: linear-gradient(90deg, var(--color-primary-var1) 60%, var(--color-primary-500) 100%);
+  box-shadow: 0 8px 24px rgba(6,54,86,0.12);
   transform: scale(1.03);
 }
 
@@ -141,11 +141,13 @@
   font-size: 1.02rem;
 }
 .contact-developer a {
-  color: #5398C5;
+  color: var(--color-primary-500);
   margin-left: 6px;
   text-decoration: underline;
   transition: color 0.2s;
 }
 .contact-developer a:hover {
-  color: #4177a6;
+  color: var(--color-primary-var1);
 }
+
+.success-icon { color: var(--color-primary-500); }

@@ -1,3 +1,290 @@
+.dashboard-cards-and-users {
+  display: flex;
+  gap: 32px;
+  width: 100%;
+  margin-top: 32px;
+  margin-bottom: 32px;
+  align-items: flex-start;
+  justify-content: space-around;
+  flex-wrap: wrap;
+}
+.dashboard-card:hover {
+  box-shadow: 0 8px 32px rgba(6,54,86,0.12);
+  transform: translateY(-4px) scale(1.03);
+}
+.dashboard-cards-col {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 220px;
+  max-width: 260px;
+}
+.dashboard-card {
+  background: var(--bg-page);
+  border-radius: 18px;
+  box-shadow: 0 4px 24px rgba(6,54,86,0.06);
+  padding: 28px 36px 20px 36px;
+  min-width: 220px;
+  max-width: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24px;
+  transition: box-shadow 0.2s, transform 0.2s;
+  border: 1.5px solid var(--bg-tertiary);
+}
+.card-icon { margin-bottom: 10px; }
+.card-title { font-size: 1.13rem; color: var(--color-primary-500); font-weight: 600; margin-bottom: 6px; text-align: center; }
+.card-value { font-size: 2.3rem; font-weight: 700; color: var(--color-primary-200); margin-bottom: 6px; text-align: center; }
+.card-desc { font-size: 0.98rem; color: #666; text-align: center; }
+.card-icon {
+  margin-bottom: 10px;
+}
+.card-title {
+  font-size: 1.13rem;
+  color: var(--color-primary-500);
+  font-weight: 600;
+  margin-bottom: 6px;
+  text-align: center;
+}
+.card-value {
+  font-size: 2.3rem;
+  font-weight: 700;
+  color: var(--color-primary-200);
+  margin-bottom: 6px;
+  text-align: center;
+}
+.card-desc {
+  font-size: 0.98rem;
+  color: #666;
+  text-align: center;
+}
+.dashboard-icon { color: var(--color-primary-500); }
+.no-cards-msg {
+  font-size: 1.1rem;
+  color: #999;
+  margin: 32px auto;
+}
+.token-primary { color: var(--color-primary-500); }
+.question-card { background: var(--bg-page); padding:16px; border-radius:12px; margin-bottom:12px; border:1px solid var(--color-primary-200); }
+/* Área principal com footer no fundo */
+.dashboard-content-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: 30px;
+  margin-left: 43px;
+  background: var(--bg-page);
+  border-top-left-radius: 18px;
+  min-height: 400px;
+  position: relative;
+  box-shadow: 0 2px 16px rgba(83,152,197,0.07);
+}
+.dashboard-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 48px 24px 24px 24px;
+  text-align: center;
+}
+
+/* Inner wrapper for the users table on the dashboard, allows an inner border */
+.users-table-card {
+  background: transparent;
+  border-radius: 12px;
+  padding: 8px;
+  border: 1px solid var(--color-primary-200);
+}
+
+/* Contêiner para a seção ativa */
+.dashboard-main .section-container {
+  width: 100%;
+  max-width: 1300px; 
+  display: flex;
+  flex-direction: column;
+  /* enter animation (keeps final state) */
+  animation: fadeInContent 0.35s ease-out both;
+}
+
+/* exit animation applied when switching sections */
+.dashboard-main .section-container.exiting {
+  animation: fadeOutContent 0.35s ease-in both;
+}
+@keyframes fadeInContent {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeOutContent {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* Estilo para o título das seções de conteúdo */
+.section-content-wrapper h1,
+.users-content-wrapper h1.section-title {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 24px;
+  font-size: 1.8rem;
+  color: var(--color-primary-500);
+}
+
+/* Estilos de Botão de Ação (Ações de Usuário) */
+.actions-cell {
+    display: flex;
+    gap: 8px; 
+    align-items: center;
+}
+.action-btn {
+    background: none;
+    border: 1px solid #ccc;
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    line-height: 0; 
+}
+.action-btn:hover {
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+.action-btn.edit-btn {
+    color: var(--color-primary-500); 
+    border-color: var(--color-primary-500);
+}
+.action-btn.edit-btn:hover {
+  background-color: var(--color-primary-500);
+    color: white;
+}
+.action-btn.delete-btn {
+    color: #dc3545;
+    border-color: #dc3545;
+}
+.action-btn.delete-btn:hover {
+    background-color: #dc3545;
+    color: white;
+}
+/* Botão Novo Usuário */
+.users-content-wrapper .section-header-actions {
+    width: 100%;
+    display: flex;
+    justify-content: space-between; 
+    align-items: center;
+    margin-bottom: 24px;
+}
+.new-user-button {
+  padding: 10px 18px;
+  background-color: var(--color-success);
+  color: var(--on-primary);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 0.2s;
+}
+.new-user-button:hover {
+  background-color: #2fa84a;
+}
+
+/* Estilos do Formulário de Cadastro (UserRegistrationSection) */
+.registration-form {
+    padding: 20px;
+    width: 100%;
+}
+.registration-form .form-group {
+    margin-bottom: 20px;
+    text-align: left;
+    margin-right: 70px;
+}
+
+.registration-form .form-role-group {
+    margin-bottom: 20px;
+    text-align: left;
+    margin-right: 88%;
+}
+
+registration-form label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: var(--color-primary-500);
+}
+.registration-form input, 
+.registration-form select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+.registration-form-quiz input{
+    padding: 10px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+.registration-form .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 30px;
+}
+.registration-form .cancel-button {
+    padding: 10px 20px;
+    background: #f1f1f1;
+    color: #666;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.registration-form .cancel-button:hover {
+    background: #e0e0e0;
+}
+.registration-form .login-button { 
+  background-color: var(--color-primary-500);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+    margin-right: 70px;
+}
+
+.dashboard-footer {
+  width: 90%;
+  margin-left: 5%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 0 12px 0;
+  background: var(--bg-secondary);
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  font-size: 0.98rem;
+  color: #666;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+.footer-logo {
+  height: 24px;
+  width: 24px;
+  object-fit: contain;
+  margin-right: 8px;
+}
+.footer-text {
+  font-size: 0.98rem;
+  color: #666;
+}
 
 /* Layout principal */
 .dashboard-layout {
@@ -6,15 +293,100 @@
   background: #f8f9fa;
 }
 
+.main-content-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #f8f9fa;
+}
+
+/* Header superior */
+.dashboard-header {
+  margin-left: 43px; 
+  width: calc(96% - 43px);
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32px;
+  height: 64px;
+  box-shadow: 0 2px 8px rgba(6,54,86,0.06);
+  position: relative;
+  z-index: 10;
+}
+
+.header-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--color-primary-500);
+  letter-spacing: 0.5px;
+  margin-left: 16px; 
+}
+.user-settings-btn {
+  background: none;
+  border: none;
+  font-size: 1.7rem;
+  cursor: pointer;
+  color: var(--color-primary-500);
+  margin-left: 12px;
+  transition: color 0.2s;
+}
+.user-settings-btn:hover {
+  color: var(--color-primary-500);
+}
+
+/* Barra de pesquisa */
+.dashboard-search-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 32px 18px 32px;
+  background: #fff;
+  border-bottom-left-radius: 30px;
+  margin-left: 43px; 
+  width: calc(96% - 43px);
+}
+.page-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--color-primary-500);
+  letter-spacing: 0.5px;
+  margin-left: 16px; 
+}
+.search-input {
+  width: 320px;
+  padding: 10px 16px;
+  border: 1.5px solid var(--color-primary-500);
+  border-radius: 8px;
+  font-size: 1.05rem;
+  background: #fff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-shadow: 0 1px 4px rgba(83,152,197,0.07);
+}
+.search-input:focus {
+  border-color: var(--color-primary-500);
+  box-shadow: 0 4px 16px rgba(6,54,86,0.08);
+  outline: none;
+}
+
+.main-content-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #f8f9fa;
+}
+
 /* Barra lateral */
 .sidebar {
   width: 260px;
-  background: #5398C5;
+  background: var(--color-primary-500);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 32px 0 24px 0;
-  box-shadow: 2px 0 16px rgba(83,152,197,0.07);
+  box-shadow: 2px 0 16px rgba(6,54,86,0.06);
 }
 
 .user-info {
@@ -29,9 +401,9 @@
   height: 84px;
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 2px 12px rgba(83,152,197,0.13);
+  box-shadow: 0 2px 12px rgba(6,54,86,0.10);
   margin-bottom: 12px;
-  background: #fff;
+  background: var(--bg-page);
 }
 
 .user-name {
@@ -53,7 +425,8 @@
 .sidebar-nav li {
   padding: 14px 0 14px 32px;
   margin-bottom: 10px;
-  color: #4177a6;
+  /* Non-active items should be visible against the sidebar background */
+  color: rgba(255,255,255,0.95);
   font-size: 1.08rem;
   font-weight: 500;
   cursor: pointer;
@@ -61,9 +434,9 @@
   border-left: 4px solid transparent;
 }
 .sidebar-nav li.active, .sidebar-nav li:hover {
-  background: #e7f5ff;
-  color: #5398C5;
-  border-left: 4px solid #5398C5;
+  background: var(--bg-tertiary);
+  color: var(--color-primary-500);
+  border-left: 4px solid var(--color-primary-500);
   border-top-left-radius: 25px;
   border-bottom-left-radius: 25px;
 }
@@ -90,16 +463,13 @@
 
 /* Conteúdo principal */
 .dashboard-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
+  justify-content: flex-start; 
+  padding: 48px 24px 24px 24px;
   text-align: center;
 }
 .dashboard-main h1 {
-  color: #5398C5;
+  color: var(--color-primary-500);
   margin-bottom: 10px;
 }
 .dashboard-main p {
@@ -107,13 +477,86 @@
   font-size: 1.1rem;
   margin-bottom: 20px;
 }
-.status-box {
-  background-color: #e7f5ff;
-  border: 1px solid #5398C5;
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 30px;
-  width: 100%;
-  max-width: 400px;
-  box-sizing: border-box;
+
+.action-btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background-color: #f1f1f1;
+    border-color: #ccc;
+    color: #999;
 }
+.action-btn[disabled]:hover {
+    background-color: #f1f1f1;
+    box-shadow: none;
+    transform: none;
+}
+
+/* ===================== Quiz Create Page styles ===================== */
+.registration-form-quiz {
+  padding: 18px 6px 28px 6px;
+}
+.registration-form-quiz label {
+  display: block;
+  font-weight: 600;
+  color: var(--color-primary-500);
+  margin-bottom: 6px;
+}
+.registration-form-quiz input[type="text"],
+.registration-form-quiz input[type="file"],
+.registration-form-quiz input[type="email"],
+.registration-form-quiz select,
+.registration-form-quiz textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dfeaf6;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.98rem;
+  box-shadow: 0 1px 4px rgba(83,152,197,0.04);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.06s;
+}
+.registration-form-quiz select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-primary-500) 50%), linear-gradient(135deg, var(--color-primary-500) 50%, transparent 50%);
+  background-position: calc(100% - 18px) calc(1em + 2px), calc(100% - 13px) calc(1em + 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 36px;
+}
+.registration-form-quiz textarea:focus,
+.registration-form-quiz input:focus,
+.registration-form-quiz select:focus {
+  border-color: var(--color-primary-500);
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+  outline: none;
+}
+
+.btn-primary {
+  background-color: var(--color-primary-500);
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(6,54,86,0.06);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(6,54,86,0.08); }
+.btn-primary[disabled] { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  background: transparent;
+  color: var(--color-primary-500);
+  border: 1px solid rgba(255,255,255,0.12);
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background 0.12s, color 0.12s, transform 0.12s;
+}
+.btn-secondary:hover { background: rgba(255,255,255,0.04); transform: translateY(-1px); }
+.btn-secondary[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+ 
