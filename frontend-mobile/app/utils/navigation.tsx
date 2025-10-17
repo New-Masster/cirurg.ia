@@ -10,8 +10,9 @@ export function useAppNavigation(navigation?: NavigationProp<any>) {
 
   const navigateToHome = () => {
     try {
-      // prefer router (file-based). cast controlado para evitar erro de tipos do TS.
-      (router as any).replace('/Home');
+  // prefer router (file-based). substitui para raiz '/' para que o layout
+  // principal (AppLayout) reavalie o estado (token) e mostre a tela Home.
+  (router as any).replace('/');
     } catch (e) {
       // fallback para navigation (quando estiver usando React Navigation diretamente)
       if (navigation && typeof navigation.navigate === 'function') {
