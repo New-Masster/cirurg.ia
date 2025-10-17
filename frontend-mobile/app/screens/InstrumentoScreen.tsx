@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -21,6 +21,7 @@ const { width } = Dimensions.get('window');
 // Ícones da pesquisa
 const lupaIcon = require('../../assets/images/Lupa.png');
 const cameraIcon = require('../../assets/images/Câmera.png');
+const filterIcon = require('../../assets/images/SVG.png');
 
 // Ícones da navegação
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
@@ -59,7 +60,11 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
     <SafeAreaView style={styles.container}>
       <RNStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
       
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+      <ScrollView 
+        style={styles.scrollView} 
+        showsVerticalScrollIndicator={false} 
+        contentContainerStyle={{ paddingBottom: 20 }}
+      >
         {/* Header com título */}
         <View style={styles.header}>
           <Text style={styles.mainTitle}>Lista de instrumentos</Text>
@@ -68,14 +73,20 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
         {/* Pesquisar instrumento */}
         <View style={styles.searchSection}>
           <View style={styles.searchRow}>
-            <View style={styles.searchContainer}>
+            <View style={styles.searchInputContainer}>
+              <Image source={lupaIcon} style={styles.lupaIcon} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Pesquisar instrumento"
                 placeholderTextColor="rgb(136, 136, 143)"
               />
-              <Image source={lupaIcon} style={styles.lupaIcon} />
             </View>
+            <TouchableOpacity 
+              style={styles.filterButton}
+              onPress={() => console.log('Filtro clicado')}
+            >
+              <Image source={filterIcon} style={styles.filterIconImage} />
+            </TouchableOpacity>
             <TouchableOpacity 
               style={styles.cameraButton}
               onPress={() => navigation.navigate('CameraSearch')}
@@ -208,6 +219,8 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
           <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
+
+
     </SafeAreaView>
   );
 };
@@ -250,7 +263,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  searchContainer: {
+  searchInputContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -274,20 +287,31 @@ const styles = StyleSheet.create({
     height: 30,
     resizeMode: 'contain',
   },
-  cameraIconImage: {
-    width: 50,
-    height: 50,
+  filterButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterIconImage: {
+    width: 24,
+    height: 24,
     resizeMode: 'contain',
   },
   cameraButton: {
     width: 44,
     height: 44,
-    backgroundColor: 'rgb(255, 255, 255)',
     borderRadius: 12,
-    borderWidth: 0,
-    borderColor: 'rgb(216, 216, 218)',
+    backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  cameraIconImage: {
+    width: 50,
+    height: 50,
+    resizeMode: 'contain',
   },
 
   instrumentsContainer: {
@@ -332,9 +356,9 @@ const styles = StyleSheet.create({
   },
   instrumentDivider: {
     height: 1,
-    backgroundColor: 'rgb(60, 60, 67)',
+    backgroundColor: '#E0E0E0',
     width: '100%',
-    opacity: 0.1,
+    opacity: 0.3,
   },
   bottomNav: {
     flexDirection: 'row',
@@ -355,7 +379,7 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
   },
   logoutButton: {
-    backgroundColor: '#dc3545',
+    backgroundColor: '#FF6B6B',
     paddingVertical: 12,
     paddingHorizontal: 25,
     borderRadius: 8,
@@ -363,7 +387,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   logoutButtonText: {
-    color: '#fff',
+    color: '#FFFFFF',
     fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
