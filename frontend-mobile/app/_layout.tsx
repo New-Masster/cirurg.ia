@@ -1,6 +1,6 @@
 import React from 'react';
 import { createStackNavigator } from '@react-navigation/stack';
-import { useAuthStore } from './store/authStore';
+import { useAuthStore } from '@/store/authStore';
 
 import SplashScreen from './screens/SplashScreen';
 import Onboarding1Screen from './screens/Onboarding1Screen';

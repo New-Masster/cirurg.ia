@@ -5,10 +5,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import { useRouter } from 'expo-router';
-import useAppNavigation from '../utils/navigation';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuthStore } from '../store/authStore';
+import useAppNavigation from '@/utils/navigation';
+import { useAuthStore } from '@/store/authStore';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
@@ -24,9 +24,9 @@ type RootStackParamList = {
   Home: undefined;
 };
 
-type LoginScreenProps = StackScreenProps<RootStackParamList, 'Login'>;
+type LoginScreenProps = any; // aceita wrapper que fornece um objeto navigation minimal
 
-const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
+const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const [email, setEmail] = useState<string>('');
   const [senha, setSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);

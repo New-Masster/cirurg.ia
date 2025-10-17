@@ -1,5 +1,6 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
+import type { AppRoutePath } from './types/routes';
 import LoginScreen from './screens/LoginScreen';
 
 export default function LoginRoute() {
@@ -8,21 +9,18 @@ export default function LoginRoute() {
   // Criamos um objeto `navigation` mínimo que o LoginScreen espera.
   // `navigate` aqui mapeia para router.push para funcionar com expo-router.
   const navigation = {
-    navigate: (routeName: string, params?: Record<string, any>) => {
-      // Converte nomes de rota simples para paths usados no app
-      // Ex: 'Home' -> '/Home'
-      const path = routeName.startsWith('/') ? routeName : `/${routeName}`;
+    navigate: (routeName: AppRoutePath, params?: Record<string, any>) => {
+      // Quando chamada com rota tipada, empacotamos para o router
       if (params) {
-        // Se houver params, empacotamos em qualquer e deixamos o runtime cuidar
-        router.push({ pathname: path, params } as any);
+        router.push({ pathname: routeName, params } as any);
       } else {
-        router.push(path as any);
+        router.push(routeName as any);
       }
     },
     goBack: () => router.back(),
-  } as any;
+  };
 
-  const route = { params: {} } as any;
+  const route = { params: {} };
 
   return <LoginScreen navigation={navigation} route={route} />;
 }
