@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
+import { useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../store/authStore';
@@ -30,6 +31,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const setToken = useAuthStore((state) => state.setToken);
+  const router = useRouter();
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -50,13 +52,17 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
     // MODO TESTE: Credenciais fixas para teste
     if (email === 'usuario@gmail.com' && senha === '123456') {
-      setTimeout(() => {
+        setTimeout(() => {
         setLoading(false);
         const mockToken = 'mock-jwt-token-for-testing';
         AsyncStorage.setItem('userToken', mockToken);
         setToken(mockToken);
         Alert.alert('Sucesso', 'Login realizado com sucesso!');
-        navigation.navigate('Home');
+        try {
+          router.replace('/Home' as any);
+        } catch (e) {
+          navigation.navigate('Home');
+        }
       }, 1500); // Simula 1.5s de loading
       return;
     }
