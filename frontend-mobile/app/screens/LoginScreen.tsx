@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import { useRouter } from 'expo-router';
+import useAppNavigation from '../utils/navigation';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '../store/authStore';
@@ -32,6 +33,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const setToken = useAuthStore((state) => state.setToken);
   const router = useRouter();
+  const { navigateToHome } = useAppNavigation(navigation as any);
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -58,11 +60,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         AsyncStorage.setItem('userToken', mockToken);
         setToken(mockToken);
         Alert.alert('Sucesso', 'Login realizado com sucesso!');
-        try {
-          router.replace('/Home' as any);
-        } catch (e) {
-          navigation.navigate('Home');
-        }
+        navigateToHome();
       }, 1500); // Simula 1.5s de loading
       return;
     }
