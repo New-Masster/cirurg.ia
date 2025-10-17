@@ -7,7 +7,7 @@ import ParallaxScrollView from '../../src/components/parallax-scroll-view';
 import { ThemedText } from '../../src/components/themed-text';
 import { ThemedView } from '../../src/components/themed-view';
 import { IconSymbol } from '../../src/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+import { Fonts } from '../../src/constants/theme';
 
 export default function TabTwoScreen() {
   return (

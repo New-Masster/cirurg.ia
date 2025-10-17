@@ -170,3 +170,25 @@ export const getResponsiveSizes = (screenWidth: number) => {
     };
   }
 };
+
+// Compatibility layer for components that expect Colors.light / Colors.dark
+export const Colors = {
+  light: {
+    tint: colors.primary,
+    background: colors.background,
+    text: colors.text.primary,
+    icon: '#333333',
+  },
+  dark: {
+    tint: colors.primary,
+    background: '#000000',
+    text: colors.text.white,
+    icon: '#FFFFFF',
+  },
+};
+
+// Fonts compatibility used by some components
+export const Fonts = {
+  rounded: typography.fontFamily,
+  mono: 'Menlo',
+};

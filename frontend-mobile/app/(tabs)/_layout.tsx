@@ -3,7 +3,7 @@ import React from 'react';
 
 import { HapticTab } from '../../src/components/haptic-tab';
 import { IconSymbol } from '../../src/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
+import { Colors } from '../../src/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function TabLayout() {
