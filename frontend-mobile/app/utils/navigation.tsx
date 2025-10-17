@@ -10,12 +10,12 @@ export function useAppNavigation(navigation?: NavigationProp<any>) {
 
   const navigateToHome = () => {
     try {
-      // prefer router (file-based)
-      router.replace('/Home');
+      // prefer router (file-based). cast controlado para evitar erro de tipos do TS.
+      (router as any).replace('/Home');
     } catch (e) {
       // fallback para navigation (quando estiver usando React Navigation diretamente)
       if (navigation && typeof navigation.navigate === 'function') {
-        navigation.navigate('Home' as any);
+        (navigation as any).navigate('Home');
       } else {
         console.warn('Nenhum método de navegação disponível para navegar para Home');
       }
