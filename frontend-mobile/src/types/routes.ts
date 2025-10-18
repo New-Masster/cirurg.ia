@@ -8,6 +8,7 @@ export type AppRoutePath =
   | '/Home'
   | '/Instrumento'
   | '/AlterarSenha'
+  | '/Config'
   | '/RedefinirSenha'
   | '/CameraSearch'
   ;

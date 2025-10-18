@@ -39,6 +39,7 @@ type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Instrumento: undefined;
+  Config: undefined;
   AlterarSenha: undefined;
   CameraSearch: undefined;
   // Adicione outras telas autenticadas aqui
@@ -222,9 +223,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('AlterarSenha')}
+          onPress={() => navigation.navigate('Config')}
         >
-          <Image source={settingsIcon} style={styles.navIcon} />
+          <Image source={require('../../assets/images/settings selecionado.png')} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
