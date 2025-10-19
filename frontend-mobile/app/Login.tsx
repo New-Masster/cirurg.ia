@@ -1,6 +1,6 @@
 import React from 'react';
 import { useRouter } from 'expo-router';
-import type { AppRoutePath } from './types/routes';
+import type { AppRoutePath } from '../src/types/routes';
 import LoginScreen from './screens/LoginScreen';
 
 export default function LoginRoute() {

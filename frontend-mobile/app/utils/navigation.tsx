@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { NavigationProp } from '@react-navigation/native';
-import type { AppRoutePath } from '../types/routes';
+import type { AppRoutePath } from '../../src/types/routes';
 
 /**
  * Hook que unifica a navegação da aplicação.

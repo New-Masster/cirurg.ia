@@ -14,7 +14,11 @@ import HomeScreen from './screens/HomeScreen';
 import InstrumentoScreen from './screens/InstrumentoScreen';
 import AlterarSenhaScreen from './screens/AlterarSenhaScreen';
 import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
+import RedefinirSenhaScreen2 from './screens/RedefinirSenhaScreen2';
 import CameraSearchScreen from './screens/CameraSearchScreen';
+import ConfigScreen from './screens/ConfigScreen';
+import NotificationsScreen from './screens/NotificationsScreen';
+import QuizScreen from './screens/QuizScreen';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
@@ -28,9 +32,13 @@ type RootStackParamList = {
   EmailEnviado: { email: string };
   Home: undefined;
   Instrumento: undefined;
+  Config: undefined;
+  Notifications: undefined;
   AlterarSenha: undefined;
   RedefinirSenha: { email?: string; codigo?: string } | undefined;
+  RedefinirSenha2: undefined;
   CameraSearch: undefined;
+  Quiz: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -68,7 +76,11 @@ export default function AppLayout() {
         <Stack.Group>
           <Stack.Screen name="Home" component={HomeScreen} />
           <Stack.Screen name="Instrumento" component={InstrumentoScreen} />
+          <Stack.Screen name="Quiz" component={QuizScreen} />
+          <Stack.Screen name="Config" component={ConfigScreen} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="AlterarSenha" component={AlterarSenhaScreen} />
+          <Stack.Screen name="RedefinirSenha2" component={RedefinirSenhaScreen2} />
           <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
         </Stack.Group>
       ) : (

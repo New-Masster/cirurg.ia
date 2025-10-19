@@ -42,6 +42,7 @@ type RootStackParamList = {
   Config: undefined;
   AlterarSenha: undefined;
   CameraSearch: undefined;
+  Quiz: undefined;
   // Adicione outras telas autenticadas aqui
 };
 
@@ -208,7 +209,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+        <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem}>
           <Image source={navCasaSelectedIcon} style={styles.navIcon} />
         </TouchableOpacity>
@@ -218,14 +219,14 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         >
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
           onPress={() => navigation.navigate('Config')}
         >
-          <Image source={require('../../assets/images/settings selecionado.png')} style={styles.navIcon} />
+          <Image source={require('../../assets/images/Settings.png')} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>

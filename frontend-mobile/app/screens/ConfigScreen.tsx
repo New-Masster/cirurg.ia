@@ -8,16 +8,20 @@ import { useAuthStore } from '@/store/authStore';
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
 const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const quizIcon = require('../../assets/images/Quiz.png');
-const settingsSelectedIcon = require('../../assets/images/settings selecionado.png');
+const settingsSelectedIcon = require('../../assets/images/Settings selecionado.png');
 
 type RootStackParamList = {
   Home: undefined;
   Instrumento: undefined;
+  Config: undefined;
+  Notifications: undefined;
   AlterarSenha: undefined;
   CameraSearch: undefined;
+  RedefinirSenha2: undefined;
+  Quiz: undefined;
 };
 
-type ConfigScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
+type ConfigScreenProps = StackScreenProps<RootStackParamList, 'Config'>;
 
 const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((s) => s.setToken);
@@ -27,36 +31,50 @@ const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>Configurações</Text>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Geral</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardText}>Editar notificações</Text>
-          </View>
-          <View style={styles.card}>
-            <Text style={styles.cardText}>Histórico</Text>
-          </View>
+        <View style={styles.profileWrapper}>
+          <Image source={{ uri: 'https://via.placeholder.com/100' }} style={styles.avatar} />
+          <Text style={styles.profileName}>Diane Carolina</Text>
+          <Text style={styles.profileEmail}>dianecarolina@email.com</Text>
+          <TouchableOpacity style={styles.editProfileButton}>
+            <Text style={styles.editProfileText}>Editar perfil</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferências</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardText}>Áreas de interesse</Text>
-          </View>
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeader}>Geral</Text>
+          <TouchableOpacity style={styles.listItem} onPress={() => navigation.navigate('Notifications')}>
+            <Text style={styles.listItemText}>Editar notificações</Text>
+            <Text style={styles.listItemChevron}>›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.listItem}>
+            <Text style={styles.listItemText}>Histórico</Text>
+            <Text style={styles.listItemChevron}>›</Text>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Segurança e privacidade</Text>
-          <View style={styles.card}>
-            <Text style={styles.cardText}>Mudar senha</Text>
-          </View>
-          <View style={[styles.card, { backgroundColor: 'rgb(255,59,48)' }]}>
-            <Text style={[styles.cardText, { color: '#fff' }]}>Desativar conta</Text>
-          </View>
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeader}>Preferências</Text>
+          <TouchableOpacity style={styles.listItem}>
+            <Text style={styles.listItemText}>Áreas de interesse</Text>
+            <Text style={styles.listItemChevron}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeader}>Segurança e privacidade</Text>
+          <TouchableOpacity style={styles.listItem} onPress={() => navigation.navigate('RedefinirSenha2')}>
+            <Text style={styles.listItemText}>Mudar senha</Text>
+            <Text style={styles.listItemChevron}>›</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.listItem, styles.dangerItem]}>
+            <Text style={[styles.listItemText, { color: '#B00020' }]}>Desativar conta</Text>
+            <Text style={[styles.listItemChevron, { color: '#B00020' }]}>›</Text>
+          </TouchableOpacity>
         </View>
 
       </ScrollView>
 
-      {/* Bottom Navigation - copia do HomeScreen, com Home não selecionado e Settings selecionado */}
+      {/* Bottom Navigation (mantido igual ao app) */}
       <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Home')}>
           <Image source={navCasaIcon} style={styles.navIcon} />
@@ -64,7 +82,7 @@ const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instrumento')}>
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem}>
@@ -76,16 +94,104 @@ const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  content: { paddingHorizontal: 20, paddingBottom: 20 },
-  title: { fontSize: 20, fontWeight: '500', color: 'rgb(74,80,85)', fontFamily: 'Poppins', marginTop: 20, marginBottom: 10 },
-  section: { marginBottom: 16 },
-  sectionTitle: { fontSize: 18, fontWeight: '600', color: 'rgb(74,80,85)', marginBottom: 8 },
-  card: { backgroundColor: 'rgb(95,189,255)', borderRadius: 12, paddingVertical: 16, paddingHorizontal: 10, marginBottom: 10 },
-  cardText: { color: 'rgb(74,80,85)', fontSize: 14, fontFamily: 'Poppins' },
-  bottomNav: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgb(255,255,255)', paddingHorizontal: 24, borderTopColor: 'rgb(95,189,255)', gap: 46 },
-  navItem: { padding: 8 },
-  navIcon: { width: 40, height: 40, resizeMode: 'contain' },
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF'
+},
+  content: {
+    paddingHorizontal: 20,
+    paddingBottom: 20
+},
+  title: {
+    fontSize: 20,
+    fontWeight: '500',
+    color: 'rgb(74,80,85)',
+    fontFamily: 'Poppins',
+    textAlign: 'center',
+    marginTop: 16,
+    marginBottom: 16
+},
+
+  profileWrapper: {
+    alignItems: 'center',
+    marginBottom: 24
+},
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#E9ECEF',
+    marginBottom: 12
+},
+  profileName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'rgb(34,34,34)',
+    fontFamily: 'Poppins'
+},
+  profileEmail: {
+    fontSize: 12,
+    color: 'rgb(111,121,128)',
+    marginBottom: 12
+},
+  editProfileButton: {
+    backgroundColor: 'rgb(95,189,255)',
+    paddingVertical: 8, paddingHorizontal: 18,
+    borderRadius: 20
+},
+  editProfileText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500'
+},
+
+  sectionBlock: {
+    marginBottom: 20
+},
+  sectionHeader: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: 'rgb(74,80,85)',
+    marginBottom: 10
+},
+  listItem: {
+    backgroundColor: 'rgb(245,250,253)',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10
+},
+  listItemText: {
+    fontSize: 14,
+    color: 'rgb(74,80,85)'
+},
+  listItemChevron: {
+    fontSize: 20,
+    color: 'rgb(136,136,143)'
+},
+  dangerItem: {
+    backgroundColor: 'rgb(255,240,240)'
+},
+
+  bottomNav: { flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgb(255,255,255)',
+    paddingHorizontal: 24,
+    borderTopColor: 'rgb(95,189,255)',
+    gap: 46
+},
+  navItem: {
+    padding: 8
+},
+  navIcon: {
+    width: 40,
+    height: 40,
+    resizeMode: 'contain'
+},
 });
 
 export default ConfigScreen;

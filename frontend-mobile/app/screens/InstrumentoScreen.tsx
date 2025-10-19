@@ -20,6 +20,7 @@ const { width } = Dimensions.get('window');
 
 // Ícones da pesquisa
 const lupaIcon = require('../../assets/images/Lupa.png');
+const filterIcon = require('../../assets/images/SVG.png');
 const cameraIcon = require('../../assets/images/Câmera.png');
 
 // Ícones da navegação
@@ -35,8 +36,10 @@ type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Instrumento: undefined;
+  Config: undefined;
   AlterarSenha: undefined;
   CameraSearch: undefined;
+  Quiz: undefined;
   // Adicione outras telas autenticadas aqui
 };
 
@@ -69,12 +72,13 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
         <View style={styles.searchSection}>
           <View style={styles.searchRow}>
             <View style={styles.searchContainer}>
+              <Image source={lupaIcon} style={styles.lupaIcon} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Pesquisar instrumento"
                 placeholderTextColor="rgb(136, 136, 143)"
               />
-              <Image source={lupaIcon} style={styles.lupaIcon} />
+              <Image source={filterIcon} style={styles.filterIcon} />
             </View>
             <TouchableOpacity 
               style={styles.cameraButton}
@@ -185,7 +189,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+        <View style={styles.bottomNav}>
         <TouchableOpacity 
           style={styles.navItem}
           onPress={() => navigation.reset({
@@ -198,12 +202,12 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
         <TouchableOpacity style={styles.navItem}>
           <Image source={instrumentoSelectedIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('AlterarSenha')}
+          onPress={() => navigation.navigate('Config')}
         >
           <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
@@ -273,6 +277,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     resizeMode: 'contain',
+  },
+  filterIcon: {
+    width: 24,
+    height: 24,
+    resizeMode: 'contain',
+    marginLeft: 8,
   },
   cameraIconImage: {
     width: 50,
