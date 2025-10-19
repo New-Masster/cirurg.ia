@@ -28,15 +28,15 @@ const API_URL = 'http://192.168.0.21:8000';
 // Tipos para navegação
 type RootStackParamList = {
   Login: undefined;
-  Cadastro: undefined;
-  RecuperarSenha: undefined;
-  RedefinirSenha: { email?: string; codigo?: string } | undefined;
-  EmailEnviado: { email: string };
+  Signup: undefined;
+  RecoverPassword: undefined;
+  ResetPassword: { email?: string; codigo?: string } | undefined;
+  EmailSent: { email: string } | undefined;
 };
 
-type RecuperarSenhaScreenProps = StackScreenProps<RootStackParamList, 'RecuperarSenha'>;
+type RecoverPasswordScreenProps = StackScreenProps<RootStackParamList, 'RecoverPassword'>;
 
-const RecuperarSenhaScreen: React.FC<RecuperarSenhaScreenProps> = ({ navigation }) => {
+const RecoverPasswordScreen: React.FC<RecoverPasswordScreenProps> = ({ navigation }) => {
   const [email, setEmail] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -56,13 +56,13 @@ const RecuperarSenhaScreen: React.FC<RecuperarSenhaScreenProps> = ({ navigation 
     // 🔧 MODO TESTE: simula envio de e-mail
     setTimeout(() => {
       setLoading(false);
-      navigation.navigate('EmailEnviado', { email });
+  navigation.navigate('EmailSent', { email });
     }, 1500);
 
     /* MODO PRODUÇÃO
     try {
       const response = await axios.post(`${API_URL}/forgot-password/`, { email });
-      navigation.navigate('EmailEnviado', { email });
+      navigation.navigate('EmailSent', { email });
     } catch (error) {
       console.error('Erro ao solicitar recuperação de senha:', error);
       if (axios.isAxiosError(error) && error.response) {
@@ -241,4 +241,4 @@ const styles = StyleSheet.create({
   scrollContainer: { flexGrow: 1, paddingTop: height * 0.12 },
 });
 
-export default RecuperarSenhaScreen;
+export default RecoverPasswordScreen;

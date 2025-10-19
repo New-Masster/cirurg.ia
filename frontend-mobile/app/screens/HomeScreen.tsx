@@ -38,9 +38,9 @@ const settingsIcon = require('../../assets/images/Settings.png');
 type RootStackParamList = {
   Login: undefined;
   Home: undefined;
-  Instrumento: undefined;
-  Config: undefined;
-  AlterarSenha: undefined;
+  Instruments: undefined;
+  Settings: undefined;
+  ChangePassword: undefined;
   CameraSearch: undefined;
   Quiz: undefined;
   // Adicione outras telas autenticadas aqui
@@ -215,7 +215,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('Instrumento')}
+          onPress={() => navigation.navigate('Instruments')}
         >
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
@@ -224,7 +224,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('Config')}
+          onPress={() => navigation.navigate('Settings')}
         >
           <Image source={require('../../assets/images/Settings.png')} style={styles.navIcon} />
         </TouchableOpacity>

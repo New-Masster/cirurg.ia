@@ -1,17 +1,18 @@
 import React from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView, ScrollView, Image } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import { Feather } from '@expo/vector-icons';
 
 const returnIcon = require('../../assets/images/Return.png');
 
 type RootStackParamList = {
-  RedefinirSenha2: undefined;
+  ResetPasswordStep2: undefined;
 };
 
-type Props = StackScreenProps<RootStackParamList, 'RedefinirSenha2'>;
+type Props = StackScreenProps<RootStackParamList, 'ResetPasswordStep2'>;
 
-const RedefinirSenhaScreen2: React.FC<Props> = ({ navigation }) => {
+const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
   const [current, setCurrent] = React.useState('');
   const [nova, setNova] = React.useState('');
   const [confirm, setConfirm] = React.useState('');
@@ -175,4 +176,4 @@ const styles = StyleSheet.create({
 },
 });
 
-export default RedefinirSenhaScreen2;
+export default ResetPasswordStep2Screen;

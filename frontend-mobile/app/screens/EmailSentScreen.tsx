@@ -27,7 +27,7 @@ interface RouteParams {
   email: string;
 }
 
-export default function EmailEnviadoScreen() {
+export default function EmailSentScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { email } = (route.params as RouteParams) || { email: 'exemplo@email.com' };

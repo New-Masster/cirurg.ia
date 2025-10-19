@@ -18,9 +18,9 @@ const cameraIcon = require('../../assets/images/SVG.png');
 
 type RootStackParamList = {
   Home: undefined;
-  Instrumento: undefined;
+  Instruments: undefined;
   Quiz: undefined;
-  Config: undefined;
+  Settings: undefined;
   CameraSearch: undefined;
 };
 
@@ -177,14 +177,14 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Home')}>
           <Image source={navCasaIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instrumento')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instruments')}>
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
         {/* Ícone Quiz Selecionado */}
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIconSelected} style={[styles.navIcon, styles.navIconActive]} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Config')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Settings')}>
           <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
       </View>

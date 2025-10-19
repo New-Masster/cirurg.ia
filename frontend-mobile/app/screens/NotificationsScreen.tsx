@@ -6,7 +6,7 @@ import { StackScreenProps } from '@react-navigation/stack';
 type RootStackParamList = {
   Notifications: undefined;
   Home: undefined;
-  Instrumento: undefined;
+  Instruments: undefined;
 };
 
 type NotificationsProps = StackScreenProps<RootStackParamList, 'Notifications'>;

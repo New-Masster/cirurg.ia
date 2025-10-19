@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppNavigation from '@/utils/navigation';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, AuthState } from '@/store/authStore';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
@@ -19,8 +19,8 @@ const API_URL = 'http://192.168.0.21:8000';
 // Define os tipos para a navegação
 type RootStackParamList = {
   Login: undefined;
-  Cadastro: undefined;
-  RecuperarSenha: undefined;
+  Signup: undefined;
+  RecoverPassword: undefined;
   Home: undefined;
 };
 
@@ -31,7 +31,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const [senha, setSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const setToken = useAuthStore((state) => state.setToken);
+  const setToken = useAuthStore((state: AuthState) => state.setToken);
   const router = useRouter();
   const { navigateToHome } = useAppNavigation(navigation as any);
 
@@ -163,7 +163,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
 
               <TouchableOpacity 
                 style={styles.forgotPasswordContainer}
-                onPress={() => navigation.navigate('RecuperarSenha')}
+                onPress={() => navigation.navigate('RecoverPassword')}
               >
                 <Feather name="help-circle" size={16} color="#000000" />
                 <Text style={styles.forgotPasswordText}>Esqueci minha senha</Text>
@@ -182,7 +182,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
               )}
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => navigation.navigate('Cadastro')}>
+            <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
               <Text style={styles.linkText}>Não tem uma conta? Cadastre-se</Text>
             </TouchableOpacity>
           </View>

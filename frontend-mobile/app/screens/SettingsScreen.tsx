@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, AuthState } from '@/store/authStore';
 
 // Ícones da navegação (usar os assets existentes)
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
@@ -13,18 +13,18 @@ const settingsSelectedIcon = require('../../assets/images/Settings selecionado.p
 type RootStackParamList = {
   Home: undefined;
   Instrumento: undefined;
-  Config: undefined;
+  Settings: undefined;
   Notifications: undefined;
-  AlterarSenha: undefined;
+  ChangePassword: undefined;
   CameraSearch: undefined;
-  RedefinirSenha2: undefined;
+  ResetPasswordStep2: undefined;
   Quiz: undefined;
 };
 
-type ConfigScreenProps = StackScreenProps<RootStackParamList, 'Config'>;
+type SettingsScreenProps = StackScreenProps<RootStackParamList, 'Settings'>;
 
-const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
-  const setToken = useAuthStore((s) => s.setToken);
+const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
+  const setToken = useAuthStore((s: AuthState) => s.setToken);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -62,7 +62,7 @@ const ConfigScreen: React.FC<ConfigScreenProps> = ({ navigation }) => {
 
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionHeader}>Segurança e privacidade</Text>
-          <TouchableOpacity style={styles.listItem} onPress={() => navigation.navigate('RedefinirSenha2')}>
+          <TouchableOpacity style={styles.listItem} onPress={() => navigation.navigate('ResetPasswordStep2')}>
             <Text style={styles.listItemText}>Mudar senha</Text>
             <Text style={styles.listItemChevron}>›</Text>
           </TouchableOpacity>
@@ -194,4 +194,4 @@ const styles = StyleSheet.create({
 },
 });
 
-export default ConfigScreen;
+export default SettingsScreen;

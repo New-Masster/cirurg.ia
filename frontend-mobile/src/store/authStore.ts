@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-type AuthState = {
+export type AuthState = {
   token: string | null;
   isFirstLaunch: boolean;
   hasSeenOnboarding: boolean;

@@ -3,40 +3,40 @@ import { createStackNavigator } from '@react-navigation/stack';
 import { useAuthStore } from '@/store/authStore';
 
 import SplashScreen from './screens/SplashScreen';
-import Onboarding1Screen from './screens/Onboarding1Screen';
-import Onboarding2Screen from './screens/Onboarding2Screen';
-import Onboarding3Screen from './screens/Onboarding3Screen';
+import Onboarding1Screen from './screens/OnboardingStep1Screen';
+import Onboarding2Screen from './screens/OnboardingStep2Screen';
+import Onboarding3Screen from './screens/OnboardingStep3Screen';
 import LoginScreen from './screens/LoginScreen';
-import CadastroScreen from './screens/CadastroScreen';
-import RecuperarSenhaScreen from './screens/RecuperarSenhaScreen';
-import EmailEnviadoScreen from './screens/EmailEnviadoScreen';
+import CadastroScreen from './screens/SignupScreen';
+import RecuperarSenhaScreen from './screens/RecoverPasswordScreen';
+import EmailEnviadoScreen from './screens/EmailSentScreen';
 import HomeScreen from './screens/HomeScreen';
-import InstrumentoScreen from './screens/InstrumentoScreen';
-import AlterarSenhaScreen from './screens/AlterarSenhaScreen';
-import RedefinirSenhaScreen from './screens/RedefinirSenhaScreen';
-import RedefinirSenhaScreen2 from './screens/RedefinirSenhaScreen2';
+import InstrumentsScreen from './screens/InstrumentsScreen';
+import AlterarSenhaScreen from './screens/ChangePasswordScreen';
+import RedefinirSenhaScreen from './screens/ResetPasswordScreen';
+import RedefinirSenhaScreen2 from './screens/ResetPasswordStep2Screen';
 import CameraSearchScreen from './screens/CameraSearchScreen';
-import ConfigScreen from './screens/ConfigScreen';
+import ConfigScreen from './screens/SettingsScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import QuizScreen from './screens/QuizScreen';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
   Splash: undefined;
-  Onboarding1: undefined;
-  Onboarding2: undefined;
-  Onboarding3: undefined;
+  OnboardingStep1: undefined;
+  OnboardingStep2: undefined;
+  OnboardingStep3: undefined;
   Login: undefined;
-  Cadastro: undefined;
-  RecuperarSenha: undefined;
-  EmailEnviado: { email: string };
+  Signup: undefined;
+  RecoverPassword: undefined;
+  EmailSent: { email: string };
   Home: undefined;
-  Instrumento: undefined;
-  Config: undefined;
+  Instruments: undefined;
+  Settings: undefined;
   Notifications: undefined;
-  AlterarSenha: undefined;
-  RedefinirSenha: { email?: string; codigo?: string } | undefined;
-  RedefinirSenha2: undefined;
+  ChangePassword: undefined;
+  ResetPassword: { email?: string; codigo?: string } | undefined;
+  ResetPasswordStep2: undefined;
   CameraSearch: undefined;
   Quiz: undefined;
 };
@@ -62,9 +62,9 @@ export default function AppLayout() {
   if (!hasSeenOnboarding) {
     return (
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Onboarding1" component={Onboarding1Screen} />
-        <Stack.Screen name="Onboarding2" component={Onboarding2Screen} />
-        <Stack.Screen name="Onboarding3" component={Onboarding3Screen} />
+        <Stack.Screen name="OnboardingStep1" component={Onboarding1Screen} />
+        <Stack.Screen name="OnboardingStep2" component={Onboarding2Screen} />
+        <Stack.Screen name="OnboardingStep3" component={Onboarding3Screen} />
       </Stack.Navigator>
     );
   }
@@ -75,21 +75,21 @@ export default function AppLayout() {
       {token ? (
         <Stack.Group>
           <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="Instrumento" component={InstrumentoScreen} />
+          <Stack.Screen name="Instruments" component={InstrumentsScreen} />
           <Stack.Screen name="Quiz" component={QuizScreen} />
-          <Stack.Screen name="Config" component={ConfigScreen} />
+          <Stack.Screen name="Settings" component={ConfigScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="AlterarSenha" component={AlterarSenhaScreen} />
-          <Stack.Screen name="RedefinirSenha2" component={RedefinirSenhaScreen2} />
+          <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />
+          <Stack.Screen name="ResetPasswordStep2" component={RedefinirSenhaScreen2} />
           <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
         </Stack.Group>
       ) : (
         <Stack.Group>
           <Stack.Screen name="Login" component={LoginScreen} />
-          <Stack.Screen name="Cadastro" component={CadastroScreen} />
-          <Stack.Screen name="RecuperarSenha" component={RecuperarSenhaScreen} />
-          <Stack.Screen name="EmailEnviado" component={EmailEnviadoScreen} />
-          <Stack.Screen name="RedefinirSenha" component={RedefinirSenhaScreen} />
+          <Stack.Screen name="Signup" component={CadastroScreen} />
+          <Stack.Screen name="RecoverPassword" component={RecuperarSenhaScreen} />
+          <Stack.Screen name="EmailSent" component={EmailEnviadoScreen} />
+          <Stack.Screen name="ResetPassword" component={RedefinirSenhaScreen} />
         </Stack.Group>
       )}
     </Stack.Navigator>

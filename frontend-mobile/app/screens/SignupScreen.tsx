@@ -17,13 +17,14 @@ const API_URL = 'http://192.168.0.21:8000';
 type RootStackParamList = {
   Login: undefined;
   Cadastro: undefined;
-  RecuperarSenha: undefined;
+  Signup: undefined;
+  EmailSent: { email: string } | undefined;
   MainPage: undefined;
 };
 
-type CadastroScreenProps = StackScreenProps<RootStackParamList, 'Cadastro'>;
+type SignupScreenProps = StackScreenProps<RootStackParamList, 'Signup'>;
 
-const CadastroScreen: React.FC<CadastroScreenProps> = ({ navigation }) => {
+const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
   const [nome, setNome] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [senha, setSenha] = useState<string>('');
@@ -377,4 +378,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default CadastroScreen;
+export default SignupScreen;

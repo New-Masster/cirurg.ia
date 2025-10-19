@@ -10,7 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, AuthState } from '@/store/authStore';
 
 // Importar as imagens necessárias
 const logo = require('../../assets/images/Logo.png');
@@ -20,23 +20,23 @@ const { width, height } = Dimensions.get('window');
 
 type RootStackParamList = {
   Login: undefined;
-  Onboarding1: undefined;
-  Onboarding2: undefined;
+  OnboardingStep1: undefined;
+  OnboardingStep2: undefined;
 };
 
-type Onboarding1ScreenNavigationProp = NativeStackNavigationProp<
+type OnboardingStep1ScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
-  'Onboarding1'
+  'OnboardingStep1'
 >;
 
-const Onboarding1Screen: React.FC = () => {
-  const navigation = useNavigation<Onboarding1ScreenNavigationProp>();
-  const setHasSeenOnboarding = useAuthStore((state) => state.setHasSeenOnboarding);
+const OnboardingStep1Screen: React.FC = () => {
+  const navigation = useNavigation<OnboardingStep1ScreenNavigationProp>();
+  const setHasSeenOnboarding = useAuthStore((state: AuthState) => state.setHasSeenOnboarding);
 
   useEffect(() => {
     // Auto-navegar para Onboarding2 após 4 segundos
     const timer = setTimeout(() => {
-      navigation.navigate('Onboarding2');
+      navigation.navigate('OnboardingStep2');
     }, 4000);
 
     return () => clearTimeout(timer);
@@ -157,4 +157,4 @@ const styles = StyleSheet.create({
 
 });
 
-export default Onboarding1Screen;
+export default OnboardingStep1Screen;

@@ -13,12 +13,12 @@ const API_URL = 'http://192.168.0.21:8000'; // ajuste conforme seu backend
 import { StackScreenProps } from '@react-navigation/stack';
 
 type RootStackParamList = {
-  RedefinirSenha: { email?: string; codigo?: string } | undefined;
+  ResetPassword: { email?: string; codigo?: string } | undefined;
   Login: undefined;
 };
-type RedefinirSenhaScreenProps = StackScreenProps<RootStackParamList, 'RedefinirSenha'>;
+type ResetPasswordScreenProps = StackScreenProps<RootStackParamList, 'ResetPassword'>;
 
-const RedefinirSenhaScreen: React.FC<RedefinirSenhaScreenProps> = ({ navigation, route }) => {
+const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ navigation, route }) => {
   const [email, setEmail] = useState(route.params?.email || '');
   const [codigo, setCodigo] = useState(route.params?.codigo || '');
   const [novaSenha, setNovaSenha] = useState('');
@@ -260,4 +260,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default RedefinirSenhaScreen;
+export default ResetPasswordScreen;
