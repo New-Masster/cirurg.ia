@@ -70,7 +70,8 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+  // Use array of media types to avoid deprecation warning from expo-image-picker
+  mediaTypes: ["images"],
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.8,
@@ -157,11 +158,18 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIconButton}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIconButtonAbsolute}>
             <Ionicons name="arrow-back" size={24} color="white" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Pesquisar por imagem</Text>
-          <View style={styles.placeholder} />
+          <View style={styles.headerActionsRow}>
+            <TouchableOpacity style={styles.nativeButton} onPress={toggleFlash}>
+              <Ionicons name={flash === 'off' ? 'flash-off' : 'flash'} size={20} color="white" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.nativeButton} onPress={toggleCameraFacing}>
+              <MaterialIcons name="flip-camera-ios" size={20} color="white" />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Preview da imagem capturada */}
@@ -192,22 +200,21 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIconButton}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backIconButtonAbsolute}>
           <Ionicons name="arrow-back" size={24} color="white" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Pesquisar por imagem</Text>
-        <View style={styles.placeholder} />
+        <View style={styles.headerActionsRow}>
+          <TouchableOpacity style={styles.nativeButton} onPress={toggleFlash}>
+            <Ionicons name={flash === 'off' ? 'flash-off' : 'flash'} size={20} color="white" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.nativeButton} onPress={toggleCameraFacing}>
+            <MaterialIcons name="flip-camera-ios" size={20} color="white" />
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* Top action icons (centered under title) */}
-      <View style={styles.topActionsContainer}>
-        <TouchableOpacity style={styles.topActionButton} onPress={() => { /* toggle camera box? */ }}>
-          <Ionicons name="camera-outline" size={20} color="white" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.topActionButton} onPress={toggleFlash}>
-          <Feather name={flash === 'off' ? 'zap' : 'zap'} size={20} color="white" />
-        </TouchableOpacity>
-      </View>
+      {/* Header actions: native flash + flip buttons */}
 
       {/* Camera View */}
       <View style={styles.cameraContainer}>
@@ -220,27 +227,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         />
         
   {/* Overlay com controles */}
-  <View style={styles.cameraOverlay}>
-          {/* Botão de flash */}
-          <TouchableOpacity
-            style={styles.flashButton}
-            onPress={toggleFlash}
-          >
-            <Ionicons 
-              name={flash === 'off' ? "flash-off" : "flash"} 
-              size={24} 
-              color="white" 
-            />
-          </TouchableOpacity>
-
-          {/* Botão de trocar câmera */}
-          <TouchableOpacity
-            style={styles.flipButton}
-            onPress={toggleCameraFacing}
-          >
-            <MaterialIcons name="flip-camera-ios" size={24} color="white" />
-          </TouchableOpacity>
-        </View>
+  <View style={styles.cameraOverlay} />
 
         {/* Central rounded-corner frame */}
         <View style={styles.centerFrameContainer} pointerEvents="none">
@@ -252,28 +239,27 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
 
         {/* Controles inferiores baseados no design */}
         <View style={styles.bottomControls}>
-          {/* Botão de galeria */}
-          <TouchableOpacity style={styles.galleryButton} onPress={pickImageFromGallery}>
-            <Ionicons name="images" size={20} color="#2B2B2B" />
+          {/* Botão de galeria (posicionado à esquerda do capture, absolute) */}
+          <TouchableOpacity style={[styles.galleryButton, styles.galleryAbsolute]} onPress={pickImageFromGallery}>
+            <Ionicons name="images" size={18} color="#2B2B2B" />
           </TouchableOpacity>
 
-          {/* Botão de captura (grande e circular como no design) */}
-          <View style={styles.captureButtonContainer}>
+          {/* Botão de captura (central, posicionado no centro da tela) */}
+          <View style={[styles.captureButtonContainer, styles.captureAbsolute]}>
             <TouchableOpacity 
               style={[styles.captureButton, !cameraReady && { opacity: 0.6 }]} 
               onPress={takePicture}
               disabled={!cameraReady}
             >
+              {/* Outer ellipse: bg rgb(217,217,217) with 1px white border */}
               <View style={styles.captureOuterRing}>
-                <View style={styles.captureInnerCircle}>
-                  <Ionicons name="search" size={26} color="#4A5055" />
+                {/* Inner ellipse: 71x71, border 2px white, transparent center */}
+                <View style={styles.captureInnerRing}>
+                  <Ionicons name="search" size={22} color="#4A5055" />
                 </View>
               </View>
             </TouchableOpacity>
           </View>
-
-          {/* Espaço para simetria */}
-          <View style={styles.symmetrySpace} />
         </View>
       </View>
 
@@ -327,14 +313,20 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins',
   },
   header: {
-    flexDirection: 'row',
+    position: 'relative',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 20,
     backgroundColor: 'rgb(30, 30, 30)',
   },
   backIconButton: {
+    padding: 8,
+  },
+  backIconButtonAbsolute: {
+    position: 'absolute',
+    left: 16,
+    top: 18,
     padding: 8,
   },
   headerTitle: {
@@ -345,6 +337,12 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     width: 40,
+  },
+  headerActionsRow: {
+    flexDirection: 'row',
+    marginTop: 12,
+    gap: 12,
+    alignItems: 'center',
   },
   cameraContainer: {
     flex: 1,
@@ -373,118 +371,133 @@ const styles = StyleSheet.create({
   },
   bottomControls: {
     position: 'absolute',
-    bottom: 50,
+    bottom: 48,
     left: 0,
     right: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 40,
+    paddingHorizontal: 16,
+    gap: 18,
   },
   galleryButton: {
     backgroundColor: 'white',
-    borderRadius: 24,
-    padding: 12,
-    width: 48,
-    height: 48,
+    borderRadius: 22,
+    padding: 10,
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
   },
   captureButtonContainer: {
-    padding: 23,
+    padding: 8,
   },
   captureButton: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
   },
   captureOuterRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    borderWidth: 4,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 1,
     borderColor: 'white',
+    backgroundColor: 'rgb(217,217,217)',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'transparent',
   },
-  captureInnerCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'white',
+  captureInnerRing: {
+    width: 71,
+    height: 71,
+    borderRadius: 35.5,
+    borderWidth: 2,
+    borderColor: 'white',
+    backgroundColor: 'transparent',
     justifyContent: 'center',
     alignItems: 'center',
   },
   symmetrySpace: {
-    width: 48,
-    height: 48,
+    width: 24,
+    height: 24,
   },
-  topActionsContainer: {
-    position: 'absolute',
-    top: 70,
-    left: 0,
-    right: 0,
+  headerActions: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 16,
-    zIndex: 10,
     alignItems: 'center',
+    gap: 8,
   },
-  topActionButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+  nativeButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: 8,
+    marginLeft: 8,
   },
   centerFrameContainer: {
     position: 'absolute',
-    top: '30%',
-    left: (width - 260) / 2,
-    width: 260,
-    height: 260,
+    top: '28%',
+    left: (width - 300) / 2,
+    width: 300,
+    height: 300,
     justifyContent: 'center',
     alignItems: 'center',
   },
   corner: {
     position: 'absolute',
-    width: 56,
-    height: 56,
-    borderColor: 'rgba(255,255,255,0.6)',
+    width: 72,
+    height: 72,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
   topLeft: {
     top: 0,
     left: 0,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
     borderTopLeftRadius: 12,
   },
   topRight: {
     top: 0,
     right: 0,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
     borderTopRightRadius: 12,
   },
   bottomLeft: {
     bottom: 0,
     left: 0,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
     borderBottomLeftRadius: 12,
   },
   bottomRight: {
     bottom: 0,
     right: 0,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
     borderBottomRightRadius: 12,
+  },
+  captureOuterThin: {
+    position: 'absolute',
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  captureAbsolute: {
+    position: 'absolute',
+    left: (width - 68) / 2,
+  },
+  galleryAbsolute: {
+    position: 'absolute',
+    left: (width - 68) / 2 - 12 - 44,
   },
   homeIndicator: {
     width: 134,

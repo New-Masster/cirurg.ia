@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -9,12 +9,16 @@ import {
   Image,
   TextInput,
   Dimensions,
-  Platform
+  Platform,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Modal } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { StackScreenProps } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore, AuthState } from '@/store/authStore';
+import FilterScreen from './FilterScreen';
 
 const { width } = Dimensions.get('window');
 
@@ -47,6 +51,7 @@ type InstrumentsScreenProps = StackScreenProps<RootStackParamList, 'Instruments'
 
 const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state: AuthState) => state.setToken);
+  const [showFilter, setShowFilter] = useState(false);
 
   const handleLogout = async () => {
     setToken(null);
@@ -78,7 +83,9 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
                 placeholder="Pesquisar instrumento"
                 placeholderTextColor="rgb(136, 136, 143)"
               />
-              <Image source={filterIcon} style={styles.filterIcon} />
+              <TouchableOpacity onPress={() => setShowFilter(true)} style={{ padding: 4 }}>
+                <Image source={filterIcon} style={styles.filterIcon} />
+              </TouchableOpacity>
             </View>
             <TouchableOpacity 
               style={styles.cameraButton}
@@ -189,6 +196,26 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
       </ScrollView>
 
       {/* Bottom Navigation */}
+      <Modal visible={showFilter} animationType="slide" transparent>
+        <BlurView intensity={80} tint="light" style={{ flex: 1 }}>
+          <TouchableWithoutFeedback onPress={() => setShowFilter(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+              {/* prevent closing when tapping inside the sheet */}
+              <TouchableWithoutFeedback onPress={() => {}}>
+                <View style={styles.sheetContainer}>
+                  <FilterScreen
+                    onClose={() => setShowFilter(false)}
+                    onApply={() => setShowFilter(false)}
+                    onClear={() => {
+                      /* optional: could reset filters in parent */
+                    }}
+                  />
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </BlurView>
+      </Modal>
         <View style={styles.bottomNav}>
         <TouchableOpacity 
           style={styles.navItem}
@@ -377,6 +404,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  sheetContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    height: 480,
+    maxHeight: '75%',
+    shadowColor: 'rgba(0,0,0,0.25)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 70,
+    elevation: 10,
+    paddingTop: 8,
   },
 });
 

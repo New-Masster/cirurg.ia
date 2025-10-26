@@ -12,7 +12,7 @@ const settingsSelectedIcon = require('../../assets/images/Settings selecionado.p
 
 type RootStackParamList = {
   Home: undefined;
-  Instrumento: undefined;
+  Instruments: undefined;
   Settings: undefined;
   Notifications: undefined;
   ChangePassword: undefined;
@@ -79,7 +79,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Home')}>
           <Image source={navCasaIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instrumento')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instruments')}>
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>

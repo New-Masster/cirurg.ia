@@ -6,7 +6,7 @@ export type AppRoutePath =
   | '/RecuperarSenha'
   | '/EmailEnviado'
   | '/Home'
-  | '/Instrumento'
+  | '/Instruments'
   | '/AlterarSenha'
   | '/Config'
   | '/RedefinirSenha'

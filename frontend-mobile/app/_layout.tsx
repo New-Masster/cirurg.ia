@@ -1,4 +1,5 @@
 import React from 'react';
+import { LogBox } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuthStore } from '@/store/authStore';
 
@@ -45,6 +46,11 @@ const Stack = createStackNavigator<RootStackParamList>();
 
 
 export default function AppLayout() {
+  // Suppress deprecation warning for SafeAreaView coming from dependencies
+  // We use `react-native-safe-area-context` throughout the app.
+  LogBox.ignoreLogs([
+    "SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead.",
+  ]);
   const token = useAuthStore((state) => state.token);
   const isFirstLaunch = useAuthStore((state) => state.isFirstLaunch);
   const hasSeenOnboarding = useAuthStore((state) => state.hasSeenOnboarding);
