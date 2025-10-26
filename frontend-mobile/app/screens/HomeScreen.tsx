@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -50,6 +50,7 @@ type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state) => state.setToken);
+  const [activeTab, setActiveTab] = useState<'meus' | 'historico'>('meus');
 
   const handleLogout = async () => {
     setToken(null);
@@ -151,52 +152,83 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Histórico de pesquisas */}
-        <Text style={styles.sectionTitle}>Histórico de pesquisas</Text>
-        
-        <View style={styles.historyContainer}>
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
-            </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+        {/* Tabs: Meus Quizzes / Histórico de pesquisa */}
+        <View style={styles.tabsWrapper}>
+          <View style={styles.tabsContainer}>
+            <TouchableOpacity
+              style={[styles.tabButton, activeTab === 'meus' && styles.tabButtonActive]}
+              onPress={() => setActiveTab('meus')}
+            >
+              <Text style={[styles.tabText, activeTab === 'meus' && styles.tabTextActive]}>Meus Quizzes</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tabButton, activeTab === 'historico' && styles.tabButtonActive]}
+              onPress={() => setActiveTab('historico')}
+            >
+              <Text style={[styles.tabText, activeTab === 'historico' && styles.tabTextActive]}>Histórico de pesquisa</Text>
+            </TouchableOpacity>
+          </View>
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça Crile</Text>
-                <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
-              </View>
-            </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+          <View style={styles.tabsDivider} />
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça Backhaus</Text>
-                <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
+          {activeTab === 'meus' ? (
+            <View style={{ paddingVertical: 12 }}>
+              <Text style={styles.sectionTitle}>Meus Quizzes</Text>
+              {/* Placeholder: adicionar conteúdo real dos quizzes aqui */}
+              <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12 }}>
+                <Text style={{ color: '#6F7980' }}>Você ainda não participou de nenhum quiz.</Text>
               </View>
             </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+          ) : (
+            <>
+              <Text style={styles.sectionTitle}>Histórico de pesquisas</Text>
+              
+              <View style={styles.historyContainer}>
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <View style={styles.historyIcon} />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
+                      <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça anatômica</Text>
-                <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <View style={styles.historyIcon} />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça Crile</Text>
+                      <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <View style={styles.historyIcon} />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça Backhaus</Text>
+                      <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <View style={styles.historyIcon} />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça anatômica</Text>
+                      <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
               </View>
-            </View>
-          </TouchableOpacity>
+            </>
+          )}
         </View>
 
         {/* Botão temporário de logout - removeremos depois */}
@@ -408,6 +440,41 @@ const styles = StyleSheet.create({
   searchSection: {
     marginBottom: 20,
     marginTop: 10,
+  },
+  tabsWrapper: {
+    marginBottom: 12,
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: 'transparent',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  tabButton: {
+    flex: 1,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+  },
+  tabButtonActive: {
+    backgroundColor: 'rgba(95,189,255,0.12)',
+    borderRadius: 10,
+  },
+  tabText: {
+    fontSize: 14,
+    color: '#6F7980',
+    fontFamily: 'Poppins',
+    fontWeight: '600',
+  },
+  tabTextActive: {
+    color: '#2B8BE6',
+  },
+  tabsDivider: {
+    height: 1,
+    backgroundColor: 'rgba(60,60,67,0.08)',
+    marginTop: 12,
+    marginBottom: 12,
   },
   searchTitle: {
     fontSize: 16,
