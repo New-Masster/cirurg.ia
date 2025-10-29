@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Dimensions, Platform, Modal, TouchableWithoutFeedback } from 'react-native';
+import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,12 +10,9 @@ import FilterScreen from './FilterScreen';
 
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
 const instrumentoIcon = require('../../assets/images/Instrumento.png');
-const instrumentoSelectedIcon = require('../../assets/images/Instrumento selecionado.png');
-const quizIcon = require('../../assets/images/Quiz.png');
 const quizIconSelected = require('../../assets/images/Quiz selecionado.png');
 const settingsIcon = require('../../assets/images/Settings.png');
 const lupaIcon = require('../../assets/images/Lupa.png');
-const cameraIcon = require('../../assets/images/SVG.png');
 const filterIcon = require('../../assets/images/SVG.png');
 
 
@@ -23,6 +20,7 @@ type RootStackParamList = {
   Home: undefined;
   Instruments: undefined;
   Quiz: undefined;
+  Tracks: undefined;
   Settings: undefined;
   CameraSearch: undefined;
 };
@@ -83,10 +81,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Barra de Status (Simulando o 9:41) */}
-      <View style={styles.fakeHeader}>
-          <Text style={styles.timeText}>9:41</Text>
-      </View>
+    {/* status bar removed (design uses SafeArea / native status) */}
 
       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
         <Text style={styles.title}>Quiz</Text>
@@ -160,10 +155,10 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         {/* Controle segmentado: Todos Quizzes / Trilhas */}
         <View style={styles.tabsContainer}>
           <View style={styles.tabPill}>
-            <TouchableOpacity style={[styles.tabButton, styles.tabButtonActive]} onPress={() => { /* selecionar Todos */ }}>
+            <TouchableOpacity style={[styles.tabButton, styles.tabButtonActive]} onPress={() => { /* already on Todos Quizzes */ }}>
               <Text style={[styles.tabText, styles.tabTextActive]}>Todos Quizzes</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.tabButton} onPress={() => { /* selecionar Trilhas */ }}>
+            <TouchableOpacity style={styles.tabButton} onPress={() => { navigation.navigate('Tracks'); }}>
               <Text style={styles.tabText}>Trilhas</Text>
             </TouchableOpacity>
           </View>
@@ -248,18 +243,7 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 20 }, 
   
   
-  fakeHeader: { 
-    height: 30, 
-    paddingHorizontal: 20, 
-    flexDirection: 'row', 
-    justifyContent: 'flex-start', 
-    alignItems: 'center',
-    backgroundColor: 'rgb(245,250,253)', 
-  },
-  timeText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  /* status header removed - native status bar / SafeArea used */
 
   title: { fontSize: 20, fontWeight: '500', color: 'rgb(74,80,85)', textAlign: 'center', marginTop: 16, marginBottom: 12 },
   subtitle: { fontSize: 14, color: 'rgb(74,80,85)', marginBottom: 8 },

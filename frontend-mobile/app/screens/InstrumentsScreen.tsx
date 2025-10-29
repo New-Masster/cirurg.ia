@@ -11,9 +11,9 @@ import {
   Dimensions,
   Platform,
   TouchableWithoutFeedback,
-} from 'react-native';
+ Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Modal } from 'react-native';
+
 import { BlurView } from 'expo-blur';
 import { StackScreenProps } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';

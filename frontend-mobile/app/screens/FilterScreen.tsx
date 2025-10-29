@@ -7,7 +7,7 @@ import {
   ScrollView,
   TouchableOpacity,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+// Ionicons removed: unused in this component
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type Props = {
@@ -41,7 +41,7 @@ const FilterScreen: React.FC<Props> = ({ navigation, onClose, onApply, onClear }
       try {
         const payload = JSON.stringify({ ordenarPor, area, categories: selectedCategories });
         await AsyncStorage.setItem('@filters_instruments', payload);
-      } catch (e) {
+      } catch (_e) {
         // ignore
       }
     })();
@@ -57,7 +57,7 @@ const FilterScreen: React.FC<Props> = ({ navigation, onClose, onApply, onClear }
     setArea('geral');
     try {
       await AsyncStorage.removeItem('@filters_instruments');
-    } catch (e) {
+    } catch (_e) {
       // ignore
     }
     // Apenas limpa localmente e no storage — não fecha o modal nem aplica automaticamente
@@ -75,7 +75,7 @@ const FilterScreen: React.FC<Props> = ({ navigation, onClose, onApply, onClear }
           if (parsed.area) setArea(parsed.area);
           if (Array.isArray(parsed.categories)) setSelectedCategories(parsed.categories);
         }
-      } catch (e) {
+      } catch (_e) {
         // ignore
       }
     }

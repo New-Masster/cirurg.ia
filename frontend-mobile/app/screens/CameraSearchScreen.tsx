@@ -14,7 +14,7 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { Feather } from '@expo/vector-icons';
+
 
 const { width, height } = Dimensions.get('window');
 

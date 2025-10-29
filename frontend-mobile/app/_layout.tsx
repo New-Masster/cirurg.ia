@@ -20,6 +20,7 @@ import CameraSearchScreen from './screens/CameraSearchScreen';
 import ConfigScreen from './screens/SettingsScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import QuizScreen from './screens/QuizScreen';
+import TracksScreen from './screens/TracksScreen';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
@@ -40,10 +41,10 @@ type RootStackParamList = {
   ResetPasswordStep2: undefined;
   CameraSearch: undefined;
   Quiz: undefined;
+  Tracks: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
-
 
 export default function AppLayout() {
   // Suppress deprecation warning for SafeAreaView coming from dependencies
@@ -83,6 +84,7 @@ export default function AppLayout() {
           <Stack.Screen name="Home" component={HomeScreen} />
           <Stack.Screen name="Instruments" component={InstrumentsScreen} />
           <Stack.Screen name="Quiz" component={QuizScreen} />
+          <Stack.Screen name="Tracks" component={TracksScreen} />
           <Stack.Screen name="Settings" component={ConfigScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />
