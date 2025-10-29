@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Dimensions, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Dimensions, Platform, Modal, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, G } from 'react-native-svg';
+import { BlurView } from 'expo-blur';
+import FilterScreen from './FilterScreen';
 
 
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
@@ -14,6 +16,7 @@ const quizIconSelected = require('../../assets/images/Quiz selecionado.png');
 const settingsIcon = require('../../assets/images/Settings.png');
 const lupaIcon = require('../../assets/images/Lupa.png');
 const cameraIcon = require('../../assets/images/SVG.png');
+const filterIcon = require('../../assets/images/SVG.png');
 
 
 type RootStackParamList = {
@@ -29,6 +32,7 @@ type Props = StackScreenProps<RootStackParamList, 'Quiz'>;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const QuizScreen: React.FC<Props> = ({ navigation }) => {
+  const [showFilter, setShowFilter] = useState(false);
   const progress = 0.75; // 75%
   const size = 84;
   const strokeWidth = 12; 
@@ -57,13 +61,17 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.letterBox}>
           <Text style={styles.letter}>D</Text>
         </View>
-        <View>
+        <View style={styles.listInfo}>
           <Text style={styles.listTitle}>Nome do Quiz</Text>
-          <View style={styles.metaRow}>
-            <Text style={styles.metaLabel}>Dificuldade:</Text>
-            <Text style={styles.metaValue}>Fácil</Text>
-            <Text style={[styles.metaLabel, { marginLeft: 12 }]}>Questões:</Text>
-            <Text style={styles.metaValue}>10</Text>
+          <View style={styles.metaColumn}>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Dificuldade:</Text>
+              <Text style={styles.metaValue}>Fácil</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Questões:</Text>
+              <Text style={styles.metaValue}>10</Text>
+            </View>
           </View>
         </View>
       </View>
@@ -149,26 +157,43 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Seção de Busca/Filtro - Estilo copiado do InstrumentoScreen.tsx */}
         <Text style={styles.sectionTitle}>Quizzes</Text>
+        {/* Controle segmentado: Todos Quizzes / Trilhas */}
+        <View style={styles.tabsContainer}>
+          <View style={styles.tabPill}>
+            <TouchableOpacity style={[styles.tabButton, styles.tabButtonActive]} onPress={() => { /* selecionar Todos */ }}>
+              <Text style={[styles.tabText, styles.tabTextActive]}>Todos Quizzes</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.tabButton} onPress={() => { /* selecionar Trilhas */ }}>
+              <Text style={styles.tabText}>Trilhas</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
         <View style={styles.searchRow}>
           <View style={styles.searchContainer}>
+            {/* Lupa à esquerda dentro do campo */}
+            <Image source={lupaIcon} style={styles.lupaIconLeft} />
+
             <TextInput
               style={styles.searchInput}
               placeholder="Pesquisar quiz"
-              placeholderTextColor="rgb(136, 136, 143)" 
+              placeholderTextColor="rgb(136, 136, 143)"
+              underlineColorAndroid="transparent"
             />
-            {/* Lupa à direita, conforme InstrumentoScreen.tsx */}
-            <Image source={lupaIcon} style={styles.lupaIcon} />
-          </View>
-          <View style={styles.cameraButton}>
-            <Image source={cameraIcon} style={styles.cameraIconImage} />
+
+            {/* Botão de filtro embutido à direita dentro do campo */}
+            <TouchableOpacity onPress={() => setShowFilter(true)} style={styles.searchFilterButton}>
+              <Image source={filterIcon} style={styles.filterIconIn} />
+            </TouchableOpacity>
           </View>
         </View>
 
-        {/* Lista de quizzes */}
-        {renderQuizItem()}
-        {renderQuizItem()}
-        {renderQuizItem()}
-        {renderQuizItem()}
+        {/* Lista de quizzes (wrapper cinza conforme design) */}
+        <View style={styles.quizzesWrapper}>
+          {renderQuizItem()}
+          {renderQuizItem()}
+          {renderQuizItem()}
+          {renderQuizItem()}
+        </View>
 
       </ScrollView>
 
@@ -188,6 +213,27 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
           <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
+
+      {/* Filter modal (reused from InstrumentsScreen) */}
+      <Modal visible={showFilter} animationType="slide" transparent>
+        <BlurView intensity={80} tint="light" style={{ flex: 1 }}>
+          <TouchableWithoutFeedback onPress={() => setShowFilter(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+              {/* prevent closing when tapping inside the sheet */}
+              <TouchableWithoutFeedback onPress={() => {}}>
+                <View style={styles.sheetContainer}>
+                  <FilterScreen
+                    onClose={() => setShowFilter(false)}
+                    onApply={() => setShowFilter(false)}
+                    onClear={() => { /* optional */ }}
+                  />
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </BlurView>
+      </Modal>
+
     </SafeAreaView>
   );
 };
@@ -289,6 +335,31 @@ const styles = StyleSheet.create({
     height: 30,
     resizeMode: 'contain',
   },
+  lupaIconLeft: {
+    width: 20,
+    height: 20,
+    marginRight: 10,
+    resizeMode: 'contain',
+  },
+  filterIcon: {
+    width: 24,
+    height: 24,
+    resizeMode: 'contain',
+    marginLeft: 8,
+  },
+  filterIconIn: {
+    width: 20,
+    height: 20,
+    resizeMode: 'contain',
+  },
+  searchFilterButton: {
+    width: 36,
+    height: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 10,
+    backgroundColor: 'transparent',
+  },
   cameraIconImage: {
     width: 30,
     height: 30,
@@ -296,22 +367,7 @@ const styles = StyleSheet.create({
   },
   
   
-  filterButton: {
-    width: 10,
-    height: 10,
-    backgroundColor: '#fff', 
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgb(216, 216, 218)',
-  },
-  filterIconImage: {
-    width: 50, 
-    height: 50,
-    resizeMode: 'contain',
-    tintColor: 'rgb(95,189,255)', // Cor azul do filtro
-  },
+  
   
   // Item da Lista
   listItem: {
@@ -319,6 +375,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingVertical: 12,
     paddingHorizontal: 16,
+    paddingRight: 96,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -332,19 +389,28 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   listLeft: { flexDirection: 'row', alignItems: 'center' },
-  letterBox: { width: 40, height: 40, borderRadius: 10, backgroundColor: 'rgb(255,237,208)', justifyContent: 'center', alignItems: 'center', marginRight: 12 }, 
-  letter: { fontSize: 18, fontWeight: '700', color: 'rgb(255,190,94)' },
-  listTitle: { fontSize: 16, fontWeight: '500', color: 'rgb(74,80,85)' },
-  metaRow: { flexDirection: 'row', marginTop: 2, alignItems: 'center' },
-  metaLabel: { fontSize: 12, color: 'rgb(111,121,128)', marginRight: 4 },
+  letterBox: { width: 56, height: 56, borderRadius: 12, backgroundColor: 'rgb(255,237,208)', justifyContent: 'center', alignItems: 'center', marginRight: 12 }, 
+  letter: { fontSize: 24, fontWeight: '700', color: 'rgb(255,190,94)' },
+  listInfo: { flex: 1, justifyContent: 'center' },
+  listTitle: { fontSize: 16, fontWeight: '600', color: 'rgb(74,80,85)', marginBottom: 6 },
+  metaColumn: { flexDirection: 'column' },
+  metaRow: { flexDirection: 'row', alignItems: 'center' },
+  metaLabel: { fontSize: 12, color: 'rgb(111,121,128)', marginRight: 6 },
   metaValue: { fontSize: 12, color: 'rgb(52,199,89)', fontWeight: '600', marginRight: 8 }, 
   
   // Botão Jogar
   playButton: {
     backgroundColor: 'rgb(95,189,255)',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    minWidth: 72,
+    height: 36,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: 16,
+    top: '50%',
+    transform: [{ translateY: -6 }],
   },
   playButtonText: {
     color: '#fff',
@@ -375,6 +441,65 @@ const styles = StyleSheet.create({
     borderColor: 'rgb(216, 216, 218)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  sheetContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    height: 480,
+    maxHeight: '75%',
+    shadowColor: 'rgba(0,0,0,0.25)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 70,
+    elevation: 10,
+    paddingTop: 8,
+  },
+  tabsContainer: {
+    marginVertical: 12,
+    alignItems: 'center',
+  },
+  tabPill: {
+    width: '100%',
+    maxWidth: 336,
+    backgroundColor: 'rgb(242,242,243)',
+    borderRadius: 12,
+    flexDirection: 'row',
+    padding: 6,
+  },
+  tabButton: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabButtonActive: {
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabText: {
+    fontSize: 14,
+    color: 'rgb(74,80,85)',
+    fontWeight: '500',
+  },
+  tabTextActive: {
+    color: 'rgb(74,80,85)',
+    fontWeight: '600',
+  },
+  quizzesWrapper: {
+    backgroundColor: 'rgb(242,243,245)',
+    borderRadius: 16,
+    padding: 12,
+    width: '100%',
+    maxWidth: 336,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 12,
   },
 });
 
