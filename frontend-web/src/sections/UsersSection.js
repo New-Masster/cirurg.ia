@@ -8,10 +8,12 @@ import { API_BASE_URL } from '../config';
 
 const translateRole = (role) => {
   switch (role) {
-    case 'common':
+    case 'estudante':
       return 'Estudante';
-    case 'admin':
-      return 'Administrador';
+    case 'prof_saude':
+      return 'Prof. da Saúde';
+    case 'estagiario':
+      return 'Estagiário';
     case 'super_admin':
       return 'Super Administrador';
     default:
@@ -216,8 +218,9 @@ const UsersSection = ({
                         onChange={(e) => setRoleFilter(e.target.value)}
                       >
                         <option value="">Todos</option>
-                        <option value="common">Estudante</option>
-                        <option value="admin">Administrador</option>
+                        <option value="estudante">Estudante</option>
+                        <option value="prof_saude">Prof. da Saúde</option>
+                        <option value="estagiario">Estagiário</option>
                         <option value="super_admin">Super Administrador</option>
                       </select>
                     )}
@@ -297,16 +300,16 @@ const UsersSection = ({
 
       {/* MODAL DE CONFIRMAÇÃO DE SENHA */}
       <PasswordConfirmModal
-        open={passwordModalOpen}
-        onClose={() => setPasswordModalOpen(false)}
-        onConfirm={handleConfirmPassword}
-        loading={passwordModalLoading}
-        error={passwordModalError}
-        message={passwordModalMessage || 'Somente administradores podem executar essa função. Por favor, digite sua senha para confirmar esta ação:'}
-        illustration={pendingAction?.type === 'delete' ? '/images/delete-illustration.png' : undefined}
-        title={pendingAction?.type === 'delete' ? 'Deletar usuário' : 'Confirme sua senha'}
-        primaryLabel={pendingAction?.type === 'delete' ? 'Deletar' : 'Confirmar'}
-      />
+          open={passwordModalOpen}
+          onClose={() => setPasswordModalOpen(false)}
+          onConfirm={handleConfirmPassword}
+          loading={passwordModalLoading}
+          error={passwordModalError}
+          message={passwordModalMessage || 'Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.'}
+          illustration={pendingAction?.type === 'delete' ? '/images/delete-illustration.png' : undefined}
+          title={pendingAction?.type === 'delete' ? 'Deletar usuário' : 'Confirme sua senha'}
+          primaryLabel={pendingAction?.type === 'delete' ? 'Deletar' : 'Confirmar'}
+        />
     </div>
   );
 };

@@ -38,12 +38,13 @@ function App() {
         const res = await axios.get(`${API_BASE_URL}/users/me/`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        if (res.data && (res.data.role === 'admin' || res.data.role === 'super_admin')) {
+        const isManagerRole = (r) => ['super_admin', 'prof_saude', 'estagiario'].includes(r);
+        if (res.data && isManagerRole(res.data.role)) {
           setIsAuthenticated(true);
           setUserRole(res.data.role);
-          setUserName(res.data.name || 'Administrador');
+          setUserName(res.data.name || 'Usuário');
         } else {
-          // Caso o token seja válido mas não seja admin, limpa o token
+          // Caso o token seja válido mas não tenha acesso ao gerenciador, limpa o token
           localStorage.removeItem('userToken');
         }
       } catch (err) {

@@ -16,10 +16,12 @@ import UserSettingsSection from '../sections/UserSettingsSection';
 // Função de Mapeamento para traduzir os 'roles'
 const translateRole = (role) => {
   switch (role) {
-    case 'common':
+    case 'estudante':
       return 'Estudante';
-    case 'admin':
-      return 'Administrador';
+    case 'prof_saude':
+      return 'Prof. da Saúde';
+    case 'estagiario':
+      return 'Estagiário';
     case 'super_admin':
       return 'Super Administrador';
     default:
@@ -29,7 +31,7 @@ const translateRole = (role) => {
 
 
 const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
-  const [userStats, setUserStats] = useState({ common: 0, admin: 0 });
+  const [userStats, setUserStats] = useState({ estudantes: 0, managers: 0 });
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [search, setSearch] = useState('');
@@ -69,11 +71,11 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           headers: { Authorization: `Bearer ${token}` }
         });
         
-        const users = res.data || [];
-        setAllUsers(users);
-        const common = users.filter(u => u.role === 'common').length;
-        const admin = users.filter(u => u.role === 'admin' || u.role === 'super_admin').length;
-        setUserStats({ common, admin });
+  const users = res.data || [];
+  setAllUsers(users);
+  const estudantes = users.filter(u => u.role === 'estudante').length;
+  const managers = users.filter(u => u.role === 'super_admin' || u.role === 'prof_saude' || u.role === 'estagiario').length;
+  setUserStats({ estudantes, managers });
       } catch (err) {
         console.error("Erro ao buscar usuários:", err.response ? err.response.data : err.message);
         setAllUsers([]);
@@ -151,16 +153,16 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     {
       key: 'usuarios',
   icon: <FiUsers size={32} className="dashboard-icon" />,
-      title: 'Usuários Comuns',
-      value: loadingStats ? '...' : userStats.common,
-      description: 'Usuários cadastrados com acesso comum.'
+      title: 'Estudantes',
+      value: loadingStats ? '...' : userStats.estudantes,
+      description: 'Usuários com perfil estudante.'
     },
     {
-      key: 'admins',
+      key: 'managers',
   icon: <FiUserCheck size={32} className="dashboard-icon" />,
-      title: 'Admins',
-      value: loadingStats ? '...' : userStats.admin,
-      description: 'Usuários com permissão de administrador.'
+      title: 'Gerenciador',
+      value: loadingStats ? '...' : userStats.managers,
+      description: 'Usuários com acesso ao gerenciador (Profissionais/Estagiários/Super Admin).'
     },
     {
       key: 'quizzes',

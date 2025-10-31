@@ -8,7 +8,7 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
     name: '',
     email: '',
     password: '',
-    role: 'common' // Padrão: Estudante
+    role: 'estudante' // Padrão: Estudante
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -79,7 +79,7 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
         <h1 className="section-title">Cadastrar Novo Usuário</h1>
         
         <div className="dashboard-users-card full-width-card">
-            <div className="users-card-title">Preencha os dados do novo administrador ou estudante</div>
+            <div className="users-card-title">Preencha os dados do novo usuário</div>
             
             <form className="registration-form" onSubmit={handleSubmit}>
                 
@@ -99,13 +99,14 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
                     <input type="password" id="password" value={formData.password} onChange={handleChange} required />
                 </div>
                 
-                <div className="form-role-group">
-                    <label htmlFor="role">Tipo de Acesso</label>
-                    <select id="role" value={formData.role} onChange={handleChange}>
-                        <option value="common">Estudante</option>
-                        <option value="admin">Administrador</option>
-                    </select>
-                </div>
+        <div className="form-role-group">
+          <label htmlFor="role">Tipo de Acesso</label>
+          <select id="role" value={formData.role} onChange={handleChange}>
+            <option value="estudante">Estudante</option>
+            <option value="prof_saude">Profissional da Saúde</option>
+            <option value="estagiario">Estagiário</option>
+          </select>
+        </div>
 
                 {/* MENSAGENS DE STATUS */}
                 {error && <p className="form-status-message error-message">{error}</p>}

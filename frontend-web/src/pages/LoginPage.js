@@ -47,12 +47,12 @@ const LoginPage = ({ onLoginSuccess }) => {
           headers: { Authorization: `Bearer ${token}` }
         });
 
-        // 3. VALIDA PERMISSÃO E REDIRECIONA
-        if (userRes.data && (userRes.data.role === 'admin' || userRes.data.role === 'super_admin')) {
+        // 3. VALIDA PERMISSÃO E REDIRECIONA (apenas quem tem acesso ao gerenciador)
+        if (userRes.data && (userRes.data.role === 'super_admin' || userRes.data.role === 'prof_saude' || userRes.data.role === 'estagiario')) {
           onLoginSuccess(userRes.data);
           navigate('/dashboard');
         } else {
-          setLoginError('Acesso permitido apenas para administradores.');
+          setLoginError('Acesso permitido apenas para usuários com acesso ao gerenciador.');
           localStorage.removeItem('userToken'); // Limpa o token se não for admin
         }
       } else {

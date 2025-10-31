@@ -7,10 +7,12 @@ import { API_BASE_URL } from '../config';
 
 const translateRole = (role) => {
   switch (role) {
-    case 'common':
+    case 'estudante':
       return 'Estudante';
-    case 'admin':
-      return 'Administrador';
+    case 'prof_saude':
+      return 'Prof. da Saúde';
+    case 'estagiario':
+      return 'Estagiário';
     case 'super_admin':
       return 'Super Administrador';
     default:
@@ -131,7 +133,7 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
         onConfirm={handleConfirmDelete}
         loading={passwordModalLoading}
         error={passwordModalError}
-        message={`Somente administradores podem executar essa função. Por favor, digite sua senha para confirmar esta ação:`}
+        message={`Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.`}
         illustration={'/images/delete-illustration.png'}
         title={'Deletar usuário'}
         primaryLabel={'Deletar'}
