@@ -19,9 +19,9 @@ router = APIRouter(tags=["Autenticação (Login, Logout, Recuperação)"])
 # ----------------------------------------------------
 # CREATE: Cadastro de Usuário Comum (Público)
 # ----------------------------------------------------
-@router.post("/users/", response_model=schemas.User, summary="Criar Usuário Comum (Estudante)")
+@router.post("/users/", response_model=schemas.User, summary="Criar Usuário Estudante")
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    """Endpoint público para a criação de um novo usuário com o role padrão 'common' (Estudante)."""
+    """Endpoint público para a criação de um novo usuário com o role padrão 'estudante'."""
     db_user = db.query(models.User).filter(models.User.email == user.email).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
@@ -31,7 +31,7 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
         email=user.email,
         name=user.name,
         hashed_password=hashed_password,
-        role=models.RoleEnum.common
+        role=models.RoleEnum.estudante
     )
     db.add(db_user)
     db.commit()

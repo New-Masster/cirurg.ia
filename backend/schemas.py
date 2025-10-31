@@ -52,6 +52,7 @@ class Token(BaseModel):
 # e autorização em endpoints protegidos.
 class TokenData(BaseModel):
     email: Optional[str] = None
+    # Roles possíveis: super_admin, prof_saude, estagiario, estudante
     role: Optional[str] = None
 
 class ChangePassword(BaseModel):
@@ -69,6 +70,7 @@ class ResetPasswordCodeRequest(BaseModel):
 class UserUpdate(BaseModel): 
     name: Optional[str] = None
     email: Optional[str] = None
+    # Roles possíveis: super_admin, prof_saude, estagiario, estudante
     role: Optional[str] = None
     password: Optional[str] = None
 

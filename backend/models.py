@@ -6,9 +6,10 @@ from .database import Base
 
 # Cria um tipo Enum para as roles (papéis) dos usuários
 class RoleEnum(enum.Enum):
-    common = "common"
-    admin = "admin"
     super_admin = "super_admin"
+    prof_saude = "prof_saude"  # Profissional da Saúde
+    estagiario = "estagiario"
+    estudante = "estudante"
 
 # Define o modelo da tabela de usuários no banco de dados
 class User(Base):
@@ -18,7 +19,7 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
-    role = Column(Enum(RoleEnum), nullable=False, default=RoleEnum.common)
+    role = Column(Enum(RoleEnum), nullable=False, default=RoleEnum.estudante)
     reset_code = Column(String, nullable=True)
     reset_code_expiry = Column(DateTime, nullable=True)
     avatar = Column(Text, nullable=True)  # armazena o storage_key (s3 path) ou URL pública
@@ -26,7 +27,7 @@ class User(Base):
     created_by = Column(String, nullable=True, index=False)
 
 
-# Modelo para armazenar notificações internas do sistema
+ # Modelo para armazenar notificações internas do sistema
 class Notification(Base):
     __tablename__ = "notifications"
 
@@ -35,8 +36,8 @@ class Notification(Base):
     message = Column(Text, nullable=False)
     # Opcional: e-mail relacionado ao evento (não expor indiscriminadamente)
     related_email = Column(String, nullable=True)
-    # Quem pode ver: 'admin' significa apenas admins; 'all' poderia ser público
-    visibility = Column(String, nullable=False, default='admin')
+    # Quem pode ver: 'admin' significa apenas quem tem acesso ao gerenciador (exceto estudante); 'all' poderia ser público
+    visibility = Column(String, nullable=False, default='admin')  # 'admin' aqui representa todos exceto estudante
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
     read_by = Column(Text, nullable=True)  # armazenar lista simples de emails que leram (csv) — simplificação
     # estado da solicitação: 'open' ou 'completed'

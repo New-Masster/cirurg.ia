@@ -12,11 +12,13 @@ from typing import List
 
 router = APIRouter(tags=["Notificações"])
 
-required_admin = get_current_active_user_with_role(["admin", "super_admin"])
+required_admin = get_current_active_user_with_role([
+    "super_admin", "prof_saude", "estagiario"
+])  # Apenas estudante NÃO acessa
 
-@router.get("/notifications/", response_model=List[dict], summary="Listar notificações (Admins)")
+@router.get("/notifications/", response_model=List[dict], summary="Listar notificações (Gerenciador)")
 def list_notifications(db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
-    """Retorna notificações visíveis para admins. Apenas administradores podem ver."""
+    """Retorna notificações visíveis para quem tem acesso ao gerenciador (exceto estudante)."""
     notes = db.query(models.Notification).filter(models.Notification.visibility == 'admin').order_by(models.Notification.created_at.desc()).all()
     result = []
     for n in notes:
@@ -76,7 +78,7 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
     """Aceita a solicitação representada pela notificação.
     - Se for uma solicitação de cadastro, cria o usuário e retorna senha temporária.
     - Se for uma solicitação de recuperação, redefine a senha e retorna a senha temporária.
-    Opcional: enviar {'role': 'admin'|'common'} no body para definir role ao criar usuário.
+    Opcional: enviar {'role': 'super_admin'|'prof_saude'|'estagiario'|'estudante'} no body para definir role ao criar usuário.
     """
     n = db.query(_models.Notification).filter(_models.Notification.id == note_id).first()
     if not n:
@@ -110,9 +112,9 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         # role opcional no body
         role_str = (data or {}).get('role') if data else None
         try:
-            role_enum = _models.RoleEnum(role_str) if role_str else _models.RoleEnum.common
+            role_enum = _models.RoleEnum(role_str) if role_str else _models.RoleEnum.estudante
         except Exception:
-            role_enum = _models.RoleEnum.common
+            role_enum = _models.RoleEnum.estudante
 
         new_user = _models.User(
             email=related_email,

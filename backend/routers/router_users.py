@@ -8,8 +8,8 @@ import shutil
 import uuid
 from fastapi import UploadFile, File
 
-# Dependência para garantir que apenas Admin ou Super Admin acessem as rotas de gestão
-required_admin = get_current_active_user_with_role(["admin", "super_admin"])
+# Dependência para garantir que apenas usuários com acesso ao gerenciador (exceto estudante) acessem as rotas de gestão
+required_admin = get_current_active_user_with_role(["super_admin", "prof_saude", "estagiario"])
 
 # --- Definição do Router ---
 router = APIRouter(tags=["Usuários (Gestão de Admin)"])
@@ -110,15 +110,18 @@ def register_user_by_admin(
     current_user: schemas.TokenData = Depends(required_admin),
     db: Session = Depends(get_db)
 ):
-    """Permite que um Admin crie novos usuários ('common' ou 'admin'). Protegido contra duplicação de email."""
+    """Permite que um usuário com acesso ao gerenciador crie novos usuários.
+    Roles aceitos: 'estudante', 'prof_saude', 'estagiario'. A criação de 'super_admin' só é permitida por um super_admin.
+    Protegido contra duplicação de email.
+    """
     db_user = db.query(models.User).filter(models.User.email == user.email).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
     
     try:
-        user_role = models.RoleEnum(user.role) 
+        user_role = models.RoleEnum(user.role)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Role de usuário inválido. Deve ser 'common' ou 'admin'.")
+        raise HTTPException(status_code=400, detail="Role de usuário inválido. Deve ser um dos: 'super_admin','prof_saude','estagiario','estudante'.")
         
     # Proteção: Admins não podem criar Super Admins
     if user_role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
