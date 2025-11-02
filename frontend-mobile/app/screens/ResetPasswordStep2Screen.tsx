@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import { Feather } from '@expo/vector-icons';
@@ -13,6 +14,8 @@ type RootStackParamList = {
 type Props = StackScreenProps<RootStackParamList, 'ResetPasswordStep2'>;
 
 const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
+  const headerTop = Math.max(8, insets.top + 6);
   const [current, setCurrent] = React.useState('');
   const [nova, setNova] = React.useState('');
   const [confirm, setConfirm] = React.useState('');
@@ -22,13 +25,16 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.topRow}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Image source={returnIcon} style={styles.backIcon} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Senha</Text>
-        </View>
+      <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
+        <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
+          <Image source={returnIcon} style={styles.backImage} />
+        </TouchableOpacity>
+          <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
+            <Text style={styles.title}>Senha</Text>
+          </View>
+        <View style={styles.headerRightPlaceholder} />
+      </View>
+  <ScrollView contentContainerStyle={[styles.content, { paddingTop: 12 }]} showsVerticalScrollIndicator={false}>
 
         <View style={styles.frame}>
           <Text style={styles.header}>Mudar senha</Text>
@@ -102,32 +108,43 @@ const styles = StyleSheet.create({
 },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 20,
-    paddingTop: 35
+    paddingBottom: 40
 },
-  topRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12
-},
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 12,
+  },
   backButton: {
-    padding: 8,
-    marginRight: 8,
-    borderRadius: 20
-},
-  backIcon: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
+    borderRadius: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backImage: {
+    width: 35,
+    height: 35,
     resizeMode: 'contain'
-},
+  },
+  headerTitleWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   title: {
-    flex: 1,
     fontSize: 20,
     fontWeight: '600',
     color: 'rgb(74,80,85)',
-    textAlign: 'center',
-    marginLeft: -20
-},
+    textAlign: 'center'
+  },
+  headerRightPlaceholder: { width: 44, height: 44 },
   frame: {
     width: '100%',
     maxWidth: 336,

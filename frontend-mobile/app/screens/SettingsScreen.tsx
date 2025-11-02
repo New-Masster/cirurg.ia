@@ -18,7 +18,10 @@ type RootStackParamList = {
   ChangePassword: undefined;
   CameraSearch: undefined;
   ResetPasswordStep2: undefined;
+  DeactivateAccount: undefined;
   Quiz: undefined;
+  EditProfile: undefined;
+  History: undefined;
 };
 
 type SettingsScreenProps = StackScreenProps<RootStackParamList, 'Settings'>;
@@ -35,8 +38,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
           <Image source={{ uri: 'https://via.placeholder.com/100' }} style={styles.avatar} />
           <Text style={styles.profileName}>Diane Carolina</Text>
           <Text style={styles.profileEmail}>dianecarolina@email.com</Text>
-          <TouchableOpacity style={styles.editProfileButton}>
+          <TouchableOpacity style={styles.editProfileButton} onPress={() => navigation.navigate('EditProfile')}>
             <Text style={styles.editProfileText}>Editar perfil</Text>
+            <Text style={styles.editProfileChevron}>›</Text>
           </TouchableOpacity>
         </View>
 
@@ -46,7 +50,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
             <Text style={styles.listItemText}>Editar notificações</Text>
             <Text style={styles.listItemChevron}>›</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.listItem}>
+          <TouchableOpacity style={styles.listItem} onPress={() => navigation.navigate('History')}>
             <Text style={styles.listItemText}>Histórico</Text>
             <Text style={styles.listItemChevron}>›</Text>
           </TouchableOpacity>
@@ -66,7 +70,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
             <Text style={styles.listItemText}>Mudar senha</Text>
             <Text style={styles.listItemChevron}>›</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.listItem, styles.dangerItem]}>
+          <TouchableOpacity style={[styles.listItem, styles.dangerItem]} onPress={() => navigation.navigate('DeactivateAccount')}>
             <Text style={[styles.listItemText, { color: '#B00020' }]}>Desativar conta</Text>
             <Text style={[styles.listItemChevron, { color: '#B00020' }]}>›</Text>
           </TouchableOpacity>
@@ -104,7 +108,7 @@ const styles = StyleSheet.create({
 },
   title: {
     fontSize: 20,
-    fontWeight: '500',
+    fontWeight: '700',
     color: 'rgb(74,80,85)',
     fontFamily: 'Poppins',
     textAlign: 'center',
@@ -136,14 +140,24 @@ const styles = StyleSheet.create({
 },
   editProfileButton: {
     backgroundColor: 'rgb(95,189,255)',
-    paddingVertical: 8, paddingHorizontal: 18,
-    borderRadius: 20
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center'
 },
   editProfileText: {
     color: '#fff',
     fontSize: 14,
     fontWeight: '500'
 },
+  editProfileChevron: {
+    color: '#fff',
+    fontSize: 20,
+    marginLeft: 8,
+    fontWeight: '700'
+  },
 
   sectionBlock: {
     marginBottom: 20

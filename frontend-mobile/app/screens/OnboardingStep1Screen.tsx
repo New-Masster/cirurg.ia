@@ -15,6 +15,7 @@ import { useAuthStore, AuthState } from '@/store/authStore';
 // Importar as imagens necessárias
 const logo = require('../../assets/images/Logo.png');
 const blobBlob07 = require('../../assets/images/Blob 07.png');
+const womanLupa = require('../../assets/images/Mulher + Lupa.png');
 
 const { width, height } = Dimensions.get('window'); 
 
@@ -68,6 +69,13 @@ const OnboardingStep1Screen: React.FC = () => {
       <Image 
         source={blobBlob07} 
         style={styles.blobBlob07} 
+        resizeMode="contain"
+      />
+
+      {/* Imagem Mulher + Lupa por cima do Blob (referência da OnboardingStep2) */}
+      <Image
+        source={womanLupa}
+        style={styles.womanLupa}
         resizeMode="contain"
       />
 
@@ -131,6 +139,15 @@ const styles = StyleSheet.create({
     gap: height * 0.009, // 0.9% da altura
     alignItems: 'flex-start',
     justifyContent: 'flex-start',
+    zIndex: 2,
+  },
+  // Imagem Mulher + Lupa por cima do Blob
+  womanLupa: {
+    position: 'absolute',
+    top: height * 0.24, // subido mais (25% da altura)
+    left: (width - Math.min(360, width * 0.9)) / 2, // Centraliza horizontalmente (um pouco maior)
+    width: Math.min(360, width * 0.9), // aumentado para 90% da largura ou 360px
+    height: Math.min(360, height * 0.4), // aumentado para ~40% da altura ou 360px
     zIndex: 2,
   },
   // Título "Bem Vindo!"

@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Switch, ScrollView, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 
@@ -12,6 +13,8 @@ type RootStackParamList = {
 type NotificationsProps = StackScreenProps<RootStackParamList, 'Notifications'>;
 
 const NotificationsScreen: React.FC<NotificationsProps> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
+  const headerTop = Math.max(8, insets.top + 6);
   const [daily, setDaily] = React.useState(true);
   const [weekly, setWeekly] = React.useState(false);
   const [monthly, setMonthly] = React.useState(false);
@@ -22,13 +25,16 @@ const NotificationsScreen: React.FC<NotificationsProps> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Image source={returnIcon} style={styles.backIcon} />
-          </TouchableOpacity>
+      <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}>
+        <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
+          <Image source={returnIcon} style={styles.backImage} />
+        </TouchableOpacity>
+        <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
           <Text style={styles.title}>Notificações</Text>
         </View>
+        <View style={styles.headerRightPlaceholder} />
+      </View>
+  <ScrollView contentContainerStyle={[styles.content, { paddingTop: 12 }]}> 
 
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>Frequência de notificações</Text>
@@ -96,18 +102,14 @@ const styles = StyleSheet.create({
 },
   content: {
     paddingHorizontal: 20,
-    paddingBottom: 20 
+    paddingBottom: 40 
 },
   title: {
-    flex: 1,
     fontSize: 20,
     fontWeight: '600',
     color: 'rgb(74,80,85)',
-    marginTop: 16,
-    marginBottom: 12,
     textAlign: 'center',
-    marginLeft: -20
-},
+  },
   section: {
     marginBottom: 20
 },
@@ -131,20 +133,38 @@ const styles = StyleSheet.create({
     color: 'rgb(74,80,85)'
 },
   header: {
+    /* legacy header - replaced by headerRow */
+    display: 'none'
+},
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12
-},
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: 4,
+    marginBottom: 12,
+  },
   backButton: {
-    padding: 8,
-    marginRight: 8,
-    borderRadius: 20
-},
-  backIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backImage: {
     width: 35,
     height: 35,
     resizeMode: 'contain'
-},
+  },
+  headerTitleWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  headerRightPlaceholder: { width: 44, height: 44 },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -21,6 +21,9 @@ import ConfigScreen from './screens/SettingsScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import QuizScreen from './screens/QuizScreen';
 import TracksScreen from './screens/TracksScreen';
+import EditProfileScreen from './screens/EditProfileScreen';
+import DeactivateAccountScreen from './screens/DeactivateAccountScreen';
+import HistoryScreen from './screens/HistoryScreen';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
@@ -39,7 +42,10 @@ type RootStackParamList = {
   ChangePassword: undefined;
   ResetPassword: { email?: string; codigo?: string } | undefined;
   ResetPasswordStep2: undefined;
+  DeactivateAccount: undefined;
+  History: undefined;
   CameraSearch: undefined;
+  EditProfile: undefined;
   Quiz: undefined;
   Tracks: undefined;
 };
@@ -85,6 +91,9 @@ export default function AppLayout() {
           <Stack.Screen name="Instruments" component={InstrumentsScreen} />
           <Stack.Screen name="Quiz" component={QuizScreen} />
           <Stack.Screen name="Tracks" component={TracksScreen} />
+          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+          <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />
+          <Stack.Screen name="History" component={HistoryScreen} />
           <Stack.Screen name="Settings" component={ConfigScreen} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />

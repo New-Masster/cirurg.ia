@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
   // Botão Jogar
   playButton: {
     backgroundColor: 'rgb(95,189,255)',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 20,
     minWidth: 72,
