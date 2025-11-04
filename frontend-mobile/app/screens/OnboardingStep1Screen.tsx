@@ -31,7 +31,7 @@ type OnboardingStep1ScreenNavigationProp = NativeStackNavigationProp<
 >;
 
 const OnboardingStep1Screen: React.FC = () => {
-  const navigation = useNavigation<OnboardingStep1ScreenNavigationProp>();
+  const navigation = useNavigation() as OnboardingStep1ScreenNavigationProp;
   const setHasSeenOnboarding = useAuthStore((state: AuthState) => state.setHasSeenOnboarding);
 
   useEffect(() => {

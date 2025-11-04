@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { NavigationProp } from '@react-navigation/native';
+import type { NavigationProp } from '@react-navigation/native';
 import type { AppRoutePath } from '../../src/types/routes';
 
 /**
