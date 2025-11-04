@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Switch, ScrollView, Image } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
+
 import { StackScreenProps } from '@react-navigation/stack';
 
 type RootStackParamList = {
