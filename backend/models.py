@@ -17,6 +17,9 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
+    # Matrícula/identificador do usuário (opcional). Se a aplicação usar matrícula como identificador
+    # podemos armazená-la aqui para validação em fluxos como recuperação de senha.
+    matricula = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
     role = Column(Enum(RoleEnum), nullable=False, default=RoleEnum.estudante)

@@ -26,9 +26,15 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
 
+    if user.matricula:
+        existing_m = db.query(models.User).filter(models.User.matricula == user.matricula).first()
+        if existing_m:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Matrícula já registrada.")
+
     hashed_password = hash_password(user.password)
     db_user = models.User(
         email=user.email,
+        matricula=user.matricula,
         name=user.name,
         hashed_password=hashed_password,
         role=models.RoleEnum.estudante
@@ -82,51 +88,55 @@ def forgot_password(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
-    """Gera um código de recuperação temporário e envia para o email do usuário (simulação)."""
-    user = db.query(models.User).filter(models.User.email == request.email).first()
-    if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+    """Registra uma solicitação de recuperação de senha.
 
-    code = f"{random.randint(100000, 999999)}"
-    expiry = datetime.datetime.utcnow() + datetime.timedelta(minutes=10)
-    user.reset_code = code
-    user.reset_code_expiry = expiry
-    db.commit()
-    # cria uma notificação para administradores (por exemplo, gerenciador)
+    Valida que a matrícula e o email informados pertençam a um usuário cadastrado.
+    Se a validação passar, cria uma notificação visível aos administradores para que
+    um administrador realize o reset e informe o usuário por e-mail do sistema.
+    """
+    # Valida usuário por matrícula + email
+    user = db.query(models.User).filter(models.User.email == request.email, models.User.matricula == request.matricula).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário com matrícula e email informados não encontrado.")
+
+    # Cria notificação para administradores descrevendo a solicitação
     try:
         from ..models import Notification
         note = Notification(
-            message=f"Código de recuperação gerado para um usuário. Código: {code}",
+            message=f"Solicitação de recuperação de senha - matrícula: {request.matricula} | email: {request.email}",
             related_email=user.email,
             visibility='admin'
         )
         db.add(note)
         db.commit()
-    except Exception:
-        # em caso de falha simples, apenas logamos
-        print(f"Falha ao gravar notificação para código de recuperação: {code}")
+    except Exception as e:
+        print('Erro ao gravar notificação de recuperação:', e)
+        raise HTTPException(status_code=500, detail='Falha ao registrar solicitação.')
 
-    # ainda mantemos o envio simulado por console para ambiente de dev
-    # cria uma notificação para administradores (já foi feita acima)
-    # a entrega do código por email fica a cargo do administrador que atender a solicitação
-    background_tasks.add_task(send_reset_code_email, user.email, code)
-    return {"message": "Solicitação registrada. Um administrador irá analisar e enviar instruções.", "code": code}
+    return {"message": "Solicitação registrada. Um administrador irá analisar. Entre em contato com o administrador em caso de dúvidas."}
 
 
 @router.post('/request-registration/', summary='Solicitar criação de conta (pública)')
 def request_registration(request: schemas.RegistrationRequest, db: Session = Depends(get_db)):
     """Recebe uma solicitação pública de criação de conta. Em vez de criar o usuário imediatamente,
     registra uma notificação para que um admin analise e crie o usuário (ou recuse)."""
-    # Verifica se já existe um usuário com o mesmo e-mail
+    # Verifica se já existe um usuário com o mesmo e-mail ou matrícula
     existing = db.query(models.User).filter(models.User.email == request.email).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
 
-    # Cria notificação para administradores
+    if request.matricula:
+        existing_m = db.query(models.User).filter(models.User.matricula == request.matricula).first()
+        if existing_m:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Matrícula já registrada.")
+
+    # Cria notificação para administradores contendo nome, matrícula e role solicitada
     try:
         from ..models import Notification
+        role_part = f" | role: {request.role}" if request.role else ""
+        matricula_part = f" | matricula: {request.matricula}" if request.matricula else ""
         note = Notification(
-            message=f"Nova solicitação de cadastro: {request.name}",
+            message=f"Nova solicitação de cadastro: {request.name}{matricula_part}{role_part}",
             related_email=request.email,
             visibility='admin'
         )

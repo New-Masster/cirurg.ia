@@ -17,10 +17,13 @@ const LoginPage = ({ onLoginSuccess }) => {
   const [loginError, setLoginError] = useState(null);
   const [isForgotPassModalOpen, setIsForgotPassModalOpen] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotMatricula, setForgotMatricula] = useState('');
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [contactEmail, setContactEmail] = useState('');
   const [contactName, setContactName] = useState('');
+  const [contactMatricula, setContactMatricula] = useState('');
+  const [contactRole, setContactRole] = useState('estudante');
   const [isLoading, setIsLoading] = useState(false);
 
   const LOGIN_URL = `${API_BASE_URL}/login/`;
@@ -149,8 +152,11 @@ const LoginPage = ({ onLoginSuccess }) => {
         onClose={() => setIsForgotPassModalOpen(false)}
         title="Recuperar Senha"
       >
-        <p>Insira seu e-mail; o gerente receberá uma notificação para processar a recuperação.</p>
+        <p>Informe sua matrícula e e-mail. Caso os dados estejam cadastrados, uma solicitação será aberta para um administrador.</p>
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
+            <input type="text" placeholder="Matrícula" value={forgotMatricula} onChange={e => setForgotMatricula(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
+        </div>
+        <div className="input-group icon-input" style={{marginTop: '8px'}}>
             <FiMail className="input-icon" />
             <input type="email" placeholder="Seu e-mail" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
@@ -159,12 +165,16 @@ const LoginPage = ({ onLoginSuccess }) => {
           style={{marginTop: '15px'}}
           onClick={async () => {
             try {
-              await axios.post(`${API_BASE_URL}/forgot-password/`, { email: forgotEmail });
+              await axios.post(`${API_BASE_URL}/forgot-password/`, { matricula: forgotMatricula, email: forgotEmail });
               setIsForgotPassModalOpen(false);
+              setForgotMatricula('');
+              setForgotEmail('');
+              // Exibe modal de sucesso com a mensagem padrão
               setIsSuccessModalOpen(true);
             } catch (err) {
               console.error('Erro ao solicitar recuperação:', err.response ? err.response.data : err.message);
-              alert('Falha ao enviar solicitação.');
+              if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
+              else alert('Falha ao enviar solicitação.');
             }
           }}
         >
@@ -178,7 +188,7 @@ const LoginPage = ({ onLoginSuccess }) => {
         onClose={() => setIsContactModalOpen(false)}
         title="Solicitar Acesso (Criação de Conta)"
       >
-        <p>Para solicitar acesso, informe seu nome completo e e-mail. Um administrador analisará sua solicitação.</p>
+        <p>Preencha os dados abaixo para solicitar a criação de conta. Um administrador analisará e confirmará a solicitação.</p>
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
             <input type="text" placeholder="Nome e Sobrenome" value={contactName} onChange={e => setContactName(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
@@ -186,17 +196,33 @@ const LoginPage = ({ onLoginSuccess }) => {
             <FiMail className="input-icon" />
             <input type="email" placeholder="Seu e-mail de contato" value={contactEmail} onChange={e => setContactEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
+        <div className="input-group icon-input" style={{marginTop: '8px'}}>
+            <input type="text" placeholder="Matrícula" value={contactMatricula} onChange={e => setContactMatricula(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
+        </div>
+        <div className="input-group" style={{marginTop: '8px'}}>
+          <label style={{marginRight:8}}>Permissão</label>
+          <select value={contactRole} onChange={e => setContactRole(e.target.value)} style={{padding:'6px 8px'}}>
+            <option value="estudante">Estudante</option>
+            <option value="prof_saude">Prof. da Saúde</option>
+            <option value="estagiario">Estagiário</option>
+          </select>
+        </div>
         <button 
           className="login-button" 
           style={{marginTop: '15px'}}
           onClick={async () => {
             try {
-              await axios.post(`${API_BASE_URL}/request-registration/`, { name: contactName, email: contactEmail });
+              await axios.post(`${API_BASE_URL}/request-registration/`, { name: contactName, email: contactEmail, matricula: contactMatricula, role: contactRole });
               setIsContactModalOpen(false);
+              setContactName('');
+              setContactEmail('');
+              setContactMatricula('');
+              setContactRole('estudante');
               setIsSuccessModalOpen(true);
             } catch (err) {
               console.error('Erro ao solicitar acesso:', err.response ? err.response.data : err.message);
-              if (err.response && err.response.status === 409) alert('Email já cadastrado.');
+              if (err.response && err.response.status === 409) alert('Email ou matrícula já cadastrado.');
+              else if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
               else alert('Falha ao enviar solicitação.');
             }
           }}

@@ -50,6 +50,13 @@ def update_users_me(
     if user_data.name is not None:
         db_user.name = user_data.name
 
+    if user_data.matricula is not None:
+        # Checa duplicação de matrícula
+        existing_m = db.query(models.User).filter(models.User.matricula == user_data.matricula).first()
+        if existing_m and existing_m.id != db_user.id:
+            raise HTTPException(status_code=400, detail='Matrícula já está em uso por outro usuário.')
+        db_user.matricula = user_data.matricula
+
     # Se o cliente tentar enviar email/role, ignoramos ou retornamos erro.
     if user_data.email is not None and user_data.email != db_user.email:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Alteração de email não permitida por este endpoint.")
@@ -117,6 +124,11 @@ def register_user_by_admin(
     db_user = db.query(models.User).filter(models.User.email == user.email).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
+
+    if user.matricula:
+        existing_m = db.query(models.User).filter(models.User.matricula == user.matricula).first()
+        if existing_m:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Matrícula já registrada.")
     
     try:
         user_role = models.RoleEnum(user.role)
@@ -131,6 +143,7 @@ def register_user_by_admin(
     
     new_user = models.User(
         email=user.email,
+        matricula=user.matricula,
         name=user.name,
         hashed_password=hashed_password,
         role=user_role 
@@ -162,7 +175,10 @@ def update_user(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
 
     # 1. Proteção: Não permite que Admins editem Super Admins
-    if db_user.role == models.RoleEnum.super_admin.value and current_user.role != models.RoleEnum.super_admin.value:
+    # db_user.role é um RoleEnum (objeto Enum do SQLAlchemy). Comparar com .value (string) causa
+    # resultados incorretos; por isso comparamos enums entre si, e comparamos o role do token
+    # (current_user.role) com o .value quando necessário.
+    if db_user.role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
          raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permissão negada para editar Super Admin.")
 
     # 2. Atualiza os campos se eles não forem None
@@ -206,7 +222,8 @@ def delete_user(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
 
     # 1. Proteção: Não permite que Admins excluam Super Admins
-    if db_user.role == models.RoleEnum.super_admin.value and current_user.role != models.RoleEnum.super_admin.value:
+    # Comparação correta: enum (db_user.role) contra enum, e current_user.role contra .value
+    if db_user.role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Você não tem permissão para excluir um super admin."

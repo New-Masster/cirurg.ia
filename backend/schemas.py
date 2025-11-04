@@ -8,6 +8,7 @@ from typing import Optional
 # Define os campos comuns a serem usados em outros schemas.
 class UserBase(BaseModel):
     email: str
+    matricula: Optional[str] = None
     name: str
     role: Optional[RoleEnum] = None
     avatar: Optional[str] = None
@@ -18,11 +19,15 @@ class UserBase(BaseModel):
 # A senha será fornecida pelo cliente e usada para o hashing.
 class UserCreate(UserBase):
     password: str
+    # Para criação de usuários, a matrícula pode ser exigida pelo sistema
+    matricula: Optional[str] = None
 
 
 class RegistrationRequest(BaseModel):
     name: str
     email: str
+    matricula: Optional[str] = None
+    role: Optional[str] = None
 
 # Schema de resposta para um usuário.
 # Herda do UserBase e adiciona o ID gerado pelo banco de dados.
@@ -60,6 +65,7 @@ class ChangePassword(BaseModel):
     new_password: str
     
 class ForgotPasswordRequest(BaseModel):
+    matricula: str
     email: str
 
 class ResetPasswordCodeRequest(BaseModel):
@@ -72,6 +78,7 @@ class UserUpdate(BaseModel):
     email: Optional[str] = None
     # Roles possíveis: super_admin, prof_saude, estagiario, estudante
     role: Optional[str] = None
+    matricula: Optional[str] = None
     password: Optional[str] = None
 
 class PasswordCheckRequest(BaseModel):

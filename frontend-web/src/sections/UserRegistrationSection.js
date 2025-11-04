@@ -7,6 +7,7 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    matricula: '',
     password: '',
     role: 'estudante' // Padrão: Estudante
   });
@@ -34,6 +35,7 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
     // Payload enviado. O FastAPI deve usar o campo 'role'
     const payload = {
       email: formData.email,
+      matricula: formData.matricula,
       name: formData.name,
       password: formData.password,
       role: formData.role 
@@ -93,6 +95,11 @@ const UserRegistrationSection = ({ onCancel, onSave }) => {
                     <label htmlFor="email">Email</label>
                     <input type="email" id="email" value={formData.email} onChange={handleChange} required />
                 </div>
+
+        <div className="form-group">
+          <label htmlFor="matricula">Matrícula</label>
+          <input type="text" id="matricula" value={formData.matricula} onChange={handleChange} required />
+        </div>
 
                 <div className="form-group">
                     <label htmlFor="password">Senha Inicial</label>

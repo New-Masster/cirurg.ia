@@ -157,6 +157,7 @@ const UsersSection = ({
           <table className="users-table">
             <thead>
               <tr>
+                <th>Matrícula</th>
                 <th>
                   <div className="th-header">
                     <span
@@ -200,6 +201,16 @@ const UsersSection = ({
               {(showFilterName || showFilterRole) && (
                 <tr className="filters-row">
                   <td>
+                    {/* filtro por matrícula */}
+                    <input
+                      className="column-filter"
+                      type="text"
+                      placeholder="Filtrar por matrícula..."
+                      value={nameFilter /* reuse nameFilter input for simplicity */}
+                      onChange={(e) => setNameFilter(e.target.value)}
+                    />
+                  </td>
+                  <td>
                     {showFilterName && (
                       <input
                         className="column-filter"
@@ -231,7 +242,7 @@ const UsersSection = ({
             </thead>
             <tbody>
               {loadingStats ? (
-                <tr><td colSpan="3">Carregando...</td></tr>
+                <tr><td colSpan="4">Carregando...</td></tr>
               ) : (
                 (() => {
                   // apply client-side filters
@@ -243,7 +254,7 @@ const UsersSection = ({
                   });
 
                   if (visibleUsers.length === 0) {
-                    return <tr><td colSpan="3">Nenhum usuário encontrado.</td></tr>;
+                    return <tr><td colSpan="4">Nenhum usuário encontrado.</td></tr>;
                   }
 
                   return visibleUsers.map(u => {
@@ -251,6 +262,7 @@ const UsersSection = ({
 
                     return (
                       <tr key={u.id}>
+                        <td style={{fontFamily: 'monospace', color:'#374151'}}>{u.matricula || ''}</td>
                         <td>{u.name}</td>
                         <td>{translateRole(u.role)}</td>
                         <td className="actions-cell">

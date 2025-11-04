@@ -101,7 +101,7 @@ function App() {
         {authChecking ? (
           <div style={{padding: '40px', textAlign: 'center'}}>Verificando sessão...</div>
         ) : (
-          <Routes>
+    <Routes>
           {/* Rota da Página de Login */}
           <Route 
             path="/login" 
@@ -112,7 +112,8 @@ function App() {
             path="/dashboard" 
             element={
               isAuthenticated ? (
-                (userRole === 'admin' || userRole === 'super_admin') ? (
+                // Permitir acesso apenas para roles de gerência: super_admin, prof_saude, estagiario
+                (['super_admin', 'prof_saude', 'estagiario'].includes(userRole)) ? (
                   <DashboardPage userName={userName} onLogout={handleLogout} />
                 ) : (
                   <RoleErrorRedirect setPendingRoleError={setPendingRoleError} />

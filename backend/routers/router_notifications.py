@@ -6,6 +6,7 @@ from ..auth import get_current_user, get_current_active_user_with_role
 import datetime
 from ..auth import hash_password
 import uuid
+import random
 from fastapi import Body
 from .. import models as _models
 from typing import List
@@ -102,15 +103,35 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         name = None
         if ':' in n.message:
             try:
-                name = n.message.split(':',1)[1].strip()
+                # mensagem esperada: "Nova solicitação de cadastro: NAME | matricula: X | role: Y"
+                # extrai a parte após ':' e separa por '|' para obter name, matricula e role
+                rest = n.message.split(':',1)[1].strip()
+                parts = [p.strip() for p in rest.split('|')]
+                name = parts[0] if parts else None
+                # tenta extrair matricula e role se presentes
+                matricula = None
+                requested_role = None
+                for p in parts[1:]:
+                    if p.lower().startswith('matricula'):
+                        try:
+                            matricula = p.split(':',1)[1].strip()
+                        except Exception:
+                            matricula = None
+                    if p.lower().startswith('role'):
+                        try:
+                            requested_role = p.split(':',1)[1].strip()
+                        except Exception:
+                            requested_role = None
             except Exception:
                 name = None
 
-        temp_pass = uuid.uuid4().hex[:10]
+        # Gera senha no formato pedido: 'cesmac' + 3 dígitos aleatórios (ex: cesmac042)
+        temp_pass = f"cesmac{random.randint(0,999):03d}"
         hashed = hash_password(temp_pass)
 
-        # role opcional no body
-        role_str = (data or {}).get('role') if data else None
+        # role opcional: prioriza role presente na mensagem (requested_role),
+        # caso contrário, aceita role enviada no body, ou usa estudante por padrão
+        role_str = (requested_role or (data or {}).get('role') if data else None)
         try:
             role_enum = _models.RoleEnum(role_str) if role_str else _models.RoleEnum.estudante
         except Exception:
@@ -119,6 +140,7 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         new_user = _models.User(
             email=related_email,
             name=name or related_email,
+            matricula=matricula,
             hashed_password=hashed,
             role=role_enum,
             created_by=current_user.email
@@ -139,7 +161,8 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         user = db.query(_models.User).filter(_models.User.email == related_email).first()
         if not user:
             raise HTTPException(status_code=404, detail='Usuário não encontrado')
-        temp_pass = uuid.uuid4().hex[:10]
+        # Gera senha temporária no formato 'cesmac' + 3 dígitos aleatórios
+        temp_pass = f"cesmac{random.randint(0,999):03d}"
         user.hashed_password = hash_password(temp_pass)
         user.reset_code = None
         user.reset_code_expiry = None
