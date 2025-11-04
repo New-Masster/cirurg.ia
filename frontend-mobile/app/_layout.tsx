@@ -13,6 +13,8 @@ import RecuperarSenhaScreen from './screens/RecoverPasswordScreen';
 import EmailEnviadoScreen from './screens/EmailSentScreen';
 import HomeScreen from './screens/HomeScreen';
 import InstrumentsScreen from './screens/InstrumentsScreen';
+import InstrumentDetailScreen from './screens/InstrumentDetailScreen';
+import InstrumentNotFoundScreen from './screens/InstrumentNotFoundScreen';
 import AlterarSenhaScreen from './screens/ChangePasswordScreen';
 import RedefinirSenhaScreen from './screens/ResetPasswordScreen';
 import RedefinirSenhaScreen2 from './screens/ResetPasswordStep2Screen';
@@ -20,6 +22,8 @@ import CameraSearchScreen from './screens/CameraSearchScreen';
 import ConfigScreen from './screens/SettingsScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import QuizScreen from './screens/QuizScreen';
+import QuizStartScreen from './screens/QuizStartScreen';
+import QuizQuestionScreen from './screens/QuizQuestionScreen';
 import TracksScreen from './screens/TracksScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import DeactivateAccountScreen from './screens/DeactivateAccountScreen';
@@ -37,6 +41,7 @@ type RootStackParamList = {
   EmailSent: { email: string };
   Home: undefined;
   Instruments: undefined;
+  InstrumentNotFound: undefined;
   Settings: undefined;
   Notifications: undefined;
   ChangePassword: undefined;
@@ -47,6 +52,8 @@ type RootStackParamList = {
   CameraSearch: undefined;
   EditProfile: undefined;
   Quiz: undefined;
+  QuizStart: undefined;
+  QuizQuestion: undefined;
   Tracks: undefined;
 };
 
@@ -90,6 +97,8 @@ export default function AppLayout() {
           <Stack.Screen name="Home" component={HomeScreen} />
           <Stack.Screen name="Instruments" component={InstrumentsScreen} />
           <Stack.Screen name="Quiz" component={QuizScreen} />
+          <Stack.Screen name="QuizStart" component={QuizStartScreen} />
+          <Stack.Screen name="QuizQuestion" component={QuizQuestionScreen} />
           <Stack.Screen name="Tracks" component={TracksScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
           <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />
@@ -99,6 +108,8 @@ export default function AppLayout() {
           <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />
           <Stack.Screen name="ResetPasswordStep2" component={RedefinirSenhaScreen2} />
           <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
+          <Stack.Screen name="InstrumentDetail" component={InstrumentDetailScreen} />
+          <Stack.Screen name="InstrumentNotFound" component={InstrumentNotFoundScreen} />
         </Stack.Group>
       ) : (
         <Stack.Group>

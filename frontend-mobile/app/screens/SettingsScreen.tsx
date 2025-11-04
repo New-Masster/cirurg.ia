@@ -9,6 +9,8 @@ const navCasaIcon = require('../../assets/images/Nav-casa.png');
 const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const quizIcon = require('../../assets/images/Quiz.png');
 const settingsSelectedIcon = require('../../assets/images/Settings selecionado.png');
+const roundIcon = require('../../assets/images/Round.png');
+const dianeIcon = require('../../assets/images/Diane Carolina.png');
 
 type RootStackParamList = {
   Home: undefined;
@@ -28,6 +30,7 @@ type SettingsScreenProps = StackScreenProps<RootStackParamList, 'Settings'>;
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((s: AuthState) => s.setToken);
+  const avatarUri = useAuthStore((s: AuthState) => s.avatarUri);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -35,7 +38,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
         <Text style={styles.title}>Configurações</Text>
 
         <View style={styles.profileWrapper}>
-          <Image source={{ uri: 'https://via.placeholder.com/100' }} style={styles.avatar} />
+          <Image source={ avatarUri ? { uri: avatarUri } : dianeIcon } style={styles.avatar} />
           <Text style={styles.profileName}>Diane Carolina</Text>
           <Text style={styles.profileEmail}>dianecarolina@email.com</Text>
           <TouchableOpacity style={styles.editProfileButton} onPress={() => navigation.navigate('EditProfile')}>

@@ -4,9 +4,11 @@ import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context
 
 import * as ImagePicker from 'expo-image-picker';
 import { StackScreenProps } from '@react-navigation/stack';
+import { useAuthStore } from '@/store/authStore';
 
 const round2Icon = require('../../assets/images/Round2.png');
 const returnIcon = require('../../assets/images/Return.png');
+const dianeIcon = require('../../assets/images/Diane Carolina.png');
 
 type RootStackParamList = {
   Settings: undefined;
@@ -20,7 +22,9 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   const headerTop = Math.max(8, insets.top + 6);
   const [name, setName] = useState('Diane Carolina');
   const [email, setEmail] = useState('dianecarolina@email.com');
-  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  // use shared avatar state so updates reflect across screens
+  const avatarUri = useAuthStore((s) => s.avatarUri);
+  const setAvatarUri = useAuthStore((s) => s.setAvatarUri);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -37,7 +41,7 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.avatarContainer}>
           <Image
-            source={ avatarUri ? { uri: avatarUri } : { uri: 'https://via.placeholder.com/240' } }
+            source={ avatarUri ? { uri: avatarUri } : dianeIcon }
             style={styles.avatarImage}
           />
           <TouchableOpacity
@@ -58,9 +62,8 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                 // expo-image-picker v14+ returns an object with assets array
                 const asset = (result as any).assets ? (result as any).assets[0] : result;
                 const uri = asset.uri;
-                setAvatarUri(uri);
-                // NOTE: avatarUri should be uploaded to your backend and saved in the user's profile
-                // e.g. uploadFile(uri) -> returns URL stored in DB
+                // persist to shared store; actual upload to backend should be implemented elsewhere
+                setAvatarUri && setAvatarUri(uri);
               }
             }}
             style={styles.avatarEditCircleTouch}

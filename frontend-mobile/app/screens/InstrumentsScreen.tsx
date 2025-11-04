@@ -34,12 +34,18 @@ const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const instrumentoSelectedIcon = require('../../assets/images/Instrumento selecionado.png');
 const quizIcon = require('../../assets/images/Quiz.png');
 const settingsIcon = require('../../assets/images/Settings.png');
+// Imagens dos instrumentos
+const tesouraMetzenbaumImg = require('../../assets/images/Tesoura Metzenbaum1.png');
+const pinçaCrileImg = require('../../assets/images/Pinça Crile1.png');
+const pinçaBackhausImg = require('../../assets/images/Pinça Backhaus1.png');
+const pinçaAnatomicaImg = require('../../assets/images/Pinça Anatômica1.png');
 
 // Reutilizamos a tipagem de navegação
 type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Instruments: undefined;
+  InstrumentNotFound: undefined;
   Settings: undefined;
   ChangePassword: undefined;
   CameraSearch: undefined;
@@ -98,9 +104,20 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
         {/* Lista de Instrumentos */}
         <View style={styles.instrumentsContainer}>
-          <TouchableOpacity style={styles.instrumentCard}>
+          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentDetail', { name: 'Tesoura Metzenbaum' })}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
+              <View style={styles.instrumentInfo}>
+                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
+                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
+              </View>
+            </View>
+            <View style={styles.instrumentDivider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentNotFound')}>
+            <View style={styles.instrumentContent}>
+                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
                 <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
@@ -111,18 +128,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaCrileImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Crile</Text>
                 <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
@@ -133,7 +139,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaCrileImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Crile</Text>
                 <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
@@ -144,7 +150,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
                 <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
@@ -155,7 +161,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
                 <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
@@ -166,7 +172,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
                 <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
@@ -177,7 +183,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
                 <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>

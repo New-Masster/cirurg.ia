@@ -20,6 +20,7 @@ type RootStackParamList = {
   Home: undefined;
   Instruments: undefined;
   Quiz: undefined;
+  QuizStart: undefined;
   Tracks: undefined;
   Settings: undefined;
   CameraSearch: undefined;
@@ -73,7 +74,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
       </View>
-      <TouchableOpacity style={styles.playButton}>
+      <TouchableOpacity style={styles.playButton} onPress={() => navigation.navigate('QuizStart')}>
         <Text style={styles.playButtonText}>Jogar</Text>
       </TouchableOpacity>
     </View>
@@ -99,7 +100,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.category}>Categoria</Text>
               <Text style={styles.quizTitle}>Título do Quiz</Text>
 
-              <TouchableOpacity onPress={() => { /* iniciar ou continuar quiz */ }}>
+              <TouchableOpacity onPress={() => { navigation.navigate('QuizStart'); }}>
                 <LinearGradient
                   colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
                   start={[0, 0]}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -24,6 +24,7 @@ const targetIcon = require('../../assets/images/Target.png');
 const alarmClockIcon = require('../../assets/images/Alarm Clock.png');
 const increaseIcon = require('../../assets/images/Increase.png');
 const roundIcon = require('../../assets/images/Round.png');
+const dianeIcon = require('../../assets/images/Diane Carolina.png');
 const lupaIcon = require('../../assets/images/Lupa.png');
 const cameraIcon = require('../../assets/images/Câmera.png');
 
@@ -33,6 +34,11 @@ const navCasaSelectedIcon = require('../../assets/images/Nav-casa selecionado.pn
 const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const quizIcon = require('../../assets/images/Quiz.png');
 const settingsIcon = require('../../assets/images/Settings.png');
+// imagens de instrumentos usadas no histórico
+const tesouraMetImg = require('../../assets/images/Tesoura Metzenbaum1.png');
+const crileImg = require('../../assets/images/Pinça Crile1.png');
+const backhausImg = require('../../assets/images/Pinça Backhaus1.png');
+const anatomicaImg = require('../../assets/images/Pinça Anatômica1.png');
 
 // Reutilizamos a tipagem de navegação
 type RootStackParamList = {
@@ -50,6 +56,22 @@ type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state) => state.setToken);
+  const avatarUri = useAuthStore((state) => state.avatarUri);
+
+  // saudação dinâmica baseada no horário local
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return 'Bom dia';
+    if (hour >= 12 && hour < 18) return 'Boa tarde';
+    return 'Boa noite';
+  };
+
+  const [greeting, setGreeting] = useState<string>(getGreeting);
+  useEffect(() => {
+    const id = setInterval(() => setGreeting(getGreeting()), 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
   const [activeTab, setActiveTab] = useState<'meus' | 'historico'>('meus');
 
   const handleLogout = async () => {
@@ -71,12 +93,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <View style={styles.header}>
           <View style={styles.profileSection}>
             <Image 
-              source={{ uri: 'https://via.placeholder.com/50x50.png/4A90E2/FFFFFF?text=DC' }}
+              source={ avatarUri ? { uri: avatarUri } : dianeIcon }
               style={styles.profileImage}
             />
             <View style={styles.greetingSection}>
-              <Text style={styles.greetingText}>Bom Dia,</Text>
-              <Text style={styles.userName}>Diane Corolina</Text>
+              <Text style={styles.greetingText}>{greeting},</Text>
+              <Text style={styles.userName}>Diane Carolina</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.notificationButton}>
@@ -186,7 +208,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <View style={styles.historyContainer}>
                 <TouchableOpacity style={styles.historyCard}>
                   <View style={styles.historyContent}>
-                    <View style={styles.historyIcon} />
+                    <Image source={tesouraMetImg} style={styles.historyIcon} resizeMode="contain" />
                     <View style={styles.historyTextContainer}>
                       <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
                       <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
@@ -197,7 +219,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
                 <TouchableOpacity style={styles.historyCard}>
                   <View style={styles.historyContent}>
-                    <View style={styles.historyIcon} />
+                    <Image source={crileImg} style={styles.historyIcon} resizeMode="contain" />
                     <View style={styles.historyTextContainer}>
                       <Text style={styles.historyTitle}>Pinça Crile</Text>
                       <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
@@ -208,7 +230,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
                 <TouchableOpacity style={styles.historyCard}>
                   <View style={styles.historyContent}>
-                    <View style={styles.historyIcon} />
+                    <Image source={backhausImg} style={styles.historyIcon} resizeMode="contain" />
                     <View style={styles.historyTextContainer}>
                       <Text style={styles.historyTitle}>Pinça Backhaus</Text>
                       <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
@@ -219,7 +241,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
                 <TouchableOpacity style={styles.historyCard}>
                   <View style={styles.historyContent}>
-                    <View style={styles.historyIcon} />
+                    <Image source={anatomicaImg} style={styles.historyIcon} resizeMode="contain" />
                     <View style={styles.historyTextContainer}>
                       <Text style={styles.historyTitle}>Pinça anatômica</Text>
                       <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
