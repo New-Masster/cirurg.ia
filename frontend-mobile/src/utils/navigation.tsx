@@ -6,7 +6,7 @@ import type { AppRoutePath } from '../types/routes';
  * Hook que unifica a navegação da aplicação.
  * Usa o expo-router quando disponível, com fallback para o objeto `navigation` do React Navigation.
  */
-export function useAppNavigation(navigation?: NavigationProp<any>) {
+export function useAppNavigation(navigation?: any) {
   const router = useRouter();
 
   const navigateToHome = () => {

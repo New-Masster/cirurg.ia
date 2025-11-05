@@ -24,6 +24,9 @@ import NotificationsScreen from './screens/NotificationsScreen';
 import QuizScreen from './screens/QuizScreen';
 import QuizStartScreen from './screens/QuizStartScreen';
 import QuizQuestionScreen from './screens/QuizQuestionScreen';
+import QuizResultScreen from './screens/QuizResultScreen';
+import QuizReportProblemScreen from './screens/QuizReportProblemScreen';
+import QuizReportSentScreen from './screens/QuizReportSentScreen';
 import TracksScreen from './screens/TracksScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import DeactivateAccountScreen from './screens/DeactivateAccountScreen';
@@ -54,6 +57,7 @@ type RootStackParamList = {
   Quiz: undefined;
   QuizStart: undefined;
   QuizQuestion: undefined;
+  QuizResult: undefined;
   Tracks: undefined;
 };
 
@@ -99,6 +103,9 @@ export default function AppLayout() {
           <Stack.Screen name="Quiz" component={QuizScreen} />
           <Stack.Screen name="QuizStart" component={QuizStartScreen} />
           <Stack.Screen name="QuizQuestion" component={QuizQuestionScreen} />
+          <Stack.Screen name="QuizResult" component={QuizResultScreen} />
+          <Stack.Screen name="QuizReportProblem" component={QuizReportProblemScreen} />
+          <Stack.Screen name="QuizReportSent" component={QuizReportSentScreen} />
           <Stack.Screen name="Tracks" component={TracksScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
           <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />

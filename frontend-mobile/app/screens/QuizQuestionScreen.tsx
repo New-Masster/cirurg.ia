@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, Image, TouchableOpacity, ScrollView } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView } from 'react-native';
+import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
 
@@ -11,6 +11,7 @@ type RootStackParamList = {
   Quiz: undefined;
   QuizStart: undefined;
   QuizQuestion: undefined;
+  QuizResult: { score: number; total: number; xp: number };
 };
 
 type Props = StackScreenProps<RootStackParamList, 'QuizQuestion'>;
@@ -85,7 +86,9 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.progressBarBg}>
               <View style={styles.progressBarFill} />
             </View>
-            <View style={styles.progressPill}><Text style={styles.progressPillText}>17 de 20</Text></View>
+            <TouchableOpacity style={styles.progressPill} onPress={() => navigation.navigate('QuizResult', { score: 17, total: 20, xp: 50 })}>
+              <Text style={styles.progressPillText}>17 de 20</Text>
+            </TouchableOpacity>
           </View>
         </LinearGradient>
         </ScrollView>
