@@ -15,28 +15,28 @@ import { useAuthStore } from '@/store/authStore';
 // Importar as imagens necessárias
 const logo = require('../../assets/images/Logo.png');
 const blobBlob07 = require('../../assets/images/Blob 07.png');
+const cameraInstruments = require('../../assets/images/Camera + instrumentos.png');
 
-const { width, height } = Dimensions.get('window'); 
+const { width, height } = Dimensions.get('window');
 
 type RootStackParamList = {
-  Login: undefined;
-  Onboarding1: undefined;
-  Onboarding2: undefined;
+  OnboardingStep2: undefined;
+  OnboardingStep3: undefined;
 };
 
-type Onboarding1ScreenNavigationProp = NativeStackNavigationProp<
+type OnboardingStep2ScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
-  'Onboarding1'
+  'OnboardingStep2'
 >;
 
-const Onboarding1Screen: React.FC = () => {
-  const navigation = useNavigation<Onboarding1ScreenNavigationProp>();
+const OnboardingStep2Screen: React.FC = () => {
+  const navigation = useNavigation() as OnboardingStep2ScreenNavigationProp;
   const setHasSeenOnboarding = useAuthStore((state) => state.setHasSeenOnboarding);
 
   useEffect(() => {
-    // Auto-navegar para Onboarding2 após 4 segundos
+    // Auto-navegar para Onboarding3 após 4 segundos
     const timer = setTimeout(() => {
-      navigation.navigate('Onboarding2');
+      navigation.navigate('OnboardingStep3');
     }, 4000);
 
     return () => clearTimeout(timer);
@@ -71,11 +71,18 @@ const Onboarding1Screen: React.FC = () => {
         resizeMode="contain"
       />
 
-      {/* Frame com textos (frame-1171275715) */}
+      {/* Imagem Camera + Instrumentos por cima do Blob */}
+      <Image 
+        source={cameraInstruments} 
+        style={styles.cameraInstruments} 
+        resizeMode="contain"
+      />
+
+      {/* Frame com textos */}
       <View style={styles.frame1171275715}>
-        <Text style={styles.welcomeTitle}>Bem Vindo!</Text>
+        <Text style={styles.welcomeTitle}>Prepare-se para capturar!</Text>
         <Text style={styles.welcomeDescription}>
-          Bem-vindo ao Cirurg.IA — seu assistente inteligente para reconhecer, catalogar e aprender sobre instrumentação cirúrgica e odontológica.
+          Aponte sua câmera para o instrumento que você deseja autenticar. Explore, descubra e aprenda — a IA cuida do resto.
         </Text>
       </View>
     </View>
@@ -102,7 +109,7 @@ const styles = StyleSheet.create({
     width: 0,
     height: 0,
   },
-  
+  // Logo principal no topo (igual ao Onboarding1)
   topLogo: {
     position: 'absolute',
     top: height * 0.112, // 11.2% da altura
@@ -111,7 +118,7 @@ const styles = StyleSheet.create({
     left: (width - Math.min(306, width * 0.76)) / 2, // Centraliza horizontalmente
     zIndex: 3,
   },
-  
+  // Blob/Blob 07 - elemento decorativo de fundo (igual ao Onboarding1)
   blobBlob07: {
     position: 'absolute',
     top: height * 0.297, // 29.7% da altura
@@ -120,7 +127,16 @@ const styles = StyleSheet.create({
     height: Math.min(308, height * 0.352), // 35.2% da altura ou 308px, o que for menor
     zIndex: 1,
   },
-  
+  // Imagem Camera + Instrumentos por cima do Blob
+  cameraInstruments: {
+    position: 'absolute',
+    top: height * 0.309, // 30.9% da altura
+    left: (width - Math.min(306, width * 0.76)) / 2, // Centraliza horizontalmente
+    width: Math.min(306, width * 0.76), // 76% da largura ou 306px, o que for menor
+    height: Math.min(287, height * 0.328), // 32.8% da altura ou 287px, o que for menor
+    zIndex: 2,
+  },
+  // Frame com textos (igual ao Onboarding1)
   frame1171275715: {
     width: Math.min(341, width * 0.848), // 84.8% da largura ou 341px, o que for menor
     height: Math.min(135, height * 0.154), // 15.4% da altura ou 135px, o que for menor
@@ -133,7 +149,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     zIndex: 2,
   },
-  // Título "Bem Vindo!"
+  // Título "Prepare-se para capturar!"
   welcomeTitle: {
     width: Math.min(341, width * 0.848), // 84.8% da largura ou 341px, o que for menor
     height: Math.max(24, height * 0.037), // Mínimo 24px ou 3.7% da altura
@@ -154,7 +170,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins',
     lineHeight: Math.max(18, width * 0.055), // Proporcional ao fontSize
   },
-
 });
 
-export default Onboarding1Screen;
+export default OnboardingStep2Screen;

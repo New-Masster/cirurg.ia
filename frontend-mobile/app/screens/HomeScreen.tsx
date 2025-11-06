@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -24,6 +24,7 @@ const targetIcon = require('../../assets/images/Target.png');
 const alarmClockIcon = require('../../assets/images/Alarm Clock.png');
 const increaseIcon = require('../../assets/images/Increase.png');
 const roundIcon = require('../../assets/images/Round.png');
+const dianeIcon = require('../../assets/images/Diane Carolina.png');
 const lupaIcon = require('../../assets/images/Lupa.png');
 const cameraIcon = require('../../assets/images/Câmera.png');
 
@@ -33,14 +34,21 @@ const navCasaSelectedIcon = require('../../assets/images/Nav-casa selecionado.pn
 const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const quizIcon = require('../../assets/images/Quiz.png');
 const settingsIcon = require('../../assets/images/Settings.png');
+// imagens de instrumentos usadas no histórico
+const tesouraMetImg = require('../../assets/images/Tesoura Metzenbaum1.png');
+const crileImg = require('../../assets/images/Pinça Crile1.png');
+const backhausImg = require('../../assets/images/Pinça Backhaus1.png');
+const anatomicaImg = require('../../assets/images/Pinça Anatômica1.png');
 
 // Reutilizamos a tipagem de navegação
 type RootStackParamList = {
   Login: undefined;
   Home: undefined;
-  Instrumento: undefined;
-  AlterarSenha: undefined;
+  Instruments: undefined;
+  Settings: undefined;
+  ChangePassword: undefined;
   CameraSearch: undefined;
+  Quiz: undefined;
   // Adicione outras telas autenticadas aqui
 };
 
@@ -48,6 +56,30 @@ type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state) => state.setToken);
+  const avatarUri = useAuthStore((state) => state.avatarUri);
+
+  // saudação dinâmica baseada no horário local
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return 'Bom dia';
+    if (hour >= 12 && hour < 18) return 'Boa tarde';
+    return 'Boa noite';
+  };
+
+  const [greeting, setGreeting] = useState<string>(getGreeting);
+  useEffect(() => {
+    const id = setInterval(() => setGreeting(getGreeting()), 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const [activeTab, setActiveTab] = useState<'meus' | 'historico'>('meus');
+
+  // Exemplo de quizzes salvos/ativos — substituir por dados reais quando disponível
+  const quizzes = [
+    { id: '1', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
+    { id: '2', title: 'Nome do Quiz', difficulty: 'Fácil', questions: 10 },
+    { id: '3', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
+  ];
 
   const handleLogout = async () => {
     setToken(null);
@@ -68,12 +100,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <View style={styles.header}>
           <View style={styles.profileSection}>
             <Image 
-              source={{ uri: 'https://via.placeholder.com/50x50.png/4A90E2/FFFFFF?text=DC' }}
+              source={ avatarUri ? { uri: avatarUri } : dianeIcon }
               style={styles.profileImage}
             />
             <View style={styles.greetingSection}>
-              <Text style={styles.greetingText}>Bom Dia,</Text>
-              <Text style={styles.userName}>Diane Corolina</Text>
+              <Text style={styles.greetingText}>{greeting},</Text>
+              <Text style={styles.userName}>Diane Carolina</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.notificationButton}>
@@ -149,52 +181,107 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Histórico de pesquisas */}
-        <Text style={styles.sectionTitle}>Histórico de pesquisas</Text>
-        
-        <View style={styles.historyContainer}>
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
+        {/* Tabs: Meus Quizzes / Histórico de pesquisa (layout igual ao QuizScreen) */}
+        <View style={styles.tabsWrapper}>
+          <View style={styles.tabsContainer}>
+            <View style={styles.tabPill}>
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'meus' && styles.tabButtonActive]}
+                onPress={() => setActiveTab('meus')}
+              >
+                <Text style={[styles.tabText, activeTab === 'meus' && styles.tabTextActive]}>Meus Quizzes</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'historico' && styles.tabButtonActive]}
+                onPress={() => setActiveTab('historico')}
+              >
+                <Text style={[styles.tabText, activeTab === 'historico' && styles.tabTextActive]}>Histórico de pesquisa</Text>
+              </TouchableOpacity>
             </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+          </View>
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça Crile</Text>
-                <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
-              </View>
-            </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+          {/* removed divider below tabs as requested */}
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça Backhaus</Text>
-                <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
-              </View>
-            </View>
-            <View style={styles.historyDivider} />
-          </TouchableOpacity>
+          {activeTab === 'meus' ? (
+            <View style={{ paddingVertical: 12 }}>
+              {/* Lista de quizzes do usuário (exemplo) */}
+              <View style={styles.quizzesList}>
+                {quizzes.map((q, idx) => (
+                  <React.Fragment key={q.id}>
+                    <View style={styles.quizCard}>
+                    <View style={styles.quizLeft}>
+                      <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarLetter}>D</Text>
+                      </View>
+                      <View style={styles.quizInfo}>
+                        <Text style={styles.quizTitle}>{q.title}</Text>
+                        <Text style={styles.quizMeta}>Dificuldade: <Text style={styles.diffText}>{q.difficulty}</Text>{'\n'}Questões: <Text style={styles.diffText}>{q.questions}</Text></Text>
+                      </View>
+                    </View>
 
-          <TouchableOpacity style={styles.historyCard}>
-            <View style={styles.historyContent}>
-              <View style={styles.historyIcon} />
-              <View style={styles.historyTextContainer}>
-                <Text style={styles.historyTitle}>Pinça anatômica</Text>
-                <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
+                    <View style={styles.quizActions}>
+                      <TouchableOpacity style={styles.continueButton} onPress={() => navigation.navigate('Quiz')}>
+                        <Text style={styles.continueText}>Continuar</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.abandonButton} onPress={() => { /* implementar abandonar */ }}>
+                        <Text style={styles.abandonText}>Abandonar</Text>
+                      </TouchableOpacity>
+                    </View>
+                    </View>
+                    {idx < quizzes.length - 1 && <View style={styles.quizDivider} />}
+                  </React.Fragment>
+                ))}
               </View>
             </View>
-          </TouchableOpacity>
+          ) : (
+            <>
+              
+              <View style={styles.historyContainer}>
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <Image source={tesouraMetImg} style={styles.historyIcon} resizeMode="contain" />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
+                      <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <Image source={crileImg} style={styles.historyIcon} resizeMode="contain" />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça Crile</Text>
+                      <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <Image source={backhausImg} style={styles.historyIcon} resizeMode="contain" />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça Backhaus</Text>
+                      <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
+                    </View>
+                  </View>
+                  <View style={styles.historyDivider} />
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.historyCard}>
+                  <View style={styles.historyContent}>
+                    <Image source={anatomicaImg} style={styles.historyIcon} resizeMode="contain" />
+                    <View style={styles.historyTextContainer}>
+                      <Text style={styles.historyTitle}>Pinça anatômica</Text>
+                      <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
         </View>
 
         {/* Botão temporário de logout - removeremos depois */}
@@ -207,24 +294,24 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+        <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem}>
           <Image source={navCasaSelectedIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('Instrumento')}
+          onPress={() => navigation.navigate('Instruments')}
         >
           <Image source={instrumentoIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('AlterarSenha')}
+          onPress={() => navigation.navigate('Settings')}
         >
-          <Image source={settingsIcon} style={styles.navIcon} />
+          <Image source={require('../../assets/images/Settings.png')} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -407,6 +494,56 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     marginTop: 10,
   },
+  tabsWrapper: {
+    marginBottom: 12,
+  },
+  tabsContainer: {
+    flexDirection: 'row',
+    backgroundColor: 'transparent',
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  tabPill: {
+    width: '100%',
+    maxWidth: 336,
+    backgroundColor: 'rgb(242,242,243)',
+    borderRadius: 12,
+    flexDirection: 'row',
+    padding: 6,
+    alignSelf: 'center'
+  },
+  tabButton: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabButtonActive: {
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabTextActive: {
+    color: 'rgb(74,80,85)',
+    fontWeight: '600',
+  },
+  tabText: {
+    fontSize: 14,
+    color: '#6F7980',
+    fontFamily: 'Poppins',
+    fontWeight: '600',
+  },
+  
+  tabsDivider: {
+    height: 1,
+    backgroundColor: 'rgba(60,60,67,0.08)',
+    marginTop: 12,
+    marginBottom: 12,
+  },
   searchTitle: {
     fontSize: 16,
     fontWeight: '500',
@@ -500,6 +637,90 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   historyDivider: {
+    height: 1,
+    backgroundColor: 'rgb(60, 60, 67)',
+    width: '100%',
+    opacity: 0.1,
+  },
+  /* Meus Quizzes styles */
+  quizzesList: {
+    paddingBottom: 8,
+  },
+  quizCard: {
+    // Removido fundo arredondado para que o divisor fique fora do "balão"
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    paddingVertical: 12,
+    paddingHorizontal: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 0,
+  },
+  quizLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  avatarCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#E9D9FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  avatarLetter: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#6B46C1',
+  },
+  quizInfo: {
+    flex: 1,
+  },
+  quizTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'rgb(74,80,85)',
+    marginBottom: 6,
+  },
+  quizMeta: {
+    fontSize: 13,
+    color: 'rgb(111,121,128)',
+    lineHeight: 18,
+  },
+  diffText: {
+    color: 'rgb(70, 183, 109)',
+    fontWeight: '600'
+  },
+  quizActions: {
+    marginLeft: 12,
+    alignItems: 'flex-end',
+    justifyContent: 'center'
+  },
+  continueButton: {
+    backgroundColor: 'rgb(95,189,255)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    marginBottom: 8,
+  },
+  continueText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  abandonButton: {
+    backgroundColor: 'rgb(255,95,95)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+  },
+  abandonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  quizDivider: {
     height: 1,
     backgroundColor: 'rgb(60, 60, 67)',
     width: '100%',

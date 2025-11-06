@@ -19,27 +19,27 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, AuthState } from '@/store/authStore';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
 type RootStackParamList = {
-  MainPage: undefined;
-  AlterarSenha: undefined;
+  Home: undefined;
+  ChangePassword: undefined;
   Login: undefined;
 };
 
-type AlterarSenhaScreenProps = StackScreenProps<RootStackParamList, 'AlterarSenha'>;
+type ChangePasswordScreenProps = StackScreenProps<RootStackParamList, 'ChangePassword'>;
 
-const AlterarSenhaScreen: React.FC<AlterarSenhaScreenProps> = ({ navigation }) => {
+const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation }) => {
   const [novaSenha, setNovaSenha] = useState<string>('');
   const [confirmarSenha, setConfirmarSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
-  const token = useAuthStore((state) => state.token);
-  const setToken = useAuthStore((state) => state.setToken);
+  const token = useAuthStore((state: AuthState) => state.token);
+  const setToken = useAuthStore((state: AuthState) => state.setToken);
   const API_URL = 'http://192.168.0.21:8000';
 
   const handleAlterarSenha = async () => {
@@ -400,4 +400,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AlterarSenhaScreen;
+export default ChangePasswordScreen;

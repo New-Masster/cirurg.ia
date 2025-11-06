@@ -1,0 +1,294 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StackScreenProps } from '@react-navigation/stack';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, G } from 'react-native-svg';
+import { BlurView } from 'expo-blur';
+import FilterScreen from './FilterScreen';
+
+
+const lupaIcon = require('../../assets/images/Lupa.png');
+const filterIcon = require('../../assets/images/SVG.png');
+const navCasaIcon = require('../../assets/images/Nav-casa.png');
+const instrumentoIcon = require('../../assets/images/Instrumento.png');
+const quizIconSelected = require('../../assets/images/Quiz selecionado.png');
+const settingsIcon = require('../../assets/images/Settings.png');
+
+type RootStackParamList = {
+  Home: undefined;
+  Instruments: undefined;
+  Quiz: undefined;
+  Tracks: undefined;
+  Settings: undefined;
+  CameraSearch: undefined;
+};
+
+type Props = StackScreenProps<RootStackParamList, 'Tracks'>;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+const TracksScreen: React.FC<Props> = ({ navigation }) => {
+  const [showFilter, setShowFilter] = useState(false);
+  const progress = 0.75; // 75%
+  const size = 84;
+  const strokeWidth = 12;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  const animated = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(animated, {
+      toValue: progress,
+      duration: 700,
+      useNativeDriver: false,
+    }).start();
+  }, [animated]);
+
+  const strokeDashoffset = animated.interpolate({
+    inputRange: [0, 1],
+    outputRange: [circumference, 0],
+  });
+
+  const renderTrackItem = () => (
+    <View style={styles.listItem}>
+      <View style={styles.listLeft}>
+        <View style={styles.letterBox}>
+          <Text style={styles.letter}>D</Text>
+        </View>
+        <View style={styles.listInfo}>
+          <Text style={styles.listTitle}>Nome da Trilha</Text>
+          <View style={styles.metaColumn}>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Dificuldade:</Text>
+              <Text style={styles.metaValue}>Fácil</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Questões:</Text>
+              <Text style={styles.metaValue}>10</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <TouchableOpacity style={styles.viewButton}>
+        <Text style={styles.viewButtonText}>Ver</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
+        <Text style={styles.title}>Trilhas</Text>
+        <Text style={styles.subtitle}>Continue de onde parou</Text>
+
+        <LinearGradient
+          colors={['rgb(208,228,255)', 'rgb(240,248,255)']}
+          start={[0.1, 0.1]}
+          end={[1, 1]}
+          style={styles.card}
+        >
+          <View style={styles.cardRow}>
+            <View style={styles.cardLeft}>
+              <Text style={styles.category}>Categoria</Text>
+              <Text style={styles.quizTitle}>Título da Trilha</Text>
+
+              <TouchableOpacity onPress={() => { /* iniciar ou continuar trilha */ }}>
+                <LinearGradient
+                  colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
+                  start={[0, 0]}
+                  end={[1, 1]}
+                  style={styles.continueBtn}
+                >
+                  <Text style={styles.continueText}>Continuar</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.diagram}>
+              <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+                <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
+                  <Circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    stroke="rgba(255,255,255,0.6)"
+                    strokeWidth={strokeWidth}
+                    fill="none"
+                  />
+                  <AnimatedCircle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    stroke="rgb(123,102,255)"
+                    strokeWidth={strokeWidth}
+                    strokeLinecap="round"
+                    fill="none"
+                    strokeDasharray={`${circumference} ${circumference}`}
+                    strokeDashoffset={strokeDashoffset}
+                  />
+                </G>
+              </Svg>
+              <View style={styles.percentWrap} pointerEvents="none">
+                <Text style={styles.percent}>75%</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.paginationRow}>
+            <View style={[styles.pageDot, styles.pageDotActive]} />
+            <View style={styles.pageDot} />
+            <View style={styles.pageDot} />
+          </View>
+        </LinearGradient>
+
+        {/* Section header + tabs */}
+        <Text style={styles.sectionTitle}>Trilhas</Text>
+        <View style={styles.tabsContainer}>
+          <View style={styles.tabPill}>
+            <TouchableOpacity style={styles.tabButton} onPress={() => { navigation.navigate('Quiz'); }}>
+              <Text style={styles.tabText}>Todos Quizzes</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.tabButton, styles.tabButtonActive]} onPress={() => { /* já em Trilhas */ }}>
+              <Text style={[styles.tabText, styles.tabTextActive]}>Trilhas</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.searchRow}>
+          <View style={styles.searchContainer}>
+            <Image source={lupaIcon} style={styles.lupaIconLeft} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Pesquisar trilha"
+              placeholderTextColor="rgb(136, 136, 143)"
+              underlineColorAndroid="transparent"
+            />
+            <TouchableOpacity onPress={() => setShowFilter(true)} style={styles.searchFilterButton}>
+              <Image source={filterIcon} style={styles.filterIconIn} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.quizzesWrapper}>
+          {renderTrackItem()}
+          {renderTrackItem()}
+          {renderTrackItem()}
+        </View>
+
+      </ScrollView>
+
+      <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Home')}>
+          <Image source={navCasaIcon} style={styles.navIcon} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Instruments')}>
+          <Image source={instrumentoIcon} style={styles.navIcon} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
+          <Image source={quizIconSelected} style={[styles.navIcon, styles.navIconActive]} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Settings')}>
+          <Image source={settingsIcon} style={styles.navIcon} />
+        </TouchableOpacity>
+      </View>
+
+      <Modal visible={showFilter} animationType="slide" transparent>
+        <BlurView intensity={80} tint="light" style={{ flex: 1 }}>
+          <TouchableWithoutFeedback onPress={() => setShowFilter(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+              <TouchableWithoutFeedback onPress={() => {}}>
+                <View style={styles.sheetContainer}>
+                  <FilterScreen
+                    onClose={() => setShowFilter(false)}
+                    onApply={() => setShowFilter(false)}
+                    onClear={() => {}}
+                  />
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </BlurView>
+      </Modal>
+
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  scrollView: { flex: 1, paddingHorizontal: 20 },
+  subtitle: { fontSize: 14, color: 'rgb(74,80,85)', marginBottom: 8 },
+  /* status header removed - native status bar / SafeArea used */
+  title: { fontSize: 20, fontWeight: '500', color: 'rgb(74,80,85)', textAlign: 'center', marginTop: 16, marginBottom: 12 },
+  sectionTitle: { fontSize: 16, fontWeight: '500', color: 'rgb(74,80,85)', marginTop: 6, marginBottom: 8 },
+
+  tabsContainer: { marginVertical: 12, alignItems: 'center' },
+  tabPill: { width: '100%', maxWidth: 336, backgroundColor: 'rgb(242,242,243)', borderRadius: 12, flexDirection: 'row', padding: 6 },
+  tabButton: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  tabButtonActive: { backgroundColor: '#fff', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 4, elevation: 2 },
+  tabText: { fontSize: 14, color: 'rgb(74,80,85)', fontWeight: '500' },
+  tabTextActive: { color: 'rgb(74,80,85)', fontWeight: '600' },
+
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
+  searchContainer: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#5FBDFF10', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, gap: 8, height: 44 },
+  searchInput: { flex: 1, fontSize: 16, color: '#4A5055', fontWeight: '600', paddingVertical: 0 },
+  lupaIconLeft: { width: 20, height: 20, marginRight: 10, resizeMode: 'contain' },
+  filterIconIn: { width: 20, height: 20, resizeMode: 'contain' },
+  searchFilterButton: { width: 36, height: 36, justifyContent: 'center', alignItems: 'center', borderRadius: 10, backgroundColor: 'transparent' },
+
+  quizzesWrapper: { backgroundColor: 'rgb(242,243,245)', borderRadius: 16, padding: 16, width: '100%', maxWidth: 336, alignSelf: 'center', marginTop: 12, marginBottom: 12 },
+
+  // Card (same as Quiz screen)
+  card: {
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    marginBottom: 12,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 336,
+    shadowColor: 'rgb(123,102,255)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 20 },
+  cardLeft: { flex: 1 },
+  category: { fontSize: 14, fontWeight: '600', color: 'rgb(74,80,85)' },
+  quizTitle: { fontSize: 24, fontWeight: '700', color: 'rgb(74,80,85)', marginTop: 4, marginBottom: 8 },
+  continueBtn: { marginTop: 12, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16, alignSelf: 'flex-start' },
+  continueText: { color: '#fff', fontWeight: '700' },
+  diagram: { width: 84, height: 84, justifyContent: 'center', alignItems: 'center' },
+  percentWrap: { position: 'absolute', width: 84, height: 84, justifyContent: 'center', alignItems: 'center' },
+  percent: { fontSize: 16, fontWeight: '700', color: 'rgb(123,102,255)' },
+  paginationRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
+  pageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(123,102,255,0.3)', marginHorizontal: 4 },
+  pageDotActive: { backgroundColor: 'rgb(123,102,255)' },
+
+  listItem: { backgroundColor: '#fff', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, paddingRight: 96, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', maxWidth: 336, marginBottom: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2, elevation: 1 },
+  listLeft: { flexDirection: 'row', alignItems: 'center' },
+  letterBox: { width: 64, height: 64, borderRadius: 14, backgroundColor: 'rgb(244,241,255)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+  letter: { fontSize: 28, fontWeight: '700', color: 'rgb(123,102,255)' },
+  listInfo: { flex: 1, justifyContent: 'center' },
+  listTitle: { fontSize: 16, fontWeight: '500', color: 'rgb(74,80,85)', marginBottom: 6 },
+  metaColumn: { flexDirection: 'column' },
+  metaRow: { flexDirection: 'row', alignItems: 'center' },
+  metaLabel: { fontSize: 12, color: 'rgb(111,121,128)', marginRight: 6 },
+  metaValue: { fontSize: 12, color: 'rgb(52,199,89)', fontWeight: '600', marginRight: 8 },
+
+  viewButton: { backgroundColor: 'rgb(123,102,255)', alignItems: 'center', paddingVertical: 8, borderRadius: 20, minWidth: 72, height: 36, justifyContent: 'center', position: 'absolute', right: 16, top: '50%', transform: [{ translateY: -8 }] },
+  viewButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
+
+  bottomNav: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgb(255, 255, 255)', paddingHorizontal: 24, borderTopColor: 'rgb(95, 189, 255)', marginTop: 'auto', gap: 46 },
+  navItem: { padding: 8 },
+  navIcon: { width: 40, height: 40, resizeMode: 'contain' },
+  navIconActive: { tintColor: 'rgb(123,102,255)' },
+
+  sheetContainer: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, height: 480, maxHeight: '75%', shadowColor: 'rgba(0,0,0,0.25)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 70, elevation: 10, paddingTop: 8 },
+});
+
+export default TracksScreen;

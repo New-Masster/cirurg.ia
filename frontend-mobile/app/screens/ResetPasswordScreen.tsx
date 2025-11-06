@@ -3,22 +3,22 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios'; // ajuste conforme seu backend
+
+import { StackScreenProps } from '@react-navigation/stack';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = 'http://192.168.0.21:8000'; // ajuste conforme seu backend
-
-import { StackScreenProps } from '@react-navigation/stack';
+const API_URL = 'http://192.168.0.21:8000';
 
 type RootStackParamList = {
-  RedefinirSenha: { email?: string; codigo?: string } | undefined;
+  ResetPassword: { email?: string; codigo?: string } | undefined;
   Login: undefined;
 };
-type RedefinirSenhaScreenProps = StackScreenProps<RootStackParamList, 'RedefinirSenha'>;
+type ResetPasswordScreenProps = StackScreenProps<RootStackParamList, 'ResetPassword'>;
 
-const RedefinirSenhaScreen: React.FC<RedefinirSenhaScreenProps> = ({ navigation, route }) => {
+const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ navigation, route }) => {
   const [email, setEmail] = useState(route.params?.email || '');
   const [codigo, setCodigo] = useState(route.params?.codigo || '');
   const [novaSenha, setNovaSenha] = useState('');
@@ -51,7 +51,7 @@ const RedefinirSenhaScreen: React.FC<RedefinirSenhaScreenProps> = ({ navigation,
       Alert.alert('Sucesso', 'Senha redefinida com sucesso!');
       navigation.navigate('Login');
     } catch (error) {
-      if (axios.isAxiosError(error) && error.response) {
+      if (isAxiosError(error) && error.response) {
         Alert.alert('Erro', error.response.data.detail || 'Falha ao redefinir a senha.');
       } else {
         Alert.alert('Erro', 'Falha na conexão com o servidor.');
@@ -260,4 +260,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default RedefinirSenhaScreen;
+export default ResetPasswordScreen;

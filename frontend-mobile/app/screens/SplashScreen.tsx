@@ -13,14 +13,14 @@ const { width, height } = Dimensions.get('window');
 // Define os tipos para a navegação
 type RootStackParamList = {
   Splash: undefined;
-  Onboarding1: undefined;
-  Onboarding2: undefined;
+  OnboardingStep1: undefined;
+  OnboardingStep2: undefined;
   Login: undefined;
-  MainPage: undefined;
-  Cadastro: undefined;
-  RecuperarSenha: undefined;
-  AlterarSenha: undefined;
-  RedefinirSenha: { email?: string; codigo?: string } | undefined;
+  Signup: undefined;
+  RecoverPassword: undefined;
+  ChangePassword: undefined;
+  ResetPassword: { email?: string; codigo?: string } | undefined;
+  EmailSent: { email: string } | undefined;
 };
 
 type SplashScreenProps = StackScreenProps<RootStackParamList, 'Splash'>;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -9,19 +9,23 @@ import {
   Image,
   TextInput,
   Dimensions,
-  Platform
-} from 'react-native';
+  Platform,
+  TouchableWithoutFeedback,
+ Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BlurView } from 'expo-blur';
 import { StackScreenProps } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuthStore } from '@/store/authStore';
+import { useAuthStore, AuthState } from '@/store/authStore';
+import FilterScreen from './FilterScreen';
 
 const { width } = Dimensions.get('window');
 
 // Ícones da pesquisa
 const lupaIcon = require('../../assets/images/Lupa.png');
-const cameraIcon = require('../../assets/images/Câmera.png');
 const filterIcon = require('../../assets/images/SVG.png');
+const cameraIcon = require('../../assets/images/Câmera.png');
 
 // Ícones da navegação
 const navCasaIcon = require('../../assets/images/Nav-casa.png');
@@ -30,21 +34,30 @@ const instrumentoIcon = require('../../assets/images/Instrumento.png');
 const instrumentoSelectedIcon = require('../../assets/images/Instrumento selecionado.png');
 const quizIcon = require('../../assets/images/Quiz.png');
 const settingsIcon = require('../../assets/images/Settings.png');
+// Imagens dos instrumentos
+const tesouraMetzenbaumImg = require('../../assets/images/Tesoura Metzenbaum1.png');
+const pinçaCrileImg = require('../../assets/images/Pinça Crile1.png');
+const pinçaBackhausImg = require('../../assets/images/Pinça Backhaus1.png');
+const pinçaAnatomicaImg = require('../../assets/images/Pinça Anatômica1.png');
 
 // Reutilizamos a tipagem de navegação
 type RootStackParamList = {
   Login: undefined;
   Home: undefined;
-  Instrumento: undefined;
-  AlterarSenha: undefined;
+  Instruments: undefined;
+  InstrumentNotFound: undefined;
+  Settings: undefined;
+  ChangePassword: undefined;
   CameraSearch: undefined;
+  Quiz: undefined;
   // Adicione outras telas autenticadas aqui
 };
 
-type InstrumentoScreenProps = StackScreenProps<RootStackParamList, 'Instrumento'>;
+type InstrumentsScreenProps = StackScreenProps<RootStackParamList, 'Instruments'>;
 
-const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => {
-  const setToken = useAuthStore((state) => state.setToken);
+const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => {
+  const setToken = useAuthStore((state: AuthState) => state.setToken);
+  const [showFilter, setShowFilter] = useState(false);
 
   const handleLogout = async () => {
     setToken(null);
@@ -60,11 +73,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
     <SafeAreaView style={styles.container}>
       <RNStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
       
-      <ScrollView 
-        style={styles.scrollView} 
-        showsVerticalScrollIndicator={false} 
-        contentContainerStyle={{ paddingBottom: 20 }}
-      >
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
         {/* Header com título */}
         <View style={styles.header}>
           <Text style={styles.mainTitle}>Lista de instrumentos</Text>
@@ -73,20 +82,17 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
         {/* Pesquisar instrumento */}
         <View style={styles.searchSection}>
           <View style={styles.searchRow}>
-            <View style={styles.searchInputContainer}>
+            <View style={styles.searchContainer}>
               <Image source={lupaIcon} style={styles.lupaIcon} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Pesquisar instrumento"
                 placeholderTextColor="rgb(136, 136, 143)"
               />
+              <TouchableOpacity onPress={() => setShowFilter(true)} style={{ padding: 4 }}>
+                <Image source={filterIcon} style={styles.filterIcon} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity 
-              style={styles.filterButton}
-              onPress={() => console.log('Filtro clicado')}
-            >
-              <Image source={filterIcon} style={styles.filterIconImage} />
-            </TouchableOpacity>
             <TouchableOpacity 
               style={styles.cameraButton}
               onPress={() => navigation.navigate('CameraSearch')}
@@ -98,9 +104,20 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
         {/* Lista de Instrumentos */}
         <View style={styles.instrumentsContainer}>
-          <TouchableOpacity style={styles.instrumentCard}>
+          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentDetail', { name: 'Tesoura Metzenbaum' })}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
+              <View style={styles.instrumentInfo}>
+                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
+                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
+              </View>
+            </View>
+            <View style={styles.instrumentDivider} />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentNotFound')}>
+            <View style={styles.instrumentContent}>
+                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
                 <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
@@ -111,18 +128,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaCrileImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Crile</Text>
                 <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
@@ -133,7 +139,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaCrileImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Crile</Text>
                 <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
@@ -144,7 +150,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
                 <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
@@ -155,7 +161,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
                 <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
@@ -166,7 +172,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+                <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
                 <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
@@ -177,7 +183,7 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
 
           <TouchableOpacity style={styles.instrumentCard}>
             <View style={styles.instrumentContent}>
-              <View style={styles.instrumentImage} />
+              <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
               <View style={styles.instrumentInfo}>
                 <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
                 <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
@@ -196,7 +202,27 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
       </ScrollView>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+      <Modal visible={showFilter} animationType="slide" transparent>
+        <BlurView intensity={80} tint="light" style={{ flex: 1 }}>
+          <TouchableWithoutFeedback onPress={() => setShowFilter(false)}>
+            <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+              {/* prevent closing when tapping inside the sheet */}
+              <TouchableWithoutFeedback onPress={() => {}}>
+                <View style={styles.sheetContainer}>
+                  <FilterScreen
+                    onClose={() => setShowFilter(false)}
+                    onApply={() => setShowFilter(false)}
+                    onClear={() => {
+                      /* optional: could reset filters in parent */
+                    }}
+                  />
+                </View>
+              </TouchableWithoutFeedback>
+            </View>
+          </TouchableWithoutFeedback>
+        </BlurView>
+      </Modal>
+        <View style={styles.bottomNav}>
         <TouchableOpacity 
           style={styles.navItem}
           onPress={() => navigation.reset({
@@ -209,18 +235,16 @@ const InstrumentoScreen: React.FC<InstrumentoScreenProps> = ({ navigation }) => 
         <TouchableOpacity style={styles.navItem}>
           <Image source={instrumentoSelectedIcon} style={styles.navIcon} />
         </TouchableOpacity>
-        <TouchableOpacity style={styles.navItem}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Quiz')}>
           <Image source={quizIcon} style={styles.navIcon} />
         </TouchableOpacity>
         <TouchableOpacity 
           style={styles.navItem}
-          onPress={() => navigation.navigate('AlterarSenha')}
+          onPress={() => navigation.navigate('Settings')}
         >
           <Image source={settingsIcon} style={styles.navIcon} />
         </TouchableOpacity>
       </View>
-
-
     </SafeAreaView>
   );
 };
@@ -263,7 +287,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  searchInputContainer: {
+  searchContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -287,31 +311,26 @@ const styles = StyleSheet.create({
     height: 30,
     resizeMode: 'contain',
   },
-  filterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  filterIconImage: {
+  filterIcon: {
     width: 24,
     height: 24,
     resizeMode: 'contain',
-  },
-  cameraButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
+    marginLeft: 8,
   },
   cameraIconImage: {
     width: 50,
     height: 50,
     resizeMode: 'contain',
+  },
+  cameraButton: {
+    width: 44,
+    height: 44,
+    backgroundColor: 'rgb(255, 255, 255)',
+    borderRadius: 12,
+    borderWidth: 0,
+    borderColor: 'rgb(216, 216, 218)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   instrumentsContainer: {
@@ -356,9 +375,9 @@ const styles = StyleSheet.create({
   },
   instrumentDivider: {
     height: 1,
-    backgroundColor: '#E0E0E0',
+    backgroundColor: 'rgb(60, 60, 67)',
     width: '100%',
-    opacity: 0.3,
+    opacity: 0.1,
   },
   bottomNav: {
     flexDirection: 'row',
@@ -379,7 +398,7 @@ const styles = StyleSheet.create({
     resizeMode: 'contain',
   },
   logoutButton: {
-    backgroundColor: '#FF6B6B',
+    backgroundColor: '#dc3545',
     paddingVertical: 12,
     paddingHorizontal: 25,
     borderRadius: 8,
@@ -387,11 +406,24 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   logoutButtonText: {
-    color: '#FFFFFF',
+    color: '#fff',
     fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
   },
+  sheetContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    height: 480,
+    maxHeight: '75%',
+    shadowColor: 'rgba(0,0,0,0.25)',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 70,
+    elevation: 10,
+    paddingTop: 8,
+  },
 });
 
-export default InstrumentoScreen;
+export default InstrumentsScreen;
