@@ -32,6 +32,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 const QuizScreen: React.FC<Props> = ({ navigation }) => {
   const [showFilter, setShowFilter] = useState(false);
+  const [activeTab, setActiveTab] = useState<'quizzes' | 'tracks'>('quizzes');
   const progress = 0.75; // 75%
   const size = 84;
   const strokeWidth = 12; 
@@ -80,6 +81,32 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
     </View>
   );
 
+  const renderTrackItem = () => (
+    <View style={styles.listItem}>
+      <View style={styles.listLeft}>
+        <View style={[styles.letterBox, { backgroundColor: 'rgb(244,241,255)' }] }>
+          <Text style={[styles.letter, { color: 'rgb(123,102,255)', fontSize: 28 }]}>D</Text>
+        </View>
+        <View style={styles.listInfo}>
+          <Text style={[styles.listTitle, { fontWeight: '500' }]}>Nome da Trilha</Text>
+          <View style={styles.metaColumn}>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Dificuldade:</Text>
+              <Text style={styles.metaValue}>Fácil</Text>
+            </View>
+            <View style={styles.metaRow}>
+              <Text style={styles.metaLabel}>Questões:</Text>
+              <Text style={styles.metaValue}>10</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+      <TouchableOpacity style={styles.viewButton} onPress={() => navigation.navigate('TrackDetail')}>
+        <Text style={styles.viewButtonText}>Ver</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container}>
     {/* status bar removed (design uses SafeArea / native status) */}
@@ -90,9 +117,9 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Card principal com LinearGradient como BACKGROUND */}
         <LinearGradient
-          colors={['rgb(208,228,255)', 'rgb(240,248,255)']} 
-          start={[0.1, 0.1]}
-          end={[1, 1]}
+          colors={['rgba(150,239,255,0.7)', 'rgba(95,189,255,0.7)']}
+          start={[0.5, 0]}
+          end={[0.5, 1]}
           style={styles.card}
         >
           <View style={styles.cardRow}>
@@ -120,7 +147,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
                     cx={size / 2}
                     cy={size / 2}
                     r={radius}
-                    stroke="rgba(255,255,255,0.6)" 
+                    stroke="rgba(255,255,255,0.35)"
                     strokeWidth={strokeWidth}
                     fill="none"
                   />
@@ -128,7 +155,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
                     cx={size / 2}
                     cy={size / 2}
                     r={radius}
-                    stroke="rgb(123,102,255)"
+                    stroke="rgba(255,255,255,0.95)"
                     strokeWidth={strokeWidth}
                     strokeLinecap="round"
                     fill="none"
@@ -156,11 +183,17 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         {/* Controle segmentado: Todos Quizzes / Trilhas */}
         <View style={styles.tabsContainer}>
           <View style={styles.tabPill}>
-            <TouchableOpacity style={[styles.tabButton, styles.tabButtonActive]} onPress={() => { /* already on Todos Quizzes */ }}>
-              <Text style={[styles.tabText, styles.tabTextActive]}>Todos Quizzes</Text>
+            <TouchableOpacity
+              style={[styles.tabButton, activeTab === 'quizzes' ? styles.tabButtonActive : null]}
+              onPress={() => setActiveTab('quizzes')}
+            >
+              <Text style={[styles.tabText, activeTab === 'quizzes' ? styles.tabTextActive : null]}>Todos Quizzes</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.tabButton} onPress={() => { navigation.navigate('Tracks'); }}>
-              <Text style={styles.tabText}>Trilhas</Text>
+            <TouchableOpacity
+              style={[styles.tabButton, activeTab === 'tracks' ? styles.tabButtonActive : null]}
+              onPress={() => setActiveTab('tracks')}
+            >
+              <Text style={[styles.tabText, activeTab === 'tracks' ? styles.tabTextActive : null]}>Trilhas</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -183,12 +216,22 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Lista de quizzes (wrapper cinza conforme design) */}
+        {/* Lista de quizzes / trilhas (wrapper cinza conforme design) */}
         <View style={styles.quizzesWrapper}>
-          {renderQuizItem()}
-          {renderQuizItem()}
-          {renderQuizItem()}
-          {renderQuizItem()}
+          {activeTab === 'quizzes' ? (
+            <>
+              {renderQuizItem()}
+              {renderQuizItem()}
+              {renderQuizItem()}
+              {renderQuizItem()}
+            </>
+          ) : (
+            <>
+              {renderTrackItem()}
+              {renderTrackItem()}
+              {renderTrackItem()}
+            </>
+          )}
         </View>
 
       </ScrollView>
@@ -258,6 +301,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
     maxWidth: 336,
+    backgroundColor: '#FFFFFF',
     shadowColor: 'rgb(123,102,255)',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
@@ -266,21 +310,23 @@ const styles = StyleSheet.create({
   },
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 20 }, 
   cardLeft: { flex: 1 },
-  category: { fontSize: 14, fontWeight: '600', color: 'rgb(74,80,85)' },
-  quizTitle: { fontSize: 24, fontWeight: '700', color: 'rgb(74,80,85)', marginTop: 4, marginBottom: 8 }, 
+  category: { fontSize: 14, fontWeight: '600', color: '#FFFFFF' },
+  quizTitle: { fontSize: 28, fontWeight: '800', color: '#FFFFFF', marginTop: 4, marginBottom: 8 }, 
   
   // Botão Continuar
   continueBtn: { marginTop: 12, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 16, alignSelf: 'flex-start' },
-  continueText: { color: '#fff', fontWeight: '700' },
+  continueText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   
   // Diagrama circular
   diagram: { width: 84, height: 84, justifyContent: 'center', alignItems: 'center' },
   percentWrap: { position: 'absolute', width: 84, height: 84, justifyContent: 'center', alignItems: 'center' },
+  percentInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff', justifyContent: 'center', alignItems: 'center' },
+  percentInnerContent: { position: 'absolute', justifyContent: 'center', alignItems: 'center' },
   percent: { fontSize: 16, fontWeight: '700', color: 'rgb(123,102,255)' }, 
   
   // Paginação
   paginationRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
-  pageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(123,102,255,0.3)', marginHorizontal: 4 },
+  pageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF', marginHorizontal: 4 },
   pageDotActive: { backgroundColor: 'rgb(123,102,255)' },
 
   // Seção de Quizzes e Busca 
@@ -486,6 +532,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 12,
   },
+  viewButton: { backgroundColor: 'rgb(123,102,255)', alignItems: 'center', paddingVertical: 8, borderRadius: 20, minWidth: 72, height: 36, justifyContent: 'center', position: 'absolute', right: 16, top: '50%', transform: [{ translateY: -8 }] },
+  viewButtonText: { color: '#fff', fontWeight: '600', fontSize: 14 },
 });
 
 export default QuizScreen;

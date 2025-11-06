@@ -74,6 +74,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   const [activeTab, setActiveTab] = useState<'meus' | 'historico'>('meus');
 
+  // Exemplo de quizzes salvos/ativos — substituir por dados reais quando disponível
+  const quizzes = [
+    { id: '1', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
+    { id: '2', title: 'Nome do Quiz', difficulty: 'Fácil', questions: 10 },
+    { id: '3', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
+  ];
+
   const handleLogout = async () => {
     setToken(null);
     try {
@@ -174,36 +181,60 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Tabs: Meus Quizzes / Histórico de pesquisa */}
+        {/* Tabs: Meus Quizzes / Histórico de pesquisa (layout igual ao QuizScreen) */}
         <View style={styles.tabsWrapper}>
           <View style={styles.tabsContainer}>
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'meus' && styles.tabButtonActive]}
-              onPress={() => setActiveTab('meus')}
-            >
-              <Text style={[styles.tabText, activeTab === 'meus' && styles.tabTextActive]}>Meus Quizzes</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.tabButton, activeTab === 'historico' && styles.tabButtonActive]}
-              onPress={() => setActiveTab('historico')}
-            >
-              <Text style={[styles.tabText, activeTab === 'historico' && styles.tabTextActive]}>Histórico de pesquisa</Text>
-            </TouchableOpacity>
+            <View style={styles.tabPill}>
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'meus' && styles.tabButtonActive]}
+                onPress={() => setActiveTab('meus')}
+              >
+                <Text style={[styles.tabText, activeTab === 'meus' && styles.tabTextActive]}>Meus Quizzes</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.tabButton, activeTab === 'historico' && styles.tabButtonActive]}
+                onPress={() => setActiveTab('historico')}
+              >
+                <Text style={[styles.tabText, activeTab === 'historico' && styles.tabTextActive]}>Histórico de pesquisa</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <View style={styles.tabsDivider} />
+          {/* removed divider below tabs as requested */}
 
           {activeTab === 'meus' ? (
             <View style={{ paddingVertical: 12 }}>
-              <Text style={styles.sectionTitle}>Meus Quizzes</Text>
-              {/* Placeholder: adicionar conteúdo real dos quizzes aqui */}
-              <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12 }}>
-                <Text style={{ color: '#6F7980' }}>Você ainda não participou de nenhum quiz.</Text>
+              {/* Lista de quizzes do usuário (exemplo) */}
+              <View style={styles.quizzesList}>
+                {quizzes.map((q, idx) => (
+                  <React.Fragment key={q.id}>
+                    <View style={styles.quizCard}>
+                    <View style={styles.quizLeft}>
+                      <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarLetter}>D</Text>
+                      </View>
+                      <View style={styles.quizInfo}>
+                        <Text style={styles.quizTitle}>{q.title}</Text>
+                        <Text style={styles.quizMeta}>Dificuldade: <Text style={styles.diffText}>{q.difficulty}</Text>{'\n'}Questões: <Text style={styles.diffText}>{q.questions}</Text></Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.quizActions}>
+                      <TouchableOpacity style={styles.continueButton} onPress={() => navigation.navigate('Quiz')}>
+                        <Text style={styles.continueText}>Continuar</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.abandonButton} onPress={() => { /* implementar abandonar */ }}>
+                        <Text style={styles.abandonText}>Abandonar</Text>
+                      </TouchableOpacity>
+                    </View>
+                    </View>
+                    {idx < quizzes.length - 1 && <View style={styles.quizDivider} />}
+                  </React.Fragment>
+                ))}
               </View>
             </View>
           ) : (
             <>
-              <Text style={styles.sectionTitle}>Histórico de pesquisas</Text>
               
               <View style={styles.historyContainer}>
                 <TouchableOpacity style={styles.historyCard}>
@@ -472,16 +503,33 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  tabPill: {
+    width: '100%',
+    maxWidth: 336,
+    backgroundColor: 'rgb(242,242,243)',
+    borderRadius: 12,
+    flexDirection: 'row',
+    padding: 6,
+    alignSelf: 'center'
+  },
   tabButton: {
     flex: 1,
-    paddingVertical: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
   },
   tabButtonActive: {
-    backgroundColor: 'rgba(95,189,255,0.12)',
-    borderRadius: 10,
+    backgroundColor: '#fff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabTextActive: {
+    color: 'rgb(74,80,85)',
+    fontWeight: '600',
   },
   tabText: {
     fontSize: 14,
@@ -489,9 +537,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins',
     fontWeight: '600',
   },
-  tabTextActive: {
-    color: '#2B8BE6',
-  },
+  
   tabsDivider: {
     height: 1,
     backgroundColor: 'rgba(60,60,67,0.08)',
@@ -591,6 +637,90 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   historyDivider: {
+    height: 1,
+    backgroundColor: 'rgb(60, 60, 67)',
+    width: '100%',
+    opacity: 0.1,
+  },
+  /* Meus Quizzes styles */
+  quizzesList: {
+    paddingBottom: 8,
+  },
+  quizCard: {
+    // Removido fundo arredondado para que o divisor fique fora do "balão"
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    paddingVertical: 12,
+    paddingHorizontal: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 0,
+  },
+  quizLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  avatarCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 12,
+    backgroundColor: '#E9D9FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  avatarLetter: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#6B46C1',
+  },
+  quizInfo: {
+    flex: 1,
+  },
+  quizTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'rgb(74,80,85)',
+    marginBottom: 6,
+  },
+  quizMeta: {
+    fontSize: 13,
+    color: 'rgb(111,121,128)',
+    lineHeight: 18,
+  },
+  diffText: {
+    color: 'rgb(70, 183, 109)',
+    fontWeight: '600'
+  },
+  quizActions: {
+    marginLeft: 12,
+    alignItems: 'flex-end',
+    justifyContent: 'center'
+  },
+  continueButton: {
+    backgroundColor: 'rgb(95,189,255)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    marginBottom: 8,
+  },
+  continueText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  abandonButton: {
+    backgroundColor: 'rgb(255,95,95)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+  },
+  abandonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  quizDivider: {
     height: 1,
     backgroundColor: 'rgb(60, 60, 67)',
     width: '100%',

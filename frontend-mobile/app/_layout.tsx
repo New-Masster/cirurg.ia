@@ -28,6 +28,7 @@ import QuizResultScreen from './screens/QuizResultScreen';
 import QuizReportProblemScreen from './screens/QuizReportProblemScreen';
 import QuizReportSentScreen from './screens/QuizReportSentScreen';
 import TracksScreen from './screens/TracksScreen';
+import TrackDetailScreen from './screens/TrackDetailScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import DeactivateAccountScreen from './screens/DeactivateAccountScreen';
 import HistoryScreen from './screens/HistoryScreen';
@@ -59,6 +60,7 @@ type RootStackParamList = {
   QuizQuestion: undefined;
   QuizResult: undefined;
   Tracks: undefined;
+  TrackDetail: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -107,6 +109,7 @@ export default function AppLayout() {
           <Stack.Screen name="QuizReportProblem" component={QuizReportProblemScreen} />
           <Stack.Screen name="QuizReportSent" component={QuizReportSentScreen} />
           <Stack.Screen name="Tracks" component={TracksScreen} />
+          <Stack.Screen name="TrackDetail" component={TrackDetailScreen} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} />
           <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />
           <Stack.Screen name="History" component={HistoryScreen} />
