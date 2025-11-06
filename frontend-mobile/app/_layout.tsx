@@ -70,6 +70,7 @@ export default function AppLayout() {
           <Stack.Screen name="Instrumento" component={InstrumentoScreen} />
           <Stack.Screen name="AlterarSenha" component={AlterarSenhaScreen} />
           <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
+
         </Stack.Group>
       ) : (
         <Stack.Group>
