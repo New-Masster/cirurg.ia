@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -30,8 +30,14 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
   const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
+  const [cameraReady, setCameraReady] = useState<boolean>(false);
 
   const takePicture = async () => {
+    if (!cameraReady) {
+      Alert.alert('Atenção', 'A câmera ainda não está pronta. Aguarde alguns instantes.');
+      return;
+    }
+
     if (cameraRef.current) {
       try {
         const photo = await cameraRef.current.takePictureAsync({
@@ -107,6 +113,13 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
   const toggleFlash = () => {
     setFlash(current => (current === 'off' ? 'on' : 'off'));
   };
+
+  useEffect(() => {
+    // Se a permissão ainda não foi solicitada, faça a solicitação inicial
+    if (permission && !permission.granted) {
+      // Não forçamos aqui, deixamos o fluxo de UI solicitar quando o usuário clicar
+    }
+  }, [permission]);
 
   if (!permission) {
     return (
@@ -192,6 +205,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
           style={styles.camera}
           facing={facing}
           flash={flash}
+          onCameraReady={() => setCameraReady(true)}
         />
         
         {/* Overlay com controles */}
@@ -227,8 +241,9 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
           {/* Botão de captura (grande e circular como no design) */}
           <View style={styles.captureButtonContainer}>
             <TouchableOpacity 
-              style={styles.captureButton} 
+              style={[styles.captureButton, !cameraReady && { opacity: 0.6 }]} 
               onPress={takePicture}
+              disabled={!cameraReady}
             >
               <View style={styles.captureButtonInner} />
             </TouchableOpacity>

@@ -3,7 +3,7 @@ import { View, StyleSheet, Image, Dimensions, Animated, Easing } from 'react-nat
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { StackScreenProps } from '@react-navigation/stack';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore } from '@/store/authStore';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');

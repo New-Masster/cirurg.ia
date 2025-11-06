@@ -4,9 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
+import { useRouter } from 'expo-router';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuthStore } from '../store/authStore';
+import useAppNavigation from '@/utils/navigation';
+import { useAuthStore } from '@/store/authStore';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
@@ -22,14 +24,16 @@ type RootStackParamList = {
   Home: undefined;
 };
 
-type LoginScreenProps = StackScreenProps<RootStackParamList, 'Login'>;
+type LoginScreenProps = any; // aceita wrapper que fornece um objeto navigation minimal
 
-const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
+const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const [email, setEmail] = useState<string>('');
   const [senha, setSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const setToken = useAuthStore((state) => state.setToken);
+  const router = useRouter();
+  const { navigateToHome } = useAppNavigation(navigation as any);
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -50,13 +54,13 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
     // MODO TESTE: Credenciais fixas para teste
     if (email === 'usuario@gmail.com' && senha === '123456') {
-      setTimeout(() => {
+        setTimeout(() => {
         setLoading(false);
         const mockToken = 'mock-jwt-token-for-testing';
         AsyncStorage.setItem('userToken', mockToken);
         setToken(mockToken);
         Alert.alert('Sucesso', 'Login realizado com sucesso!');
-        navigation.navigate('Home');
+        navigateToHome();
       }, 1500); // Simula 1.5s de loading
       return;
     }
