@@ -9,6 +9,7 @@ from ..auth import (
     get_current_user,
     revoked_tokens
 )
+import json
 from datetime import time, timedelta
 import datetime
 import random
@@ -102,10 +103,13 @@ def forgot_password(
     # Cria notificação para administradores descrevendo a solicitação
     try:
         from ..models import Notification
+        # include structured payload for the reset request as well
+        payload = {'matricula': request.matricula, 'email': request.email}
         note = Notification(
             message=f"Solicitação de recuperação de senha - matrícula: {request.matricula} | email: {request.email}",
             related_email=user.email,
-            visibility='admin'
+            visibility='admin',
+            payload=json.dumps(payload)
         )
         db.add(note)
         db.commit()
@@ -135,10 +139,18 @@ def request_registration(request: schemas.RegistrationRequest, db: Session = Dep
         from ..models import Notification
         role_part = f" | role: {request.role}" if request.role else ""
         matricula_part = f" | matricula: {request.matricula}" if request.matricula else ""
+        # store structured payload for reliable parsing later by admins
+        payload = {
+            'name': request.name,
+            'email': request.email,
+            'matricula': request.matricula,
+            'requested_role': request.role
+        }
         note = Notification(
             message=f"Nova solicitação de cadastro: {request.name}{matricula_part}{role_part}",
             related_email=request.email,
-            visibility='admin'
+            visibility='admin',
+            payload=json.dumps(payload)
         )
         db.add(note)
         db.commit()
