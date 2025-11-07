@@ -10,6 +10,7 @@ import random
 from fastapi import Body
 from .. import models as _models
 from typing import List
+import json
 
 router = APIRouter(tags=["Notificações"])
 
@@ -23,6 +24,13 @@ def list_notifications(db: Session = Depends(get_db), current_user: schemas.Toke
     notes = db.query(models.Notification).filter(models.Notification.visibility == 'admin').order_by(models.Notification.created_at.desc()).all()
     result = []
     for n in notes:
+        # attempt to include structured payload if present
+        payload = None
+        try:
+            if n.payload:
+                payload = json.loads(n.payload)
+        except Exception:
+            payload = None
         result.append({
             "id": n.id,
             "message": n.message,
@@ -31,7 +39,8 @@ def list_notifications(db: Session = Depends(get_db), current_user: schemas.Toke
             "created_at": n.created_at.isoformat() if n.created_at else None,
             "read_by": n.read_by or '',
             "status": n.status,
-            "completed_by": n.completed_by
+            "completed_by": n.completed_by,
+            "payload": payload
         })
     return result
 
@@ -87,9 +96,16 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
     if n.status == 'completed':
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Notificação já concluída')
 
-    # Detecta tipo pela mensagem
+    # Prefer structured payload when available
+    payload = None
+    try:
+        if n.payload:
+            payload = json.loads(n.payload)
+    except Exception:
+        payload = None
+
     msg = (n.message or '').lower()
-    related_email = n.related_email
+    related_email = n.related_email or (payload.get('email') if payload else None)
 
     if 'nova solicitação de cadastro' in msg or 'solicitação de cadastro' in msg:
         # criar usuário
@@ -99,39 +115,44 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         if existing:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Usuário já existe')
 
-        # extrai nome do texto se possível
+        # prefer payload values if present
         name = None
-        if ':' in n.message:
-            try:
-                # mensagem esperada: "Nova solicitação de cadastro: NAME | matricula: X | role: Y"
-                # extrai a parte após ':' e separa por '|' para obter name, matricula e role
-                rest = n.message.split(':',1)[1].strip()
-                parts = [p.strip() for p in rest.split('|')]
-                name = parts[0] if parts else None
-                # tenta extrair matricula e role se presentes
-                matricula = None
-                requested_role = None
-                for p in parts[1:]:
-                    if p.lower().startswith('matricula'):
-                        try:
-                            matricula = p.split(':',1)[1].strip()
-                        except Exception:
-                            matricula = None
-                    if p.lower().startswith('role'):
-                        try:
-                            requested_role = p.split(':',1)[1].strip()
-                        except Exception:
-                            requested_role = None
-            except Exception:
-                name = None
+        matricula = None
+        requested_role = None
+        if payload:
+            name = payload.get('name')
+            matricula = payload.get('matricula')
+            requested_role = payload.get('requested_role') or payload.get('role')
+        else:
+            # fallback to parsing message text (backwards compatibility)
+            if ':' in n.message:
+                try:
+                    # mensagem esperada: "Nova solicitação de cadastro: NAME | matricula: X | role: Y"
+                    rest = n.message.split(':',1)[1].strip()
+                    parts = [p.strip() for p in rest.split('|')]
+                    name = parts[0] if parts else None
+                    # tenta extrair matricula e role se presentes
+                    for p in parts[1:]:
+                        if p.lower().startswith('matricula'):
+                            try:
+                                matricula = p.split(':',1)[1].strip()
+                            except Exception:
+                                matricula = None
+                        if p.lower().startswith('role'):
+                            try:
+                                requested_role = p.split(':',1)[1].strip()
+                            except Exception:
+                                requested_role = None
+                except Exception:
+                    name = None
 
         # Gera senha no formato pedido: 'cesmac' + 3 dígitos aleatórios (ex: cesmac042)
         temp_pass = f"cesmac{random.randint(0,999):03d}"
         hashed = hash_password(temp_pass)
 
-        # role opcional: prioriza role presente na mensagem (requested_role),
-        # caso contrário, aceita role enviada no body, ou usa estudante por padrão
-        role_str = (requested_role or (data or {}).get('role') if data else None)
+        # role opcional: prioriza role enviada pelo admin no body,
+        # caso contrário usa role presente no payload/ mensagem (requested_role), ou estudante por padrão
+        role_str = (data or {}).get('role') or requested_role
         try:
             role_enum = _models.RoleEnum(role_str) if role_str else _models.RoleEnum.estudante
         except Exception:

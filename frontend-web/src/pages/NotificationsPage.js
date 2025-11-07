@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import Modal from '../components/Modal';
-import { useEffect as useEffectOnce } from 'react';
 
 const NotificationsPage = ({ onBack }) => {
   const [notes, setNotes] = useState([]);
@@ -11,6 +10,8 @@ const NotificationsPage = ({ onBack }) => {
   const [acceptNote, setAcceptNote] = useState(null);
   const [acceptRole, setAcceptRole] = useState('estudante');
   const [acceptMatricula, setAcceptMatricula] = useState('');
+  const [acceptName, setAcceptName] = useState('');
+  const [acceptEmail, setAcceptEmail] = useState('');
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
@@ -31,6 +32,7 @@ const NotificationsPage = ({ onBack }) => {
     try {
       const token = localStorage.getItem('userToken');
       const res = await axios.get(`${API_BASE_URL}/notifications/`, { headers: { Authorization: `Bearer ${token}` } });
+      // API now returns structured payload as `payload` when available
       setNotes(res.data || []);
     } catch (err) {
       console.error('Erro ao buscar notificações:', err.response ? err.response.data : err.message);
@@ -52,30 +54,24 @@ const NotificationsPage = ({ onBack }) => {
   };
 
   const openAcceptModal = (note) => {
-    // tenta extrair role/matricula da mensagem para preencher defaults
+    // Prefer payload if available (stored as structured JSON by backend)
     let defaultRole = 'estudante';
     let defaultMatricula = '';
+    let defaultName = '';
+    let defaultEmail = '';
     try {
-      if (note && note.message) {
-        const rest = note.message.split(':',1)[1];
-        if (rest) {
-          const parts = rest.split('|').map(p => p.trim());
-          parts.slice(1).forEach(p => {
-            if (p.toLowerCase().startsWith('matricula')) {
-              const v = p.split(':',2)[1] || '';
-              defaultMatricula = v.trim();
-            }
-            if (p.toLowerCase().startsWith('role')) {
-              const v = p.split(':',2)[1] || '';
-              if (v) defaultRole = v.trim();
-            }
-          });
-        }
+      if (note && note.payload) {
+        defaultName = note.payload.name || '';
+        defaultEmail = note.payload.email || note.related_email || '';
+        defaultMatricula = note.payload.matricula || '';
+        defaultRole = note.payload.requested_role || note.payload.role || 'estudante';
       }
     } catch (e) { /* ignore */ }
     setAcceptNote(note);
     setAcceptRole(defaultRole || 'estudante');
     setAcceptMatricula(defaultMatricula || '');
+    setAcceptName(defaultName || '');
+    setAcceptEmail(defaultEmail || (note && note.related_email) || '');
     setAcceptModalOpen(true);
   };
 
@@ -144,7 +140,14 @@ const NotificationsPage = ({ onBack }) => {
         {acceptNote && (
           <div>
             <p style={{fontWeight:600}}>{acceptNote.message}</p>
-            {acceptNote.related_email && <p>Relacionado: {acceptNote.related_email}</p>}
+            <div style={{marginTop:8}}>
+              <label style={{display:'block', marginBottom:6}}>Nome do solicitante:</label>
+              <input type="text" value={acceptName} readOnly style={{width:'100%', padding:8, background:'#f8fafc'}} />
+            </div>
+            <div style={{marginTop:8}}>
+              <label style={{display:'block', marginBottom:6}}>Email do solicitante:</label>
+              <input type="text" value={acceptEmail} readOnly style={{width:'100%', padding:8, background:'#f8fafc'}} />
+            </div>
             <div style={{marginTop:12}}>
               <label style={{display:'block', marginBottom:6}}>Matrícula (opcional):</label>
               <input type="text" value={acceptMatricula} onChange={e => setAcceptMatricula(e.target.value)} style={{width:'100%', padding:8}} />

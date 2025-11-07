@@ -47,3 +47,5 @@ class Notification(Base):
     status = Column(String, nullable=False, default='open')
     completed_by = Column(String, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+    # payload para armazenar dados estruturados relacionados à notificação (JSON string)
+    payload = Column(Text, nullable=True)
