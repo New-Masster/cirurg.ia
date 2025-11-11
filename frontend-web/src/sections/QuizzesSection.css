@@ -1,0 +1,38 @@
+.quizzes-section .quizzes-list {
+  padding: 12px 8px;
+}
+.quizzes-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.quizzes-table th, .quizzes-table td {
+  border: 1px solid #e6eef7;
+  padding: 8px 10px;
+  text-align: left;
+}
+.quizzes-table th {
+  background: #f7fbff;
+}
+.quizzes-section .section-header-actions {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.quizzes-section .section-title { margin: 0; }
+.quizzes-section .error { color: #c0392b; }
+
+.btn-icon {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-icon:hover { background: rgba(3,102,214,0.06); border-color: rgba(3,102,214,0.12); }
+
+.btn-delete svg { color: #c82333; }
+.btn-delete:hover { background: rgba(200,35,51,0.06); border-color: rgba(200,35,51,0.12); }

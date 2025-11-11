@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import axios from 'axios';
+import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
 
 const CATEGORIES = ['Medicina', 'Odontologia', 'Enfermagem', 'Geral'];
@@ -28,13 +30,35 @@ const QuizCreateSection = ({ onBack }) => {
   const addOption = (qId) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: [...q.options, emptyOption()] } : q));
   const removeOption = (qId, optId) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: q.options.filter(o => o.id !== optId) } : q));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const quiz = {
-      category, title, image, questions: questions.map(q => ({ text: q.text, image: q.image, options: q.options.map(o => ({ text: o.text })) }))
+      category,
+      title,
+      image,
+      questions: questions.map(q => ({
+        text: q.text,
+        image: q.image,
+        options: q.options.map(o => ({ text: o.text })),
+        correctIndex: q.correctIndex || 0
+      }))
     };
-    console.log('Quiz to save', quiz);
-    alert('Quiz preparado no console. Integração com backend será implementada depois.');
+
+    try {
+      const token = localStorage.getItem('userToken');
+      const res = await axios.post(`${API_BASE_URL}/quizzes/create`, quiz, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      alert(`Quiz criado com sucesso (id: ${res.data.id})`);
+      // reset form
+      setTitle('');
+      setImage(null);
+      setQuestions([emptyQuestion()]);
+    } catch (err) {
+      console.error('Erro ao criar quiz:', err.response ? err.response.data : err.message);
+      if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
+      else alert('Falha ao criar quiz. Veja console para detalhes.');
+    }
   };
 
   const setOptionText = (qId, optId, text) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: q.options.map(o => o.id === optId ? { ...o, text } : o) } : q));

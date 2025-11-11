@@ -1,0 +1,99 @@
+import React, { useEffect, useState } from 'react';
+import { FiEdit, FiTrash2 } from 'react-icons/fi';
+import axios from 'axios';
+import { API_BASE_URL } from '../config';
+import './QuizzesSection.css';
+
+const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
+  const [quizzes, setQuizzes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // fetch function que pode ser chamada novamente após exclusões/ações
+  const fetchQuizzes = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem('userToken');
+      const res = await axios.get(`${API_BASE_URL}/quizzes/`, { headers: { Authorization: `Bearer ${token}` } });
+      setQuizzes(res.data || []);
+    } catch (err) {
+      console.error('Erro ao buscar quizzes:', err.response ? err.response.data : err.message);
+      setError('Falha ao buscar quizzes');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchQuizzes(); }, []);
+
+  const handleDelete = async (quiz) => {
+    if (!quiz || !quiz.id) return;
+    const ok = window.confirm(`Excluir quiz "${quiz.title || quiz.id}"? Esta ação é irreversível.`);
+    if (!ok) return;
+    try {
+      const token = localStorage.getItem('userToken');
+      await axios.delete(`${API_BASE_URL}/quizzes/${Number(quiz.id)}`, { headers: { Authorization: `Bearer ${token}` } });
+      // recarrega lista
+      await fetchQuizzes();
+      alert('Quiz excluído com sucesso');
+    } catch (err) {
+      console.error('Erro ao excluir quiz:', err.response ? err.response.data : err.message);
+      if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
+      else alert('Falha ao excluir quiz. Veja console para detalhes.');
+    }
+  };
+
+  return (
+    <div className="quizzes-section dashboard-users-card full-width-card">
+      <div className="section-header-actions">
+        <h1 className="section-title">Quizzes</h1>
+        <div>
+          {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
+          <button className="btn-primary" style={{marginLeft:8}} onClick={() => onCreate && onCreate()}>Criar Quiz</button>
+        </div>
+      </div>
+
+      <div className="quizzes-list">
+        {loading && <div>Carregando quizzes...</div>}
+        {error && <div className="error">{error}</div>}
+        {!loading && !error && quizzes.length === 0 && (
+          <div>Nenhum quiz encontrado.</div>
+        )}
+        {!loading && !error && quizzes.length > 0 && (
+          <table className="quizzes-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Título</th>
+                <th>Categoria</th>
+                <th>Questões</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {quizzes.map(q => (
+                <tr key={q.id}>
+                  <td>{q.id}</td>
+                  <td>{q.title || q.name || '—'}</td>
+                  <td>{q.category || '—'}</td>
+                  <td>{Array.isArray(q.questions) ? q.questions.length : (q.num_questions || '—')}</td>
+                  <td>
+                    <button className="btn-icon" title="Editar" onClick={() => onEdit && onEdit({ ...q, id: Number(q.id) })}>
+                      <FiEdit size={16} />
+                    </button>
+                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>
+                      <FiTrash2 size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default QuizzesSection;

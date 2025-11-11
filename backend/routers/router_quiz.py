@@ -1,0 +1,437 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Body
+from sqlalchemy.orm import Session
+from ..database import get_db
+from .. import models
+from ..auth import get_current_user, get_current_active_user_with_role
+import os
+import base64
+import uuid
+from typing import Dict
+from .. import schemas
+from typing import Optional
+import datetime
+
+router = APIRouter(tags=["Quizzes & Attempts"])
+
+
+# Auxiliar: salva uma data-url (base64) em backend/static e retorna o caminho público /static/
+def _save_dataurl_as_file(dataurl: str, dest_dir: str, filename_prefix: str = None) -> str | None:
+    if not dataurl or not dataurl.startswith('data:'):
+        return None
+    try:
+        header, b64 = dataurl.split(',', 1)
+        mime = header.split(';')[0][5:]
+        ext = mime.split('/')[-1] if '/' in mime else 'bin'
+        os.makedirs(dest_dir, exist_ok=True)
+        fname = f"{(filename_prefix or uuid.uuid4().hex)}.{ext}"
+        fpath = os.path.join(dest_dir, fname)
+        with open(fpath, 'wb') as f:
+            f.write(base64.b64decode(b64))
+        # build public url relative to backend/static
+        static_root = os.path.join(os.getcwd(), 'backend', 'static')
+        try:
+            rel = os.path.relpath(fpath, start=static_root)
+        except Exception:
+            rel = fname
+        # normalize path separators to forward slashes for URL
+        rel_url = rel.replace('\\', '/')
+        return f"/static/{rel_url}"
+    except Exception:
+        return None
+
+
+
+@router.post('/attempts/{attempt_id}/finish', summary='Finalizar uma tentativa e gerar relatório')
+def finish_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Finaliza uma tentativa existente, calcula score e persiste report_json e quiz_attempt_answers."""
+    # Obtém o usuário logado (por email presente no token)
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    attempt = db.query(models.QuizAttempt).filter(models.QuizAttempt.id == attempt_id).first()
+    if not attempt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Tentativa não encontrada')
+
+    # Permissão: só dono da tentativa ou perfis de gerenciamento podem finalizar
+    managers = ["super_admin", "prof_saude", "estagiario"]
+    if attempt.user_id != db_user.id and (not current_user.role or current_user.role not in managers):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Permissão negada para finalizar esta tentativa')
+
+    # Verifica estado
+    if attempt.status != models.AttemptStatusEnum.in_progress:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Tentativa não está em progresso')
+
+    # Require answers_json
+    if not attempt.answers_json or 'answers' not in attempt.answers_json:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Nenhuma resposta salva para esta tentativa')
+
+    # Carrega quiz, questões e alternativas
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == attempt.quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz relacionado não encontrado')
+
+    # Obter as ligações (QuizQuestion) para respeitar display_order e flags de associação
+    qqs = db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz.id).order_by(models.QuizQuestion.display_order).all()
+    questions = [qq.question for qq in qqs]
+    # mapeia question_id -> Question
+    question_map = {q.id: q for q in questions}
+    question_ids = list(question_map.keys())
+
+    answers_rows = db.query(models.Answer).filter(models.Answer.question_id.in_(question_ids)).all()
+    answers_by_question = {}
+    for a in answers_rows:
+        answers_by_question.setdefault(a.question_id, []).append(a)
+
+    # Mapeia respostas do cliente por question_id
+    client_answers = {a['question_id']: a for a in attempt.answers_json.get('answers', [])}
+
+    total_score = 0
+    max_score = 0
+    correct_count = 0
+    incorrect_count = 0
+    skipped_count = 0
+    per_question = []
+
+    # Processa cada questão
+    for qq in qqs:
+        q = qq.question
+        qid = q.id
+        # como não usamos pontos por-associação no schema atual, usamos base_points da questão
+        q_points = getattr(q, 'base_points', 1)
+        max_score += q_points
+        client_a = client_answers.get(qid)
+
+        selected_answer_id = None
+        time_spent_ms = None
+        answered_at = None
+        if client_a:
+            selected_answer_id = client_a.get('selected_answer_id')
+            time_spent_ms = client_a.get('time_spent_ms')
+            answered_at = client_a.get('answered_at')
+
+    # determina o id da resposta correta
+        correct_answer_id = None
+        for opt in answers_by_question.get(qid, []):
+            if opt.is_correct:
+                correct_answer_id = opt.id
+                break
+
+        is_correct = False
+    # valida se a opção selecionada pertence à questão
+        if selected_answer_id is not None:
+            valid_ids = [opt.id for opt in answers_by_question.get(qid, [])]
+            if selected_answer_id not in valid_ids:
+                # treat as invalid -> incorrect
+                is_correct = False
+            else:
+                is_correct = (selected_answer_id == correct_answer_id)
+        else:
+            skipped_count += 1
+
+        if is_correct:
+            total_score += q_points
+            correct_count += 1
+        elif selected_answer_id is not None:
+            incorrect_count += 1
+
+    # monta a entrada de relatório por questão (usa display_order da associação)
+        per_q = {
+            'question_id': qid,
+            'question_order': qq.display_order,
+            'selected_answer_id': selected_answer_id,
+            'correct_answer_id': correct_answer_id,
+            'is_correct': is_correct,
+            'time_spent_ms': time_spent_ms,
+            'answered_at': answered_at,
+        }
+        per_question.append(per_q)
+
+    # persiste a linha normalizada de resposta da tentativa
+    # determina os pontos atribuídos
+        points_awarded = q_points if is_correct else 0
+
+        a_record = models.QuizAttemptAnswer(
+            attempt_id=attempt.id,
+            quiz_id=quiz.id,
+            question_id=qid,
+            selected_answer_id=selected_answer_id,
+            is_correct=is_correct,
+            points_awarded=points_awarded,
+            time_spent_ms=time_spent_ms
+        )
+        db.add(a_record)
+
+    # calcula tempo total: prefere time_spent_ms armazenado, caso contrário deriva a partir de timestamps
+    if attempt.time_spent_ms is None:
+        try:
+            started = attempt.started_at
+            finished = datetime.datetime.utcnow()
+            time_ms = int((finished - started).total_seconds() * 1000)
+            attempt.time_spent_ms = time_ms
+        except Exception:
+            attempt.time_spent_ms = None
+
+    attempt.total_score = total_score
+    attempt.corrects = correct_count
+    attempt.incorrects = incorrect_count
+    attempt.finished_at = datetime.datetime.utcnow()
+    attempt.status = models.AttemptStatusEnum.finished
+
+    # report json
+    report = {
+        'total_score': total_score,
+        'max_score': max_score,
+        'percent': (total_score / max_score * 100) if max_score > 0 else None,
+        'correct_count': correct_count,
+        'incorrect_count': incorrect_count,
+        'skipped_count': skipped_count,
+        'time_total_ms': attempt.time_spent_ms,
+        'per_question': per_question,
+        'generated_at': datetime.datetime.utcnow().isoformat(),
+        'scoring_rules': { 'points_per_question_default': 1 }
+    }
+
+    attempt.report_json = report
+
+    db.commit()
+    db.refresh(attempt)
+
+    return report
+
+
+@router.post('/quizzes/create', summary='Criar quiz com perguntas e respostas (admin)')
+def create_quiz(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Cria quiz, questões, alternativas e associações a partir do payload enviado pelo frontend.
+
+    Payload esperado (exemplo):
+    {
+      "category": "Medicina",
+      "title": "Título",
+      "image": "data:image/png;base64,..." | null,
+      "questions": [ { text, image, options: [{text}, ...], correctIndex }, ... ]
+    }
+    """
+    # resolve o usuário atual no DB (para campos created_by)
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+
+    # 1) resolve ou cria a categoria
+    cat_name = payload.get('category')
+    category_obj = None
+    if cat_name:
+        category_obj = db.query(models.Category).filter(models.Category.name == cat_name).first()
+        if not category_obj:
+            category_obj = models.Category(name=cat_name, slug=cat_name.lower().replace(' ', '-'))
+            db.add(category_obj)
+            db.flush()
+
+    # 2) cria o quiz
+    quiz = models.Quiz(title=payload.get('title') or 'Untitled', category_id=category_obj.id if category_obj else None, resume=None, created_by=(db_user.id if db_user else None))
+    db.add(quiz)
+    db.flush()  # ensure quiz.id
+
+    # 3) salva a imagem do quiz, se fornecida
+    img = payload.get('image')
+    if img:
+        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
+        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
+        if rel:
+            quiz.resume = rel
+
+    # 4) iterate questions
+    for qi, q in enumerate(payload.get('questions', [])):
+        q_text = q.get('text') or ''
+        question = models.Question(text=q_text, created_by=(db_user.id if db_user else None))
+        db.add(question)
+        db.flush()
+
+    # imagem da questão
+        qimg = q.get('image')
+        if qimg:
+            dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id), f"q{question.id}")
+            rel = _save_dataurl_as_file(qimg, dest_dir, filename_prefix=f"q{question.id}")
+            if rel:
+                question.photo = rel
+
+    # cria as alternativas
+        opts = q.get('options', [])
+        correct_idx = int(q.get('correctIndex') or 0)
+        for oi, opt in enumerate(opts):
+            ans = models.Answer(question_id=question.id, text=opt.get('text') or '', is_correct=(oi == correct_idx), display_order=oi, created_by=(db_user.id if db_user else None))
+            db.add(ans)
+            db.flush()
+
+    # cria o link quiz_questions (associação)
+        qq = models.QuizQuestion(quiz_id=quiz.id, question_id=question.id, display_order=qi, shuffle_answers=False)
+        db.add(qq)
+
+    db.commit()
+    db.refresh(quiz)
+
+    return { 'id': quiz.id, 'title': quiz.title }
+
+
+@router.get('/quizzes/', summary='Listar quizzes (admin)')
+def list_quizzes(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Retorna uma lista simples de quizzes visíveis para o gerenciador."""
+    quizzes = db.query(models.Quiz).order_by(models.Quiz.id.desc()).all()
+    out = []
+    for q in quizzes:
+        try:
+            status_val = q.status.value if hasattr(q.status, 'value') else str(q.status)
+        except Exception:
+            status_val = None
+        num_questions = len(q.quiz_questions) if getattr(q, 'quiz_questions', None) is not None else 0
+        out.append({
+            'id': q.id,
+            'title': q.title,
+            'category': q.category.name if getattr(q, 'category', None) else None,
+            'num_questions': num_questions,
+            'status': status_val
+        })
+    return out
+
+
+@router.get('/quizzes/{quiz_id}', summary='Obter detalhes de um quiz (admin)')
+def get_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # monta estrutura com questões e alternativas
+    qqs = db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz.id).order_by(models.QuizQuestion.display_order).all()
+    questions = []
+    for qq in qqs:
+        q = qq.question
+        answers = db.query(models.Answer).filter(models.Answer.question_id == q.id).order_by(models.Answer.display_order).all()
+        questions.append({
+            'id': q.id,
+            'text': q.text,
+            'image': q.photo,
+            'base_points': q.base_points,
+            'options': [ { 'id': a.id, 'text': a.text, 'is_correct': a.is_correct } for a in answers ]
+        })
+
+    return {
+        'id': quiz.id,
+        'title': quiz.title,
+        'category': quiz.category.name if getattr(quiz, 'category', None) else None,
+        'resume': quiz.resume,
+        'status': quiz.status.value if hasattr(quiz.status, 'value') else str(quiz.status),
+        'questions': questions
+    }
+
+
+@router.put('/quizzes/{quiz_id}', summary='Atualizar quiz (admin)')
+def update_quiz(quiz_id: int, payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Atualiza um quiz substituindo seu conteúdo por aquele enviado no payload.
+    Payload com mesmo formato do create_quiz.
+    """
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # resolve usuário atual
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+
+    # 1) atualiza categoria
+    cat_name = payload.get('category')
+    category_obj = None
+    if cat_name:
+        category_obj = db.query(models.Category).filter(models.Category.name == cat_name).first()
+        if not category_obj:
+            category_obj = models.Category(name=cat_name, slug=cat_name.lower().replace(' ', '-'))
+            db.add(category_obj)
+            db.flush()
+
+    quiz.title = payload.get('title') or quiz.title
+    quiz.category_id = category_obj.id if category_obj else None
+
+    # 2) handle image
+    img = payload.get('image')
+    if img:
+        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
+        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
+        if rel:
+            quiz.resume = rel
+
+    # 3) remove associações antigas e, quando seguro, as perguntas/alternativas antigas
+    old_links = db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz.id).all()
+    for ol in old_links:
+        q = ol.question
+        # remove associação
+        db.delete(ol)
+        db.flush()
+        # se a questão não estiver ligada a outros quizzes, remove-a junto com suas respostas
+        remaining_links = db.query(models.QuizQuestion).filter(models.QuizQuestion.question_id == q.id).count()
+        if remaining_links == 0:
+            # delete answers
+            db.query(models.Answer).filter(models.Answer.question_id == q.id).delete()
+            # delete question
+            db.delete(q)
+
+    db.flush()
+
+    # 4) cria novas questões/alternativas e associações (mesma lógica do create)
+    for qi, q in enumerate(payload.get('questions', [])):
+        q_text = q.get('text') or ''
+        question = models.Question(text=q_text, created_by=(db_user.id if db_user else None))
+        db.add(question)
+        db.flush()
+
+        # imagem da questão
+        qimg = q.get('image')
+        if qimg:
+            dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id), f"q{question.id}")
+            rel = _save_dataurl_as_file(qimg, dest_dir, filename_prefix=f"q{question.id}")
+            if rel:
+                question.photo = rel
+
+        opts = q.get('options', [])
+        correct_idx = int(q.get('correctIndex') or 0)
+        for oi, opt in enumerate(opts):
+            ans = models.Answer(question_id=question.id, text=opt.get('text') or '', is_correct=(oi == correct_idx), display_order=oi, created_by=(db_user.id if db_user else None))
+            db.add(ans)
+            db.flush()
+
+        qq = models.QuizQuestion(quiz_id=quiz.id, question_id=question.id, display_order=qi, shuffle_answers=False)
+        db.add(qq)
+
+    db.commit()
+    db.refresh(quiz)
+
+    return { 'id': quiz.id, 'title': quiz.title }
+
+
+@router.delete('/quizzes/{quiz_id}', summary='Excluir quiz (admin)')
+def delete_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Exclui um quiz e, quando possível, remove questões órfãs associadas apenas a este quiz."""
+    # Verifica existência sem carregar relacionamentos pesados
+    exists = db.query(models.Quiz.id).filter(models.Quiz.id == quiz_id).first()
+    if not exists:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # Obter question_ids associados via query direta (não carrega objetos relacionados)
+    qrows = db.query(models.QuizQuestion.question_id).filter(models.QuizQuestion.quiz_id == quiz_id).all()
+    question_ids = [r[0] for r in qrows]
+
+    # Remover tentativas relacionadas diretamente em SQL para evitar lazy loads que acessam colunas ausentes
+    try:
+        db.query(models.QuizAttempt).filter(models.QuizAttempt.quiz_id == quiz_id).delete(synchronize_session=False)
+    except Exception:
+        # se houver problemas ao deletar (por exemplo FK constraints mais complexas), ignore aqui e prossiga
+        pass
+
+    # Remover associações quiz_questions e o quiz em si via queries diretas
+    db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz_id).delete(synchronize_session=False)
+    db.query(models.Quiz).filter(models.Quiz.id == quiz_id).delete(synchronize_session=False)
+
+    # Limpar perguntas órfãs: verificar por query direta e deletar respostas+questão
+    for qid in question_ids:
+        remaining = db.query(models.QuizQuestion).filter(models.QuizQuestion.question_id == qid).count()
+        if remaining == 0:
+            db.query(models.Answer).filter(models.Answer.question_id == qid).delete(synchronize_session=False)
+            db.query(models.Question).filter(models.Question.id == qid).delete(synchronize_session=False)
+
+    db.commit()
+    return { 'detail': f'Quiz {quiz_id} excluído' }

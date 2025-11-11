@@ -4,3 +4,4 @@ psycopg2-binary
 python-dotenv
 sqlalchemy
 boto3
+pytest
