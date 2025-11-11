@@ -1,51 +1,268 @@
+"""
+models.py - modelo único organizado para o sistema (quizzes, perguntas reutilizáveis,
+respostas, tentativas, usuários e notificações).
+
+Observação importante: as perguntas são sempre de múltipla escolha COM EXATAMENTE UMA
+resposta correta. As tentativas só armazenam respostas fechadas (selected_answer_id).
+"""
+
 import enum
-from sqlalchemy import Column, Integer, String, Enum, DateTime
-from sqlalchemy import Text
 import datetime
+from sqlalchemy import (
+    Column, Integer, String, Enum, DateTime, ForeignKey, Boolean, Text, BigInteger,
+    CheckConstraint, UniqueConstraint, Index
+)
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import relationship
 from .database import Base
 
-# Cria um tipo Enum para as roles (papéis) dos usuários
+
+# -----------------------------
+# Enums
+# -----------------------------
 class RoleEnum(enum.Enum):
     super_admin = "super_admin"
-    prof_saude = "prof_saude"  # Profissional da Saúde
+    prof_saude = "prof_saude"
     estagiario = "estagiario"
     estudante = "estudante"
 
-# Define o modelo da tabela de usuários no banco de dados
+
+class QuizStatusEnum(enum.Enum):
+    draft = "draft"
+    published = "published"
+    archived = "archived"
+
+
+class AttemptStatusEnum(enum.Enum):
+    in_progress = "in_progress"
+    finished = "finished"
+    aborted = "aborted"
+
+
+# -----------------------------
+# Users / Notifications
+# -----------------------------
 class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
-    # Matrícula/identificador do usuário (opcional). Se a aplicação usar matrícula como identificador
-    # podemos armazená-la aqui para validação em fluxos como recuperação de senha.
     matricula = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
-    role = Column(Enum(RoleEnum), nullable=False, default=RoleEnum.estudante)
+    # use string-backed enums (native_enum=False) so the DB columns are VARCHAR
+    # and remain compatible with the raw SQL migrations which use VARCHAR + CHECK.
+    role = Column(Enum(RoleEnum, native_enum=False), nullable=False, default=RoleEnum.estudante)
     reset_code = Column(String, nullable=True)
     reset_code_expiry = Column(DateTime, nullable=True)
-    avatar = Column(Text, nullable=True)  # armazena o storage_key (s3 path) ou URL pública
-    # Armazena o email do usuário que criou este usuário (opcional)
-    created_by = Column(String, nullable=True, index=False)
+    avatar = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # relações (backrefs)
+    quizzes_created = relationship("Quiz", back_populates="creator", foreign_keys="Quiz.created_by")
+    questions_created = relationship("Question", back_populates="creator", foreign_keys="Question.created_by")
+    answers_created = relationship("Answer", back_populates="creator", foreign_keys="Answer.created_by")
+    attempts = relationship("QuizAttempt", back_populates="user", foreign_keys="QuizAttempt.user_id")
 
 
- # Modelo para armazenar notificações internas do sistema
 class Notification(Base):
     __tablename__ = "notifications"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Mensagem textual que descreve a notificação (curta)
     message = Column(Text, nullable=False)
-    # Opcional: e-mail relacionado ao evento (não expor indiscriminadamente)
     related_email = Column(String, nullable=True)
-    # Quem pode ver: 'admin' significa apenas quem tem acesso ao gerenciador (exceto estudante); 'all' poderia ser público
-    visibility = Column(String, nullable=False, default='admin')  # 'admin' aqui representa todos exceto estudante
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
-    read_by = Column(Text, nullable=True)  # armazenar lista simples de emails que leram (csv) — simplificação
-    # estado da solicitação: 'open' ou 'completed'
-    status = Column(String, nullable=False, default='open')
+    visibility = Column(String, nullable=False, default="admin")  # ex.: 'admin' / 'prof_saude' / 'all'
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    read_by = Column(Text, nullable=True)  # formato livre (ex.: JSON text com lista) — ajustar conforme uso
+    status = Column(String, nullable=False, default="open")
     completed_by = Column(String, nullable=True)
-    completed_at = Column(DateTime, nullable=True)
-    # payload para armazenar dados estruturados relacionados à notificação (JSON string)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
     payload = Column(Text, nullable=True)
+
+
+# -----------------------------
+# Catalog / suporte
+# -----------------------------
+class Category(Base):
+    __tablename__ = "categories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False, unique=True)
+    slug = Column(String(255), nullable=False, unique=True)
+    description = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    quizzes = relationship("Quiz", back_populates="category")
+
+
+# -----------------------------
+# Core Quiz models
+# -----------------------------
+class Quiz(Base):
+    __tablename__ = "quizzes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(255), nullable=False)
+    category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
+    resume = Column(Text, nullable=True)  # resumo / descrição / photoURL
+    # string-backed enum to match the migration's VARCHAR + CHECK constraints
+    status = Column(Enum(QuizStatusEnum, native_enum=False), nullable=False, default=QuizStatusEnum.draft)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # relationships
+    category = relationship("Category", back_populates="quizzes", lazy="joined")
+    creator = relationship("User", back_populates="quizzes_created", lazy="joined")
+    quiz_questions = relationship("QuizQuestion", back_populates="quiz", cascade="all, delete-orphan")
+    attempts = relationship("QuizAttempt", back_populates="quiz", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("ix_quizzes_status", "status"),
+    )
+
+
+class Question(Base):
+    __tablename__ = "questions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    text = Column(Text, nullable=False)
+    photo = Column(String, nullable=True)
+    # base_points é o valor padrão global por questão (puede ser usado quando não houver pontuação por-quiz)
+    base_points = Column(Integer, nullable=False, default=1)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    creator = relationship("User", back_populates="questions_created", lazy="joined")
+    answers = relationship("Answer", back_populates="question", cascade="all, delete-orphan")
+    quiz_links = relationship("QuizQuestion", back_populates="question", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("ix_questions_created_by", "created_by"),
+    )
+
+
+class QuizQuestion(Base):
+    """
+    Associação many-to-many entre quizzes e questions.
+    Guarda display_order e pontos por-quiz (override), e flags como shuffle_answers.
+    PK composta (quiz_id, question_id) garante que um par não se repete.
+    """
+    __tablename__ = "quiz_questions"
+
+    quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), primary_key=True)
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
+
+    # campos por-associação
+    display_order = Column(Integer, nullable=False, default=0)
+    shuffle_answers = Column(Boolean, nullable=False, default=False)
+
+    quiz = relationship("Quiz", back_populates="quiz_questions", lazy="joined")
+    question = relationship("Question", back_populates="quiz_links", lazy="joined")
+
+    __table_args__ = (
+        UniqueConstraint("quiz_id", "display_order", name="uq_quiz_display_order"),
+    )
+
+
+class Answer(Base):
+    __tablename__ = "answers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(Text, nullable=False)
+    photo = Column(String, nullable=True)
+    # NOTA: is_correct é NOT NULL e default=False.
+    # A garantia "exatamente UMA resposta correta por pergunta" é feita no banco via trigger (veja db_triggers.sql).
+    is_correct = Column(Boolean, nullable=False, default=False)
+    explanation = Column(Text, nullable=True)
+    display_order = Column(Integer, nullable=False, default=0)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    question = relationship("Question", back_populates="answers", lazy="joined")
+    creator = relationship("User", back_populates="answers_created", lazy="joined")
+
+    __table_args__ = (
+        UniqueConstraint("question_id", "display_order", name="uq_question_display_order"),
+    )
+
+
+# -----------------------------
+# Attempts models
+# -----------------------------
+class QuizAttempt(Base):
+    __tablename__ = "quiz_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True)
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    time_spent_ms = Column(BigInteger, nullable=True)
+    total_score = Column(Integer, nullable=True)
+    corrects = Column(Integer, nullable=True)
+    incorrects = Column(Integer, nullable=True)
+    # string-backed enum to match the migration's VARCHAR + CHECK constraints
+    status = Column(Enum(AttemptStatusEnum, native_enum=False), nullable=False, default=AttemptStatusEnum.in_progress)
+    # JSONB snapshot redundante (por segurança/export). Mantive o nome original answers_json + report_json.
+    answers_json = Column(JSONB, nullable=True)
+    report_json = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # relações
+    user = relationship("User", back_populates="attempts", lazy="joined")
+    quiz = relationship("Quiz", back_populates="attempts", lazy="joined")
+    attempt_answers = relationship("QuizAttemptAnswer", back_populates="attempt", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        CheckConstraint("coalesce(octet_length(answers_json::text),0) <= 1048576", name="ck_quiz_attempts_answers_json_maxsize"),
+        Index("ix_quiz_attempts_user_quiz", "user_id", "quiz_id"),
+        Index("ix_quiz_attempts_status", "status"),
+    )
+
+
+class QuizAttemptAnswer(Base):
+    __tablename__ = "quiz_attempt_answers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    attempt_id = Column(Integer, ForeignKey("quiz_attempts.id", ondelete="CASCADE"), nullable=False, index=True)
+    quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True)
+    question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True)
+    # selected_answer_id: referência à alternativa escolhida. Pode ser NULL para "pulou".
+    selected_answer_id = Column(Integer, ForeignKey("answers.id", ondelete="SET NULL"), nullable=True, index=True)
+    # Como as perguntas são sempre de escolha única, is_correct é NOT NULL e default False.
+    is_correct = Column(Boolean, nullable=False, default=False)
+    points_awarded = Column(Integer, nullable=True)
+    time_spent_ms = Column(BigInteger, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    attempt = relationship("QuizAttempt", back_populates="attempt_answers", lazy="joined")
+
+    __table_args__ = (
+        Index("ix_attempt_answer_attempt_question", "attempt_id", "question_id"),
+    )
+
+
+# -----------------------------
+# Notas de aplicação / migração
+# -----------------------------
+# - Mantive o trigger db_triggers.sql sugerido anteriormente para garantir "EXATAMENTE UMA resposta correta por pergunta".
+# - Como as respostas de tentativa são sempre fechadas e single-choice, removi payloads JSONB por resposta.
+# - is_correct em QuizAttemptAnswer é NOT NULL com default False; ao gravar a tentativa, a aplicação deve:
+#     * preencher selected_answer_id (ou deixar NULL quando usuário pulou),
+#     * calcular is_correct comparando a alternativa selecionada com answers.is_correct,
+#     * calcular points_awarded usando Question.base_points (o schema atual não define pontos por-associação).
+#
+# Próximos passos que posso gerar pra você:
+# - Alembic migration UP/DOWN para criar esse schema e (opcional) migrar dados existentes.
+# - Trigger/funcão adicional que auto-popula is_correct/points_awarded na inserção de QuizAttemptAnswer (se quiser fazer no DB).
+# - Se no futuro desejar pontos por-quiz, adicione uma coluna `points` em `quiz_questions` via migration
+#
+# Quer que eu gere a migration Alembic (com UP/DOWN) agora ou uma função/trigger que preencha is_correct automaticamente?

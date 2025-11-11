@@ -4,6 +4,8 @@ import { FiUsers, FiUserCheck, FiBookOpen, FiSettings } from 'react-icons/fi';
 import NotificationsDropdown from '../components/NotificationsDropdown';
 import NotificationsPage from './NotificationsPage';
 import QuizCreateSection from '../sections/QuizCreateSection';
+import QuizzesSection from '../sections/QuizzesSection';
+import QuizEditSection from '../sections/QuizEditSection';
 import './DashboardPage.css';
 import { API_BASE_URL } from '../config';
 
@@ -39,6 +41,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const [activeSection, setActiveSection] = useState('dashboard');
   const [isExiting, setIsExiting] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [sortConfig, setSortConfig] = useState({ column: 'id', direction: 'asc' }); 
 
   // Função para recarregar a lista de usuários após uma ação de CRUD
@@ -194,6 +197,11 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     changeSection('view-user');
   }
 
+  const goToEditQuiz = (quiz) => {
+    setSelectedQuiz({ ...quiz, id: Number(quiz.id) });
+    changeSection('edit-quiz');
+  }
+
   // changeSection triggers an exit animation before switching
   const changeSection = (newSection) => {
     if (newSection === activeSection) return;
@@ -305,9 +313,19 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           <NotificationsPage onBack={goToUserList} />
         );
 
+      case 'quizzes':
+        return (
+          <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} />
+        );
+
       case 'create-quiz':
         return (
           <QuizCreateSection onBack={goToUserList} />
+        );
+
+      case 'edit-quiz':
+        return (
+          <QuizEditSection quizId={selectedQuiz ? selectedQuiz.id : null} onBack={goToUserList} onSaved={() => { /* refresh list */ changeSection('quizzes'); }} />
         );
 
       default:
@@ -349,11 +367,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
               <span>Solicitações</span>
             </li>
             <li 
-              className={activeSection === 'create-quiz' ? 'active' : ''}
-              onClick={() => changeSection('create-quiz')}
+              className={activeSection === 'quizzes' ? 'active' : ''}
+              onClick={() => changeSection('quizzes')}
             >
-              <span>Criar Quiz</span>
+              <span>Quizzes</span>
             </li>
+            {/* Criar Quiz removido do menu lateral: criação agora via seção 'Quizzes' */}
           </ul>
         </nav>
         <button className="logout-button" onClick={onLogout || (() => alert('Logout simulado!'))}>

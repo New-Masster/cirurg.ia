@@ -6,14 +6,18 @@ from fastapi import FastAPI
 from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
-from .routers import router_auth, router_users, router_notifications
+from .routers import router_auth, router_users, router_notifications, router_quiz
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
 
 
-# Cria todas as tabelas no banco de dados.
-models.Base.metadata.create_all(bind=engine)
+# Cria todas as tabelas no banco de dados somente quando explicitamente permitido
+# Para evitar divergências entre migrations e create_all em produção, controlamos
+# essa ação por variável de ambiente `ENABLE_SQL_CREATE_ALL` (false por padrão).
+if os.getenv("ENABLE_SQL_CREATE_ALL", "false").lower() in ("1", "true", "yes"):
+    # útil em ambientes de desenvolvimento rápidos; em produção use migrations.
+    models.Base.metadata.create_all(bind=engine)
 
 # Cria a instância principal da aplicação FastAPI.
 app = FastAPI()
@@ -36,6 +40,7 @@ app.add_middleware(
 app.include_router(router_auth.router)
 app.include_router(router_users.router)
 app.include_router(router_notifications.router)
+app.include_router(router_quiz.router)
 
 @app.get("/")
 def read_root():
