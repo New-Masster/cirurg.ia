@@ -5,3 +5,8 @@ python-dotenv
 sqlalchemy
 boto3
 pytest
+passlib
+python-jose[cryptography]
+python-multipart
+inference-sdk
+requests

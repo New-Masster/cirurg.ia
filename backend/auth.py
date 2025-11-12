@@ -99,6 +99,18 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
     
     return token_data
 
+
+async def get_current_user_optional(token: str = Depends(oauth2_scheme)):
+    """
+    Versão opcional da dependência de autenticação.
+    Se o token estiver ausente ou inválido, não lança exceção — retorna None.
+    Útil para endpoints que podem aceitar requests anônimas em desenvolvimento.
+    """
+    try:
+        return await get_current_user(token)
+    except Exception:
+        return None
+
 def get_current_active_user_with_role(required_roles: List[str]):
     """
     Uma 'fábrica' de dependências para autorização baseada em roles.

@@ -19,6 +19,7 @@
     "@react-navigation/native-stack": "^7.6.2",
     "@react-navigation/stack": "^7.6.2",
     "axios": "^1.13.1",
+    "cirurg.ia": "file:..",
     "expo": "54.0.22",
     "expo-blur": "^15.0.7",
     "expo-camera": "~17.0.9",

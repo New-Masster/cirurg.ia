@@ -1,4 +1,10 @@
 {
+  "name": "cirurg.ia",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "echo \"No root tests\" && exit 0"
+  },
   "devDependencies": {
     "@types/estree": "^1.0.8"
   }

@@ -1,0 +1,27 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv/
+venv/
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+# VSCode
+.vscode/
+# Node
+node_modules/
+# Expo / React Native
+.expo/
+.gradle/
+android/
+ios/
+# Logs
+*.log
+# System
+.DS_Store
+Thumbs.db
