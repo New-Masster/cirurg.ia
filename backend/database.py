@@ -5,9 +5,13 @@ import os
 
 # --- Configuração do Banco de Dados ---
 
-DATABASE_URL = os.getenv("DB_URL")
+DATABASE_URL = os.getenv("DB_URL") or os.getenv("DATABASE_URL") or "sqlite:///./dev.db"
 
-engine = create_engine(DATABASE_URL)
+# Use connect_args for SQLite to avoid thread errors when using the default SQLite engine
+if DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(DATABASE_URL)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

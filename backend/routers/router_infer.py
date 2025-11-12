@@ -101,12 +101,8 @@ async def infer_image(file: UploadFile = File(...), current_user: Optional[schem
                 client = InferenceHTTPClient(api_url="https://serverless.roboflow.com", api_key=API_KEY)
                 # SDK accepts a local file path
                 result = client.infer(tmp_path, model_id=MODEL_ID)
-                # assume SDK returns a JSON-serializable object
                 raw = result
             except Exception as e:
-                # if SDK fails, fall back to HTTP approach
-                raw = None
-                # log via raising a temporary HTTPException to be caught below
                 raise HTTPException(status_code=502, detail=f'Roboflow SDK error: {str(e)}')
         else:
             # fallback HTTP POST to detect endpoint
@@ -120,10 +116,10 @@ async def infer_image(file: UploadFile = File(...), current_user: Optional[schem
             except Exception:
                 raise HTTPException(status_code=502, detail='Invalid response from Roboflow')
 
-        preds = _parse_predictions(raw.get('predictions') if isinstance(raw, dict) else raw.get('predictions') if isinstance(raw, dict) else raw.get('predictions') if isinstance(raw, dict) else raw.get('predictions'))
-        # if above yields empty, try raw directly
-        if not preds:
-            # try if raw itself is list/dict
+        # Normalize predictions: Roboflow usually returns {'predictions': [...]}
+        if isinstance(raw, dict) and 'predictions' in raw:
+            preds = _parse_predictions(raw['predictions'])
+        else:
             preds = _parse_predictions(raw)
 
         # filter by threshold and sort
