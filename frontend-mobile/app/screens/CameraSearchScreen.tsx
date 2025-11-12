@@ -134,10 +134,12 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       const data = await resp.json();
       // data expected: { best_label, best_confidence, predictions, raw }
       const best = data?.best_label;
-      const conf = typeof data?.best_confidence === 'number' ? (data.best_confidence * 100).toFixed(1) + '%' : 'N/A';
+      const confNum = typeof data?.best_confidence === 'number' ? data.best_confidence : null; // 0..1
+      const conf = confNum !== null ? (confNum * 100).toFixed(1) + '%' : 'N/A';
 
-      // Se não foi identificado, navega para a tela InstrumentNotFound
-      if (!best) {
+      // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
+      const MIN_CONF = 0.7;
+      if (!best || confNum === null || confNum < MIN_CONF) {
         navigation.navigate('InstrumentNotFound', { imageUri });
         return;
       }
