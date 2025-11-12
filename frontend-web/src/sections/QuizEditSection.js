@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
+import resolveImageUrl from '../utils/resolveImageUrl';
 
 const emptyOption = () => ({ id: Date.now() + Math.random(), text: '' });
 const emptyQuestion = () => ({ id: Date.now() + Math.random(), text: '', image: null, options: [emptyOption(), emptyOption()], correctIndex: 0 });
@@ -13,6 +14,30 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
   const [category, setCategory] = useState('Geral');
   const [image, setImage] = useState(null);
   const [questions, setQuestions] = useState([emptyQuestion()]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  // debounced search
+  useEffect(() => {
+    let mounted = true;
+    if (!searchQuery || searchQuery.trim() === '') { setSearchResults([]); return; }
+    const tid = setTimeout(async () => {
+      if (!mounted) return;
+      setSearching(true);
+      try {
+        const token = localStorage.getItem('userToken');
+        const res = await axios.get(`${API_BASE_URL}/questions/search`, { params: { q: searchQuery }, headers: { Authorization: `Bearer ${token}` } });
+        if (!mounted) return;
+        setSearchResults(Array.isArray(res.data) ? res.data : []);
+      } catch (err) {
+        console.error('Erro ao buscar questões:', err.response ? err.response.data : err.message);
+        setSearchResults([]);
+      } finally {
+        if (mounted) setSearching(false);
+      }
+    }, 400);
+    return () => { mounted = false; clearTimeout(tid); };
+  }, [searchQuery]);
 
   useEffect(() => {
     let mounted = true;
@@ -78,7 +103,10 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       category,
       title,
       image,
-      questions: questions.map(q => ({ text: q.text, image: q.image, options: q.options.map(o => ({ text: o.text })), correctIndex: q.correctIndex }))
+      questions: questions.map(q => {
+        if (q.question_id) return { question_id: q.question_id };
+        return { text: q.text, image: q.image, options: q.options.map(o => ({ text: o.text })), correctIndex: q.correctIndex };
+      })
     };
     try {
       const token = localStorage.getItem('userToken');
@@ -122,12 +150,57 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
               <div style={{flex:1}}>
                 <label>Imagem (opcional)</label>
                 <input type="file" accept="image/*" onChange={handleImageChange} />
-                {image && <img src={image} alt="preview" className="preview-small" />}
+                {image && <img src={resolveImageUrl(image)} alt="preview" className="preview-small" />}
               </div>
             </div>
 
             <div style={{marginTop:18}}>
               <h3 className="token-primary">Questões</h3>
+              <div style={{marginTop:8, marginBottom:12, display:'flex', gap:8, alignItems:'center'}}>
+                <input placeholder="Buscar questões existentes por texto" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} style={{flex:1, padding:8, borderRadius:6, border:'1px solid #e6eef7'}} />
+                <button type="button" className="btn-secondary" onClick={async () => {
+                  if (!searchQuery || searchQuery.trim()==='') return;
+                  setSearching(true);
+                  try {
+                    const token = localStorage.getItem('userToken');
+                    const res = await axios.get(`${API_BASE_URL}/questions/search`, { params: { q: searchQuery }, headers: { Authorization: `Bearer ${token}` } });
+                    setSearchResults(Array.isArray(res.data) ? res.data : []);
+                  } catch (err) {
+                    console.error('Erro ao buscar questões:', err.response ? err.response.data : err.message);
+                    setSearchResults([]);
+                  } finally {
+                    setSearching(false);
+                  }
+                }}>{searching ? 'Buscando...' : 'Buscar'}</button>
+              </div>
+              {searchResults && searchResults.length > 0 && (
+                <div style={{marginBottom:12}}>
+                  <strong>Resultados:</strong>
+                  <div style={{display:'flex', flexDirection:'column', gap:8, marginTop:8}}>
+                    {searchResults.map(r => (
+                      <div key={r.id} style={{display:'flex', justifyContent:'space-between', alignItems:'center', padding:8, border:'1px solid #eef6ff', borderRadius:6}}>
+                        <div style={{flex:1}}>
+                          <div style={{fontWeight:600}}>{r.text}</div>
+                          <div style={{color:'#666', fontSize:12}}>Alternativas: {r.answers ? r.answers.length : 0} • ID: {r.id}</div>
+                        </div>
+                        <div>
+                          <button type="button" className="btn-primary" onClick={() => {
+                            const existing = {
+                              id: Date.now() + Math.random(),
+                              question_id: r.id,
+                              text: r.text,
+                              image: r.photo || null,
+                              options: (r.answers || []).map(a => ({ id: a.id, text: a.text })),
+                              correctIndex: (r.answers || []).findIndex(a => a.is_correct)
+                            };
+                            setQuestions(qs => [...qs, existing]);
+                          }}>Adicionar</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {questions.map((q, idx) => (
                 <div key={q.id} className="question-card">
                   <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
@@ -144,7 +217,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
                   <div style={{marginTop:10}}>
                     <label>Imagem da questão (opcional)</label>
                     <input type="file" accept="image/*" onChange={e => handleQuestionImage(q.id, e.target.files[0])} />
-                    {q.image && <img src={q.image} alt="qimg" className="preview-small" />}
+                    {q.image && <img src={resolveImageUrl(q.image)} alt="qimg" className="preview-small" />}
                   </div>
 
                   <div style={{marginTop:12}}>

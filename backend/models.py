@@ -139,6 +139,8 @@ class Question(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
+    # NOTE: `created_by` stores the user's id (users.id). The API should return this id
+    # and clients should resolve the user's name/email separately when needed.
     creator = relationship("User", back_populates="questions_created", lazy="joined")
     answers = relationship("Answer", back_populates="question", cascade="all, delete-orphan")
     quiz_links = relationship("QuizQuestion", back_populates="question", cascade="all, delete-orphan")

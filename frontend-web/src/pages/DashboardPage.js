@@ -5,6 +5,7 @@ import NotificationsDropdown from '../components/NotificationsDropdown';
 import NotificationsPage from './NotificationsPage';
 import QuizCreateSection from '../sections/QuizCreateSection';
 import QuizzesSection from '../sections/QuizzesSection';
+import QuestionsSection from '../sections/QuestionsSection';
 import QuizEditSection from '../sections/QuizEditSection';
 import './DashboardPage.css';
 import { API_BASE_URL } from '../config';
@@ -36,6 +37,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const [userStats, setUserStats] = useState({ estudantes: 0, managers: 0 });
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
+  const [quizzesCount, setQuizzesCount] = useState(null);
   const [search, setSearch] = useState('');
   const [allUsers, setAllUsers] = useState([]);
   const [activeSection, setActiveSection] = useState('dashboard');
@@ -79,6 +81,15 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const estudantes = users.filter(u => u.role === 'estudante').length;
   const managers = users.filter(u => u.role === 'super_admin' || u.role === 'prof_saude' || u.role === 'estagiario').length;
   setUserStats({ estudantes, managers });
+        // fetch quizzes count
+        try {
+          const resq = await axios.get(`${API_BASE_URL}/quizzes/`, { headers: { Authorization: `Bearer ${token}` } });
+          const quizzesList = resq.data || [];
+          setQuizzesCount(Array.isArray(quizzesList) ? quizzesList.length : 0);
+        } catch (err) {
+          console.error('Erro ao buscar quizzes:', err.response ? err.response.data : err.message);
+          setQuizzesCount(0);
+        }
       } catch (err) {
         console.error("Erro ao buscar usuários:", err.response ? err.response.data : err.message);
         setAllUsers([]);
@@ -171,7 +182,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       key: 'quizzes',
   icon: <FiBookOpen size={32} className="dashboard-icon" />,
       title: 'Quizzes',
-      value: 12,
+      value: quizzesCount === null ? '...' : quizzesCount,
       description: 'Quizzes cadastrados no sistema.'
     }
   ];
@@ -318,6 +329,11 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} />
         );
 
+      case 'questions':
+        return (
+          <QuestionsSection onBack={goToUserList} />
+        );
+
       case 'create-quiz':
         return (
           <QuizCreateSection onBack={goToUserList} />
@@ -371,6 +387,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
               onClick={() => changeSection('quizzes')}
             >
               <span>Quizzes</span>
+            </li>
+            <li 
+              className={activeSection === 'questions' ? 'active' : ''}
+              onClick={() => changeSection('questions')}
+            >
+              <span>Questões</span>
             </li>
             {/* Criar Quiz removido do menu lateral: criação agora via seção 'Quizzes' */}
           </ul>
