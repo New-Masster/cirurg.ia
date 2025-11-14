@@ -181,7 +181,8 @@ class Answer(Base):
     text = Column(Text, nullable=False)
     photo = Column(String, nullable=True)
     # NOTA: is_correct é NOT NULL e default=False.
-    # A garantia "exatamente UMA resposta correta por pergunta" é feita no banco via trigger (veja db_triggers.sql).
+    # A garantia "exatamente UMA resposta correta por pergunta" é feita no banco via
+    # combinação de índice parcial + trigger (definidos em backend/migrations/001_create_full_schema.sql).
     is_correct = Column(Boolean, nullable=False, default=False)
     explanation = Column(Text, nullable=True)
     display_order = Column(Integer, nullable=False, default=0)
@@ -255,7 +256,8 @@ class QuizAttemptAnswer(Base):
 # -----------------------------
 # Notas de aplicação / migração
 # -----------------------------
-# - Mantive o trigger db_triggers.sql sugerido anteriormente para garantir "EXATAMENTE UMA resposta correta por pergunta".
+# - A garantia "EXATAMENTE UMA resposta correta por pergunta" agora é aplicada no banco (índice parcial + trigger)
+#   através da migration `backend/migrations/001_create_full_schema.sql`.
 # - Como as respostas de tentativa são sempre fechadas e single-choice, removi payloads JSONB por resposta.
 # - is_correct em QuizAttemptAnswer é NOT NULL com default False; ao gravar a tentativa, a aplicação deve:
 #     * preencher selected_answer_id (ou deixar NULL quando usuário pulou),

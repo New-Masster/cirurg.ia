@@ -66,6 +66,7 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
               <tr>
                 <th>ID</th>
                 <th>Título</th>
+                <th>Criado por</th>
                 <th>Categoria</th>
                 <th>Questões</th>
                 <th>Ações</th>
@@ -76,6 +77,7 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
                 <tr key={q.id}>
                   <td>{q.id}</td>
                   <td>{q.title || q.name || '—'}</td>
+                  <td>{(q.creator_name) ? q.creator_name : (q.created_by !== null && q.created_by !== undefined ? q.created_by : '—')}</td>
                   <td>{q.category || '—'}</td>
                   <td>{Array.isArray(q.questions) ? q.questions.length : (q.num_questions || '—')}</td>
                   <td>

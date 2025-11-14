@@ -83,7 +83,7 @@ const QuestionsSection = ({ onBack }) => {
                 <tr key={q.id}>
                   <td>{q.id}</td>
                   <td style={{maxWidth:400, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}} title={q.text}>{q.text}</td>
-                  <td>{(q.created_by !== null && q.created_by !== undefined) ? q.created_by : 'Falta implementar'}</td>
+                  <td>{(q.creator_name) ? q.creator_name : ((q.created_by !== null && q.created_by !== undefined) ? q.created_by : '—')}</td>
                   <td>{q.num_quizzes}</td>
                   <td>
                     {/* Ações futuras: editar/excluir questões */}

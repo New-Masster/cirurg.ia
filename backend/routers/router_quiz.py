@@ -301,12 +301,24 @@ def list_quizzes(current_user: schemas.TokenData = Depends(get_current_active_us
         except Exception:
             status_val = None
         num_questions = len(q.quiz_questions) if getattr(q, 'quiz_questions', None) is not None else 0
+        # created_by and creator_name (when relationship available)
+        try:
+            created_by_id = q.created_by if getattr(q, 'created_by', None) is not None else (q.creator.id if getattr(q, 'creator', None) is not None and getattr(q.creator, 'id', None) is not None else None)
+        except Exception:
+            created_by_id = None
+        try:
+            creator_name = q.creator.name if getattr(q, 'creator', None) is not None and getattr(q.creator, 'name', None) is not None else None
+        except Exception:
+            creator_name = None
+
         out.append({
             'id': q.id,
             'title': q.title,
             'category': q.category.name if getattr(q, 'category', None) else None,
             'num_questions': num_questions,
-            'status': status_val
+            'status': status_val,
+            'created_by': created_by_id,
+            'creator_name': creator_name
         })
     return out
 
@@ -337,6 +349,12 @@ def list_questions(current_user: schemas.TokenData = Depends(get_current_active_
         except Exception:
             created_by_id = None
 
+        # tenta obter o nome do criador quando disponível (relationship)
+        try:
+            creator_name = q.creator.name if getattr(q, 'creator', None) is not None and getattr(q.creator, 'name', None) is not None else None
+        except Exception:
+            creator_name = None
+
         # número de quizzes onde a pergunta aparece
         try:
             num_quizzes = len(q.quiz_links) if getattr(q, 'quiz_links', None) is not None else 0
@@ -348,6 +366,7 @@ def list_questions(current_user: schemas.TokenData = Depends(get_current_active_
             'id': q.id,
             'text': q.text,
             'created_by': created_by_id,
+            'creator_name': creator_name,
             'num_quizzes': num_quizzes
         })
 
@@ -629,8 +648,27 @@ def update_quiz(quiz_id: int, payload: Dict = Body(...), current_user: schemas.T
 
     db.flush()
 
-    # 4) cria novas questões/alternativas e associações (mesma lógica do create)
+    # 4) cria novas questões/alternativas e associações (trata reuse quando question_id/id é fornecido)
     for qi, q in enumerate(payload.get('questions', [])):
+        # permite reutilizar questão existente se frontend enviar question_id ou id
+        existing_qid = q.get('question_id') or q.get('id')
+        if existing_qid:
+            try:
+                existing_qid = int(existing_qid)
+            except Exception:
+                existing_qid = None
+
+        if existing_qid:
+            existing_question = db.query(models.Question).filter(models.Question.id == existing_qid).first()
+            if existing_question:
+                qq = models.QuizQuestion(quiz_id=quiz.id, question_id=existing_question.id, display_order=qi, shuffle_answers=False)
+                db.add(qq)
+                continue
+            else:
+                # se id informado não existe, é melhor falhar cedo
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Questão referenciada (id={existing_qid}) não encontrada')
+
+        # caso não haja id, cria nova questão (mesma lógica do create_quiz)
         q_text = q.get('text') or ''
         question = models.Question(text=q_text, created_by=(db_user.id if db_user else None))
         db.add(question)

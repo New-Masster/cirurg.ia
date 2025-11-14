@@ -58,10 +58,19 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
         if (Array.isArray(q.questions) && q.questions.length > 0) {
           setQuestions(q.questions.map(qq => ({
             id: qq.id || (Date.now()+Math.random()),
+            // keep reference to original question id when the question comes from catalog
+            question_id: qq.id || null,
             text: qq.text || '',
             image: qq.image || null,
             options: (Array.isArray(qq.options) ? qq.options.map(o => ({ id: o.id || (Date.now()+Math.random()), text: o.text || '' })) : [emptyOption(), emptyOption()]),
-            correctIndex: qq.options ? qq.options.findIndex(o => o.is_correct) : 0
+            correctIndex: qq.options ? qq.options.findIndex(o => o.is_correct) : 0,
+            // snapshot to detect edits against original catalog question
+            _original_snapshot: {
+              text: qq.text || '',
+              image: qq.image || null,
+              options: (Array.isArray(qq.options) ? qq.options.map(o => o.text || '') : []),
+              correctIndex: qq.options ? qq.options.findIndex(o => o.is_correct) : 0
+            }
           })));
         } else {
           setQuestions([emptyQuestion()]);
@@ -97,6 +106,18 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
   const setOptionText = (qId, optId, text) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: q.options.map(o => o.id === optId ? { ...o, text } : o) } : q));
   const setCorrectIndex = (qId, idx) => updateQuestion(qId, { correctIndex: idx });
 
+  const isExistingQuestionEdited = (q) => {
+    if (!q || !q.question_id || !q._original_snapshot) return false;
+    if ((q.text || '') !== (q._original_snapshot.text || '')) return true;
+    if ((q.image || null) !== (q._original_snapshot.image || null)) return true;
+    if ((q.correctIndex || 0) !== (q._original_snapshot.correctIndex || 0)) return true;
+    const origOpts = q._original_snapshot.options || [];
+    const currOpts = Array.isArray(q.options) ? q.options.map(o => o.text || '') : [];
+    if (origOpts.length !== currOpts.length) return true;
+    for (let i = 0; i < origOpts.length; i++) if (origOpts[i] !== currOpts[i]) return true;
+    return false;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const payload = {
@@ -104,7 +125,9 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       title,
       image,
       questions: questions.map(q => {
-        if (q.question_id) return { question_id: q.question_id };
+        // If question came from existing catalog and was NOT edited, send reference to reuse existing question
+        if (q.question_id && !isExistingQuestionEdited(q)) return { question_id: q.question_id };
+        // Otherwise send full question payload (this will create a new question on server)
         return { text: q.text, image: q.image, options: q.options.map(o => ({ text: o.text })), correctIndex: q.correctIndex };
       })
     };
@@ -203,6 +226,12 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
               )}
               {questions.map((q, idx) => (
                 <div key={q.id} className="question-card">
+                  {/* show alert when editing an existing (catalog) question: editing will create a new question */}
+                  {q.question_id && isExistingQuestionEdited(q) && (
+                    <div style={{background:'#fff4e5', border:'1px solid #ffdca8', padding:10, borderRadius:6, marginBottom:10}}>
+                      <strong>Atenção:</strong> você está editando uma questão existente. As alterações aqui resultarão na criação de uma nova questão (a questão original no catálogo não será alterada). Se quiser modificar a questão original para todos os quizzes, edite-a via a página de perguntas.
+                    </div>
+                  )}
                   <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
                     <strong className="token-primary">Questão {idx+1}</strong>
                     <div>
