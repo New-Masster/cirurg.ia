@@ -8,63 +8,74 @@ try:
 except Exception:
     InferenceHTTPClient = None  # type: ignore
     _ROBOFLOW_SDK_AVAILABLE = False
+
 import tempfile
 import os
 import requests
-from typing import Any
+import logging
+import re
 from ..auth import get_current_user, get_current_user_optional
 from .. import schemas
 
 router = APIRouter(tags=["Inferência"])
 
+logger = logging.getLogger(__name__)
+
 
 def _parse_predictions(raw: Any) -> list[dict]:
-    """Normaliza o formato de predições do Roboflow para uma lista de dicts {label, confidence, class_id}."""
-    preds: list[dict] = []
+    """Normaliza diferentes formatos de resposta do Roboflow para uma lista de dicts com 'label' e 'confidence'."""
     if raw is None:
-        return preds
-    # Roboflow pode retornar um objeto (dict) onde chaves são labels
-    if isinstance(raw, dict):
-        for label, info in raw.items():
-            # info pode ser {confidence, class_id} ou similar
-            conf = info.get('confidence') if isinstance(info, dict) else None
-            class_id = info.get('class_id') if isinstance(info, dict) else None
-            try:
-                conf = float(conf) if conf is not None else 0.0
-            except Exception:
-                conf = 0.0
-            preds.append({"label": label, "confidence": conf, "class_id": class_id})
-        return preds
+        return []
 
-    # Ou pode já ser uma lista de boxes
+    preds = []
+    # Se já é uma lista de predições
     if isinstance(raw, list):
-        for item in raw:
-            label = item.get('label') or item.get('class') or item.get('class_name')
-            conf = item.get('confidence') or item.get('score') or 0.0
-            class_id = item.get('class_id') or item.get('id')
-            try:
-                conf = float(conf)
-            except Exception:
-                conf = 0.0
-            preds.append({"label": label, "confidence": conf, "class_id": class_id})
-        return preds
+        candidates = raw
+    elif isinstance(raw, dict):
+        # Caso comum: estrutura {'predictions': [...]}
+        if 'predictions' in raw:
+            candidates = raw.get('predictions') or []
+        else:
+            # Roboflow também pode retornar um dict mapeando label -> {confidence, class_id}
+            # Convertemos esse mapping para uma lista de items compatível com o restante do parser
+            candidates = []
+            for label, obj in raw.items():
+                if isinstance(obj, dict):
+                    item = dict(obj)
+                    # assegura que o rótulo esteja presente como 'label'
+                    if 'label' not in item:
+                        item['label'] = label
+                    candidates.append(item)
+                else:
+                    # se o valor não for dict, ignoramos
+                    continue
+    else:
+        # tentativa de interpretar estruturas comuns
+        candidates = []
 
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        # Roboflow object detection: {'x':..., 'y':..., 'width':..., 'height':..., 'confidence':0.9, 'class': 'name'}
+        confidence = item.get('confidence') or item.get('score') or item.get('probability') or 0.0
+        label = item.get('label') or item.get('class') or item.get('name') or str(item.get('class_id', ''))
+        try:
+            confidence = float(confidence)
+        except Exception:
+            confidence = 0.0
+        preds.append({
+            'label': label,
+            'confidence': confidence,
+            'raw': item
+        })
     return preds
 
 
-@router.post('/infer', summary='Inferir imagem via Roboflow')
+@router.post('/infer', summary='Inferência de Imagem')
 async def infer_image(file: UploadFile = File(...), current_user: Optional[schemas.TokenData] = Depends(get_current_user_optional)):
-    """Recebe upload multipart (campo 'file'), valida, envia ao Roboflow e retorna JSON amigável.
-
-    Retorno simplificado:
-    {
-      "best_label": "Bisturi",
-      "best_confidence": 0.78,
-      "predictions": [ {label, confidence, class_id}, ... ],
-      "raw": {...}  # resposta completa do Roboflow
-    }
+    """Recebe um arquivo de imagem e encaminha para o Roboflow (SDK ou HTTP fallback).
+    Retorna o melhor rótulo, confiança e todas as predições normalizadas.
     """
-    # Carrega configuração via env (melhor prática)
     API_KEY = os.getenv('ROBOFLOW_API_KEY')
     MODEL_ID = os.getenv('ROBOFLOW_MODEL_ID')
     try:
@@ -96,25 +107,102 @@ async def infer_image(file: UploadFile = File(...), current_user: Optional[schem
 
         # call Roboflow detect: prefer SDK when available, else fallback to HTTP
         raw = None
-        if _ROBOFLOW_SDK_AVAILABLE:
+        if _ROBOFLOW_SDK_AVAILABLE and InferenceHTTPClient is not None:
             try:
                 client = InferenceHTTPClient(api_url="https://serverless.roboflow.com", api_key=API_KEY)
-                # SDK accepts a local file path
                 result = client.infer(tmp_path, model_id=MODEL_ID)
                 raw = result
             except Exception as e:
                 raise HTTPException(status_code=502, detail=f'Roboflow SDK error: {str(e)}')
         else:
-            # fallback HTTP POST to detect endpoint
-            url = f"https://detect.roboflow.com/{MODEL_ID}?api_key={API_KEY}"
-            with open(tmp_path, 'rb') as f:
-                files = {'file': (file.filename, f, file.content_type or 'application/octet-stream')}
-                resp = requests.post(url, files=files, timeout=30)
+            # Fallback HTTP: try a configurable base URL, else try common Roboflow domains
+            base_url_env = os.getenv('ROBOFLOW_BASE_URL')
+            domains_to_try = []
+            if base_url_env:
+                domains_to_try.append(base_url_env.rstrip('/'))
+            else:
+                # order: detect (object detection), classify (classification), segment (segmentation)
+                domains_to_try = [
+                    'https://detect.roboflow.com',
+                    'https://classify.roboflow.com',
+                    'https://segment.roboflow.com',
+                ]
 
-            try:
-                raw = resp.json()
-            except Exception:
-                raise HTTPException(status_code=502, detail='Invalid response from Roboflow')
+            last_resp = None
+            last_url = None
+            for base in domains_to_try:
+                last_url = None
+                # Try three auth formats: query param, form field, Authorization header
+                auth_methods = ['query', 'form', 'header']
+                for method in auth_methods:
+                    if method == 'query':
+                        url = f"{base}/{MODEL_ID}?api_key={API_KEY}"
+                        data = None
+                        headers = None
+                    elif method == 'form':
+                        url = f"{base}/{MODEL_ID}"
+                        data = {'api_key': API_KEY}
+                        headers = None
+                    else:  # header
+                        url = f"{base}/{MODEL_ID}"
+                        data = None
+                        headers = {'Authorization': f'Bearer {API_KEY}'}
+
+                    last_url = url
+                    try:
+                        masked_url = re.sub(r'api_key=[^&]+', 'api_key=***', url)
+                    except Exception:
+                        masked_url = url
+                    logger.info(f"Calling Roboflow URL ({method}): {masked_url}")
+
+                    with open(tmp_path, 'rb') as f:
+                        files = {'file': (file.filename, f, file.content_type or 'application/octet-stream')}
+                        try:
+                            resp = requests.post(url, files=files, data=data, headers=headers, timeout=30)
+                        except requests.exceptions.RequestException as e:
+                            logger.info(f"Request to {masked_url} failed: {e}")
+                            last_resp = None
+                            continue
+
+                    # log status and response snippet for debug
+                    try:
+                        body_snippet = resp.text[:1000]
+                    except Exception:
+                        body_snippet = '<unreadable response>'
+                    logger.info(f"Roboflow response status={resp.status_code} body={body_snippet}")
+
+                    last_resp = resp
+
+                    # If 200, accept and parse
+                    if resp.status_code == 200:
+                        try:
+                            raw = resp.json()
+                        except Exception:
+                            raise HTTPException(status_code=502, detail='Invalid response from Roboflow')
+                        break
+
+                    # If authentication/permission errors or bad request, stop and surface error
+                    if resp.status_code in (400, 401, 403):
+                        text = resp.text or f'Status {resp.status_code}'
+                        raise HTTPException(status_code=502, detail=f"Roboflow returned {resp.status_code}: {text}")
+
+                    # If Method Not Allowed or Not Found, try next auth method or next domain
+                    if resp.status_code in (404, 405):
+                        # continue to next auth method
+                        continue
+
+                    # For any other status, surface the response
+                    text = resp.text or f'Status {resp.status_code}'
+                    raise HTTPException(status_code=502, detail=f"Roboflow returned {resp.status_code}: {text}")
+
+                # break outer loop if raw obtained
+                if raw is not None:
+                    break
+
+            # After trying all domains, if none returned 200, raise a descriptive error
+            if last_resp is None or last_resp.status_code != 200:
+                detail_text = last_resp.text if last_resp is not None else 'no response'
+                raise HTTPException(status_code=502, detail=f"No Roboflow endpoint accepted the request. Last URL: {last_url} Last response: {detail_text}")
 
         # Normalize predictions: Roboflow usually returns {'predictions': [...]}
         if isinstance(raw, dict) and 'predictions' in raw:
@@ -123,10 +211,16 @@ async def infer_image(file: UploadFile = File(...), current_user: Optional[schem
             preds = _parse_predictions(raw)
 
         # filter by threshold and sort
-        filtered = [p for p in preds if p['confidence'] >= THRESHOLD]
-        filtered.sort(key=lambda x: x['confidence'], reverse=True)
+        filtered = [p for p in preds if p.get('confidence', 0.0) >= THRESHOLD]
+        filtered.sort(key=lambda x: x.get('confidence', 0.0), reverse=True)
 
         best = filtered[0] if filtered else (preds[0] if preds else None)
+
+        # Log normalized results to aid debugging from client requests
+        try:
+            logger.info(f"Normalized preds={preds} filtered={filtered} best={best}")
+        except Exception:
+            pass
 
         return {
             'best_label': best['label'] if best else None,

@@ -22,7 +22,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30  # Tempo de validade do token de acesso em minu
 
 # Configura o esquema de autenticação OAuth2, que informa ao FastAPI como
 # esperar o token nas requisições (no cabeçalho 'Authorization').
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login", auto_error=False)
 
 # Dicionário para armazenar tokens revogados (logout).
 # Futurarmente implementar Redis quando for implementar back end em Docker.

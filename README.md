@@ -43,10 +43,16 @@ Siga os passos abaixo para clonar o projeto e configurar o ambiente de desenvolv
 
 Certifique-se de que os seguintes programas estão instalados em seu sistema:
 
-* **Git**
-* **Node.js (versão 14 ou superior)** e **npm**
-* **PostgreSQL**
-* **Python 3.9+**
+- **Git**
+- **Node.js (versão 14 ou superior)** e **npm**
+- **PostgreSQL**
+- **Python 3.9 — 3.11 (recomendado 3.11)**
+
+Observação sobre o SDK de inferência:
+
+- O pacote `inference-sdk` usado para comunicação direta com Roboflow tem compatibilidade limitada com versões recentes do Python (as versões atuais suportam até Python 3.11).
+- O `backend/requirements.txt` já inclui um marcador que evita instalar o SDK em Python >= 3.13. Em ambientes com Python mais novo, o backend utiliza automaticamente o fallback HTTP (não requer o SDK).
+- Se você deseja usar o SDK localmente, crie um ambiente virtual com Python 3.11 antes de instalar as dependências (veja exemplos abaixo).
 
 ### 💻 Configuração em Linux (Pop!\_OS)
 
@@ -82,6 +88,7 @@ Certifique-se de que os seguintes programas estão instalados em seu sistema:
     pip install -r requirements.txt
     ```
     * No arquivo `.env`, ajuste a URL de conexão para o seu banco de dados: `DB_URL=postgresql://cirurgia_ia:sua_senha_segura@localhost:5432/cirurgia_db`
+    * Copie `backend/.env.example` para `backend/.env` e preencha as variáveis sensíveis (não as commitando).
     * Rode o servidor em um terminal separado:
         ```bash
         uvicorn main:app --reload

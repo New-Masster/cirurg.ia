@@ -8,5 +8,8 @@ pytest
 passlib
 python-jose[cryptography]
 python-multipart
-inference-sdk
+# The inference-sdk is optional and only supports Python < 3.13 in released versions.
+# Use the HTTP fallback if your Python version is newer. The environment marker
+# prevents pip from trying to install the SDK on incompatible Python versions.
+inference-sdk; python_version < '3.13'
 requests
