@@ -3,6 +3,8 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, ScrollView 
 import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
 
 import * as ImagePicker from 'expo-image-picker';
+import axios from 'axios';
+import API from '@/config/api';
 import { StackScreenProps } from '@react-navigation/stack';
 import { useAuthStore } from '@/store/authStore';
 
@@ -20,11 +22,23 @@ type Props = StackScreenProps<RootStackParamList, 'EditProfile'>;
 const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
-  const [name, setName] = useState('Diane Carolina');
-  const [email, setEmail] = useState('dianecarolina@email.com');
+  const user = useAuthStore((s: any) => s.user);
+  const setUser = useAuthStore((s: any) => s.setUser);
+
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const token = useAuthStore((s: any) => s.token);
+
+  
   // use shared avatar state so updates reflect across screens
   const avatarUri = useAuthStore((s) => s.avatarUri);
   const setAvatarUri = useAuthStore((s) => s.setAvatarUri);
+  const makeAbsolute = (returned: string) => {
+    const absolute = returned.startsWith('http') ? returned : `${API}${returned}`;
+    // add cache buster so Image component refetches updated file
+    const ts = Date.now();
+    return absolute.includes('?') ? `${absolute}&ts=${ts}` : `${absolute}?ts=${ts}`;
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -41,7 +55,7 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.avatarContainer}>
           <Image
-            source={ avatarUri ? { uri: avatarUri } : dianeIcon }
+            source={ avatarUri ? { uri: avatarUri } : (user?.avatar ? { uri: user.avatar } : dianeIcon) }
             style={styles.avatarImage}
           />
           <TouchableOpacity
@@ -62,8 +76,51 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                 // expo-image-picker v14+ returns an object with assets array
                 const asset = (result as any).assets ? (result as any).assets[0] : result;
                 const uri = asset.uri;
-                // persist to shared store; actual upload to backend should be implemented elsewhere
+                // persist to shared store (preview)
                 setAvatarUri && setAvatarUri(uri);
+                // also update user avatar in store (local preview)
+                try {
+                  if (setUser) {
+                    const current = (useAuthStore as any).getState().user;
+                    if (current) {
+                      await setUser({ ...current, avatar: uri });
+                    }
+                  }
+                } catch (e) {
+                  console.warn('Failed to update user avatar', e);
+                }
+
+                // Immediately upload the captured photo to backend so it's persisted in the DB
+                (async () => {
+                  try {
+                    if (!token) return;
+                    if (!uri || !uri.startsWith('file')) return;
+                    const fd = new FormData();
+                    const filename = uri.split('/').pop() || `avatar.jpg`;
+                    const match = filename.match(/\.([a-zA-Z0-9]+)$/);
+                    const type = match ? `image/${match[1]}` : 'image/jpeg';
+                    // @ts-ignore
+                    fd.append('file', { uri, name: filename, type });
+
+                    const res = await axios.post(`${API}/users/me/avatar-upload`, fd, {
+                      headers: {
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'multipart/form-data',
+                      },
+                    });
+                    const returned = res.data && res.data.avatar_url;
+                    if (returned) {
+                      const absolute = makeAbsolute(returned);
+                      if (setUser) {
+                        const updated = { ...((useAuthStore as any).getState().user || {}), avatar: absolute } as any;
+                        await setUser(updated);
+                      }
+                      setAvatarUri && setAvatarUri(absolute);
+                    }
+                  } catch (err) {
+                    console.warn('Falha ao enviar avatar ao servidor (upload imediato)', err);
+                  }
+                })();
               }
             }}
             style={styles.avatarEditCircleTouch}
@@ -86,7 +143,83 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
           <TextInput value={email} onChangeText={setEmail} style={styles.input} placeholder="dianecarolina@email.com" placeholderTextColor="rgb(136,136,143)" keyboardType="email-address" />
         </View>
 
-        <TouchableOpacity style={styles.saveButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.saveButton} onPress={async () => {
+          // persist new name/email to store (local only; backend update not implemented)
+          try {
+            // 1) Upload avatar to backend if avatarUri points to a local file
+            const currentUser = (useAuthStore as any).getState().user;
+            if (avatarUri && avatarUri.startsWith('file')) {
+              // build FormData
+              const fd = new FormData();
+              const uri = avatarUri;
+              const filename = uri.split('/').pop() || `avatar.jpg`;
+              const match = filename.match(/\.([a-zA-Z0-9]+)$/);
+              const type = match ? `image/${match[1]}` : 'image/jpeg';
+              // @ts-ignore
+              fd.append('file', { uri, name: filename, type });
+
+              try {
+                if (!token) throw new Error('Token ausente');
+                const res = await axios.post(`${API}/users/me/avatar-upload`, fd, {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'multipart/form-data',
+                  },
+                });
+                const returned = res.data && res.data.avatar_url;
+                if (returned) {
+                  const absolute = makeAbsolute(returned);
+                  // update store and avatarUri
+                  if (setUser) {
+                    const updated = { ...(currentUser || {}), avatar: absolute } as any;
+                    await setUser(updated);
+                  }
+                  // update local avatarUri too
+                  setAvatarUri && setAvatarUri(absolute);
+                }
+              } catch (err) {
+                console.warn('Falha ao enviar avatar ao servidor', err);
+              }
+            }
+
+            // 2) Persist name/email to backend (if token available)
+            try {
+              if (token) {
+                const patchRes = await axios.patch(`${API}/users/me/`, { name, email }, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                const serverUser = patchRes.data;
+                if (serverUser) {
+                      // ensure avatar URL absolute
+                      if (serverUser.avatar && typeof serverUser.avatar === 'string' && !serverUser.avatar.startsWith('http')) {
+                        serverUser.avatar = makeAbsolute(serverUser.avatar);
+                      } else if (!serverUser.avatar) {
+                        // Defensive: if server didn't return avatar, keep current avatar to avoid wiping it
+                        serverUser.avatar = (useAuthStore as any).getState().user?.avatar ?? null;
+                      }
+                      await setUser && await setUser(serverUser);
+                } else {
+                  // fallback to local update if server did not return user
+                  const current = (useAuthStore as any).getState().user;
+                  const updated = { ...(current || {}), name, email } as any;
+                  await setUser && await setUser(updated);
+                }
+              } else {
+                const current = (useAuthStore as any).getState().user;
+                const updated = { ...(current || {}), name, email } as any;
+                await setUser && await setUser(updated);
+              }
+            } catch (err) {
+              console.warn('Falha ao atualizar nome/email no servidor, atualizando localmente', err);
+              const current = (useAuthStore as any).getState().user;
+              const updated = { ...(current || {}), name, email } as any;
+              await setUser && await setUser(updated);
+            }
+          } catch (e) {
+            console.warn('Falha ao atualizar usuário localmente', e);
+          }
+          navigation.goBack();
+        }}>
           <Text style={styles.saveButtonText}>Salvar alterações</Text>
         </TouchableOpacity>
       </ScrollView>

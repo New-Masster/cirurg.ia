@@ -31,6 +31,7 @@ type SettingsScreenProps = StackScreenProps<RootStackParamList, 'Settings'>;
 const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((s: AuthState) => s.setToken);
   const avatarUri = useAuthStore((s: AuthState) => s.avatarUri);
+  const user = useAuthStore((s: any) => s.user);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -38,9 +39,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
         <Text style={styles.title}>Configurações</Text>
 
         <View style={styles.profileWrapper}>
-          <Image source={ avatarUri ? { uri: avatarUri } : dianeIcon } style={styles.avatar} />
-          <Text style={styles.profileName}>Diane Carolina</Text>
-          <Text style={styles.profileEmail}>dianecarolina@email.com</Text>
+              <Image source={ avatarUri ? { uri: avatarUri } : (user?.avatar ? { uri: user.avatar } : { uri: `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name ?? 'Usuário')}&background=E9D9FF&color=6B46C1&rounded=true` }) } style={styles.avatar} />
+          <Text style={styles.profileName}>{user?.name ?? 'Usuário'}</Text>
+          <Text style={styles.profileEmail}>{user?.email ?? ''}</Text>
           <TouchableOpacity style={styles.editProfileButton} onPress={() => navigation.navigate('EditProfile')}>
             <Text style={styles.editProfileText}>Editar perfil</Text>
             <Text style={styles.editProfileChevron}>›</Text>

@@ -19,12 +19,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
+import API from '@/config/api';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = 'http://192.168.0.21:8000';
-
+ 
 // Tipos para navegação
 type RootStackParamList = {
   Login: undefined;
@@ -61,7 +61,7 @@ const RecoverPasswordScreen: React.FC<RecoverPasswordScreenProps> = ({ navigatio
 
     /* MODO PRODUÇÃO
     try {
-      const response = await axios.post(`${API_URL}/forgot-password/`, { email });
+  const response = await axios.post(`${API}/forgot-password/`, { email });
       navigation.navigate('EmailSent', { email });
     } catch (error) {
       console.error('Erro ao solicitar recuperação de senha:', error);

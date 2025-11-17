@@ -14,12 +14,13 @@ import {
   Platform,
   Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import { useAuthStore, AuthState } from '@/store/authStore';
+import API from '@/config/api';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
@@ -33,22 +34,27 @@ type RootStackParamList = {
 type ChangePasswordScreenProps = StackScreenProps<RootStackParamList, 'ChangePassword'>;
 
 const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const [novaSenha, setNovaSenha] = useState<string>('');
   const [confirmarSenha, setConfirmarSenha] = useState<string>('');
+  const [senhaAtual, setSenhaAtual] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const token = useAuthStore((state: AuthState) => state.token);
   const setToken = useAuthStore((state: AuthState) => state.setToken);
-  const API_URL = 'http://192.168.0.21:8000';
 
   const handleAlterarSenha = async () => {
     if (!novaSenha || !confirmarSenha) {
       Alert.alert('Erro', 'Por favor, preencha todos os campos.');
       return;
     }
-    if (novaSenha.length < 6) {
-      Alert.alert('Erro', 'A nova senha deve ter no mínimo 6 caracteres.');
+    if (!senhaAtual) {
+      Alert.alert('Erro', 'Por favor, informe sua senha atual.');
+      return;
+    }
+    if (novaSenha.length < 8) {
+      Alert.alert('Erro', 'A nova senha deve ter no mínimo 8 caracteres.');
       return;
     }
     if (novaSenha !== confirmarSenha) {
@@ -76,9 +82,10 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
 
     /* MODO PRODUÇÃO: Descomente para usar com backend real
     try {
-      const response = await axios.post(
-        `${API_URL}/change-password/`,
+      // Backend espera { old_password, new_password }
+      const response = await axios.post(`${API}/change-password/`,
         {
+          old_password: senhaAtual,
           new_password: novaSenha,
         },
         {
@@ -150,7 +157,7 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
           
           <View style={styles.inputContainer}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Nova senha</Text>
+                <Text style={styles.inputLabel}>Nova senha</Text>
               <View style={styles.inputFieldContainer}>
                 <Feather name="lock" size={20} color="rgb(178, 186, 193)" style={styles.inputIcon} />
                 <TextInput
@@ -170,6 +177,21 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
                 </TouchableOpacity>
               </View>
             </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Senha atual</Text>
+                <View style={styles.inputFieldContainer}>
+                  <Feather name="lock" size={20} color="rgb(178, 186, 193)" style={styles.inputIcon} />
+                  <TextInput
+                    style={styles.inputText}
+                    placeholder="Senha atual"
+                    placeholderTextColor="rgb(178, 186, 193)"
+                    secureTextEntry
+                    value={senhaAtual}
+                    onChangeText={setSenhaAtual}
+                  />
+                </View>
+              </View>
             
             <Text style={styles.infoText}>
               * Use no mínimo 8 caracteres com letras, números e símbolos.
@@ -204,15 +226,30 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
             onPress={handleAlterarSenha}
             disabled={loading}
           >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.sendButtonText}>Entrar</Text>
-            )}
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.sendButtonText}>Mudar senha</Text>
+              )}
           </TouchableOpacity>
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Fixed bottom action so the button is always visible */}
+  <View style={[styles.bottomBar, { bottom: (insets.bottom || 0) + 12 }]} pointerEvents={loading ? 'none' : 'auto'}>
+        <TouchableOpacity 
+          style={[styles.bottomAction, loading && styles.sendButtonDisabled]}
+          onPress={handleAlterarSenha}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.bottomActionText}>Mudar senha</Text>
+          )}
+        </TouchableOpacity>
+      </View>
     </SafeAreaView>
   );
 };
@@ -397,6 +434,41 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingTop: height * 0.12,
     paddingBottom: height * 0.15,
+  },
+  bottomBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    zIndex: 2000,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+  },
+  bottomAction: {
+    width: '100%',
+    maxWidth: 420,
+    height: Math.max(48, height * 0.065),
+    backgroundColor: '#5FBDFF',
+    borderRadius: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+  },
+  bottomActionText: {
+    fontSize: Math.max(17, width * 0.045),
+    fontWeight: '600',
+    color: '#FFFFFF',
+    textAlign: 'center',
   },
 });
 

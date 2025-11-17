@@ -59,13 +59,14 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
   const setToken = useAuthStore((state: AuthState) => state.setToken);
   const [showFilter, setShowFilter] = useState(false);
 
+  const setUser = useAuthStore((s: any) => s.setUser);
   const handleLogout = async () => {
-    setToken(null);
+    await setToken(null);
     try {
-      await AsyncStorage.removeItem('userToken');
+      if (setUser) await setUser(null);
       console.log('Token de usuário removido. Realizando logout.');
     } catch (e) {
-      console.error("Failed to remove token from storage", e);
+      console.error("Failed to clear user data", e);
     }
   };
 

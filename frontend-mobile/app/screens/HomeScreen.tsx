@@ -56,7 +56,9 @@ type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
 
 const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state) => state.setToken);
+  const setUser = useAuthStore((state: any) => state.setUser);
   const avatarUri = useAuthStore((state) => state.avatarUri);
+  const user = useAuthStore((state: any) => state.user);
 
   // saudação dinâmica baseada no horário local
   const getGreeting = () => {
@@ -82,12 +84,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   ];
 
   const handleLogout = async () => {
-    setToken(null);
+    await setToken(null);
     try {
-      await AsyncStorage.removeItem('userToken');
+      // clear persisted user as well
+      if (setUser) await setUser(null);
       console.log('Token de usuário removido. Realizando logout.');
     } catch (e) {
-      console.error("Failed to remove token from storage", e);
+      console.error("Failed to clear user data", e);
     }
   };
 
@@ -100,12 +103,12 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         <View style={styles.header}>
           <View style={styles.profileSection}>
             <Image 
-              source={ avatarUri ? { uri: avatarUri } : dianeIcon }
+              source={ avatarUri ? { uri: avatarUri } : (user?.avatar ? { uri: user.avatar } : { uri: `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name ?? 'Usuário')}&background=E9D9FF&color=6B46C1&rounded=true` }) }
               style={styles.profileImage}
             />
             <View style={styles.greetingSection}>
               <Text style={styles.greetingText}>{greeting},</Text>
-              <Text style={styles.userName}>Diane Carolina</Text>
+              <Text style={styles.userName}>{user?.name ?? 'Usuário'}</Text>
             </View>
           </View>
           <TouchableOpacity style={styles.notificationButton}>

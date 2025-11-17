@@ -6,11 +6,16 @@ import {
   Image,
   TextInput,
   TouchableOpacity,
+  Modal,
+  ActivityIndicator,
   Dimensions,
   Alert,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import axios from 'axios';
+import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
 import { StackScreenProps } from '@react-navigation/stack';
 import { Feather } from '@expo/vector-icons';
 
@@ -29,30 +34,45 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
   const insets = useSafeAreaInsets();
     const headerTop = Math.max(8, insets.top + 6);
     const [showPassword, setShowPassword] = useState(false);
+  const token = useAuthStore((s: any) => s.token);
+  const setToken = useAuthStore((s: any) => s.setToken);
+  const [loading, setLoading] = useState(false);
+    const [confirmVisible, setConfirmVisible] = useState(false);
 
-  const handleDelete = () => {
-    // Aqui você integraria com o backend para deletar a conta.
-    // Por enquanto apenas mostra um alerta e volta.
+  const handleDeactivate = () => {
     if (!password) {
       Alert.alert('Campo vazio', 'Digite sua senha para confirmar a ação.');
       return;
     }
 
-    Alert.alert(
-      'Confirmar exclusão',
-      'Tem certeza que deseja deletar sua conta? Esta ação não pode ser desfeita.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Deletar',
-          style: 'destructive',
-          onPress: () => {
-            // TODO: chamar API de exclusão.
-            navigation.popToTop();
-          },
-        },
-      ]
-    );
+    // show our custom confirmation modal instead of Alert
+    setConfirmVisible(true);
+  };
+
+  const confirmDeactivate = async () => {
+    try {
+      setLoading(true);
+      if (!token) throw new Error('Usuário não autenticado');
+      const res = await axios.post(`${API}/users/me/deactivate`, { password }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setConfirmVisible(false);
+      // show success then logout: clear token and let AppLayout switch to login stack
+      Alert.alert('Conta desativada', 'Sua conta foi desativada com sucesso. Você será redirecionado para o login.', [
+        { text: 'OK', onPress: () => {
+          setToken && setToken(null);
+        } }
+      ]);
+    } catch (err: any) {
+      console.warn('Falha ao desativar conta', err);
+      if (axios.isAxiosError(err) && err.response) {
+        Alert.alert('Erro', err.response.data.detail || 'Falha ao desativar a conta.');
+      } else {
+        Alert.alert('Erro', 'Falha ao conectar com o servidor.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,7 +90,7 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <Text style={styles.cardTitle}>Deletar usuário</Text>
+            <Text style={styles.cardTitle}>Desativar conta</Text>
             <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeButton}>
               <Text style={styles.closeX}>✕</Text>
             </TouchableOpacity>
@@ -82,7 +102,7 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           <Text style={styles.description}>
-            Tem certeza que deseja excluir sua conta? Para deletar conta digite sua senha:
+            Tem certeza que deseja desativar sua conta? Uma vez desativada, não é possível ativá-la novamente. Para desativar digite sua senha:
           </Text>
 
           <View style={styles.inputWrapper}>
@@ -108,13 +128,46 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
 
             <View style={styles.deleteButton}>
-              <TouchableOpacity style={styles.deleteButtonInner} onPress={handleDelete}>
-                <Text style={styles.deleteButtonText}>Deletar</Text>
+              <TouchableOpacity
+                style={[styles.deleteButtonInner, loading && { opacity: 0.6 }]}
+                onPress={handleDeactivate}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityLabel="Desativar conta"
+                testID="deactivate-button"
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.deleteButtonText}>Desativar</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </ScrollView>
+      {/* Confirmation modal */}
+      <Modal
+        visible={confirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setConfirmVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Confirmar desativação</Text>
+            <Text style={styles.modalText}>Tem certeza que deseja desativar sua conta? Esta ação é irreversível.</Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCancel} onPress={() => setConfirmVisible(false)} disabled={loading}>
+                <Text style={styles.modalCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.modalConfirm, loading && { opacity: 0.7 }]} onPress={confirmDeactivate} disabled={loading}>
+                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalConfirmText}>Desativar</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -137,6 +190,68 @@ const styles = StyleSheet.create({
     color: 'rgb(74,80,85)',
     marginBottom: 16,
     textAlign: 'center',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    alignItems: 'center',
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: 'rgb(34,34,34)',
+    marginBottom: 8,
+  },
+  modalText: {
+    fontSize: 14,
+    color: 'rgb(66,66,66)',
+    textAlign: 'center',
+    marginBottom: 18,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+    gap: 12,
+  },
+  modalCancel: {
+    flex: 1,
+    backgroundColor: '#F3F4F6',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: {
+    color: '#111827',
+    fontWeight: '600',
+  },
+  modalConfirm: {
+    flex: 1,
+    backgroundColor: 'rgb(208,46,46)',
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalConfirmText: {
+    color: '#fff',
+    fontWeight: '700',
   },
   card: {
     width: Math.min(CARD_MAX_WIDTH, SCREEN_WIDTH - HORIZONTAL_PADDING * 2),

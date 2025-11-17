@@ -4,14 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import axios, { isAxiosError } from 'axios'; // ajuste conforme seu backend
+import API from '@/config/api';
 
 import { StackScreenProps } from '@react-navigation/stack';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = 'http://192.168.0.21:8000';
-
+ 
 type RootStackParamList = {
   ResetPassword: { email?: string; codigo?: string } | undefined;
   Login: undefined;
@@ -42,7 +42,7 @@ const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ navigation, r
     setLoading(true);
 
     try {
-      await axios.post(`${API_URL}/reset-password-code/`, {
+  await axios.post(`${API}/reset-password-code/`, {
         email,
         code: codigo,
         new_password: novaSenha,

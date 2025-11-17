@@ -16,6 +16,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
 import { ActivityIndicator } from 'react-native';
 
 
@@ -103,10 +104,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
     try {
       setUploading(true);
 
-        // Ajuste a URL conforme sua configuração local (mesma usada em outras telas)
-        // Atualizada para o IP da máquina atual (use o IP exibido pelo Metro/Expo)
-        const API_URL = 'http://192.168.1.46:8000';
-
+  // API_URL centralizado importado de src/config/api.ts
       const uriParts = imageUri.split('/');
       const name = uriParts[uriParts.length - 1] || 'photo.jpg';
       const fileType = name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -121,7 +119,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       // Use fetch instead of axios for React Native multipart uploads
-      const resp = await fetch(`${API_URL}/infer`, {
+  const resp = await fetch(`${API}/infer`, {
         method: 'POST',
         headers,
         body: form,

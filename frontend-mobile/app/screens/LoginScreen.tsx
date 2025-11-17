@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar as RNStatusBar, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,6 +6,8 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import { useRouter } from 'expo-router';
 import axios from 'axios';
+import API from '@/config/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppNavigation from '@/utils/navigation';
 import { useAuthStore, AuthState } from '@/store/authStore';
 
@@ -13,7 +15,6 @@ import { useAuthStore, AuthState } from '@/store/authStore';
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = (global && (global as any).API_URL) ? (global as any).API_URL : 'http://10.179.148.71:8000';
 
 // Define os tipos para a navegação
 type RootStackParamList = {
@@ -30,9 +31,28 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const [senha, setSenha] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [rememberMe, setRememberMeLocal] = useState<boolean>(false);
+  const [editingApi, setEditingApi] = useState<boolean>(false);
+  const [apiInput, setApiInput] = useState<string>('');
   const setToken = useAuthStore((state: AuthState) => state.setToken);
+  const setUser = useAuthStore((state: any) => state.setUser);
+  const setRememberMe = useAuthStore((s: any) => s.setRememberMe);
   const router = useRouter();
   const { navigateToHome } = useAppNavigation(navigation as any);
+
+  useEffect(() => {
+    // load persisted api url (if user set it previously in the app)
+    (async () => {
+      try {
+        const saved = await AsyncStorage.getItem('apiUrl');
+        if (saved) {
+          API.set(saved);
+        }
+      } catch (e) {
+        // ignore
+      }
+    })();
+  }, []);
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -53,19 +73,33 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
 
     try {
       // Adiciona timeout para evitar requests pendurados indefinidamente
-      const response = await axios.post(`${API_URL}/login/`, {
+      const response = await axios.post(`${API}/login/`, {
         email,
         password: senha,
       }, { timeout: 10000 });
 
-      const { access_token } = response.data || {};
+      const { access_token, user } = response.data || {};
 
       if (!access_token) {
         throw new Error('Resposta do servidor inválida: token ausente.');
       }
 
-      // Persiste token via store (o store grava em AsyncStorage)
-      await setToken(access_token);
+      // Persiste token e dados do usuário via store
+      // se rememberMe for false, não persistimos em AsyncStorage
+      await setToken(access_token, rememberMe);
+      setRememberMe && setRememberMe(rememberMe);
+      if (setUser && user) {
+        // backend may return a relative avatar path (e.g. /static/avatars/...), convert to absolute URL
+        try {
+          const avatar = user.avatar;
+          if (avatar && typeof avatar === 'string' && !avatar.startsWith('http')) {
+            user.avatar = `${API}${avatar}`;
+          }
+        } catch (e) {
+          // ignore
+        }
+        await setUser(user, rememberMe);
+      }
 
       Alert.alert('Sucesso', 'Login realizado com sucesso!');
       navigateToHome();
@@ -172,6 +206,53 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
                 <Text style={styles.loginButtonText}>Entrar</Text>
               )}
             </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 12, gap: 12 }}>
+              <TouchableOpacity onPress={() => setRememberMeLocal(!rememberMe)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Feather name={rememberMe ? 'check-square' : 'square'} size={18} color="#000" />
+                <Text> Lembrar-me </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={async () => {
+                const current = String(API);
+                setApiInput(current);
+                setEditingApi(true);
+              }} style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
+                <Text style={{ color: '#333' }}>Editar API</Text>
+              </TouchableOpacity>
+            </View>
+
+            {editingApi ? (
+              <View style={{ padding: 12, marginTop: 12, borderRadius: 8, backgroundColor: '#F6F6F6' }}>
+                <Text style={{ marginBottom: 6, fontWeight: '600' }}>API URL</Text>
+                <TextInput
+                  value={apiInput}
+                  onChangeText={setApiInput}
+                  placeholder="http://192.168.x.x:8000"
+                  style={{ borderWidth: 1, borderColor: '#DDD', padding: 8, borderRadius: 6, marginBottom: 8 }}
+                  autoCapitalize="none"
+                />
+                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                  <TouchableOpacity onPress={() => setEditingApi(false)} style={{ padding: 8 }}>
+                    <Text>Cancelar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={async () => {
+                    try {
+                      const v = apiInput.trim();
+                      if (!v) throw new Error('URL inválida');
+                      API.set(v);
+                      await AsyncStorage.setItem('apiUrl', v);
+                      setEditingApi(false);
+                      Alert.alert('Pronto', 'URL da API atualizada.');
+                    } catch (e) {
+                      Alert.alert('Erro', 'Não foi possível salvar a URL da API.');
+                    }
+                  }} style={{ padding: 8 }}>
+                    <Text style={{ fontWeight: '700' }}>Salvar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
 
             <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
               <Text style={styles.linkText}>Não tem uma conta? Cadastre-se</Text>

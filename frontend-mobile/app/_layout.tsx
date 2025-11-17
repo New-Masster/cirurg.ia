@@ -1,5 +1,5 @@
 import React from 'react';
-import { LogBox } from 'react-native';
+import { LogBox, Platform } from 'react-native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { useAuthStore } from '@/store/authStore';
 

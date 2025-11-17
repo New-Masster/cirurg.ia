@@ -6,12 +6,11 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
-
-const API_URL = 'http://192.168.0.21:8000';
 
 // Define os tipos para a navegação
 type RootStackParamList = {
@@ -27,6 +26,7 @@ type SignupScreenProps = StackScreenProps<RootStackParamList, 'Signup'>;
 const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
   const [nome, setNome] = useState<string>('');
   const [email, setEmail] = useState<string>('');
+  const [matricula, setMatricula] = useState<string>('');
   const [senha, setSenha] = useState<string>('');
   const [confirmarSenha, setConfirmarSenha] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -41,6 +41,10 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
   const handleCadastro = async () => {
     if (!nome) {
       Alert.alert('Erro', 'Por favor, insira seu nome completo.');
+      return;
+    }
+    if (!matricula) {
+      Alert.alert('Erro', 'Por favor, insira sua matrícula.');
       return;
     }
     if (!validateEmail(email)) {
@@ -61,27 +65,19 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
     }
 
     setLoading(true);
-
-    // MODO TESTE: Simula cadastro bem-sucedido
-    setTimeout(() => {
-      setLoading(false);
-      Alert.alert('Sucesso', 'Usuário cadastrado com sucesso! Agora você pode fazer login.');
-      navigation.navigate('Login');
-    }, 1500); // Simula 1.5s de loading
-
-    /* MODO PRODUÇÃO: Descomente para usar com backend real
     try {
-      const response = await axios.post(`${API_URL}/users/`, {
+      const response = await axios.post(`${API}/users/`, {
         name: nome,
         email,
+        matricula,
         password: senha,
       });
 
       console.log('Resposta da API:', response.data);
-
+      setLoading(false);
       Alert.alert('Sucesso', 'Usuário cadastrado com sucesso! Agora você pode fazer login.');
       navigation.navigate('Login');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erro de cadastro:', error);
       if (axios.isAxiosError(error) && error.response) {
         const backendMessage = error.response.data.detail || error.response.data.message || JSON.stringify(error.response.data);
@@ -89,10 +85,8 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
       } else {
         Alert.alert('Erro', 'Falha na conexão com o servidor. Verifique sua rede.');
       }
-    } finally {
       setLoading(false);
     }
-    */
   };
 
   return (
@@ -144,6 +138,19 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
                 placeholderTextColor="#8E8E93"
                 value={nome}
                 onChangeText={setNome}
+              />
+            </View>
+
+            {/* Campo Matrícula */}
+            <View style={styles.inputField}>
+              <Feather name="hash" size={24} color="#8E8E93" />
+              <TextInput
+                style={styles.inputText}
+                placeholder="Matrícula"
+                placeholderTextColor="#8E8E93"
+                value={matricula}
+                onChangeText={setMatricula}
+                autoCapitalize="none"
               />
             </View>
 
