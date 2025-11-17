@@ -17,7 +17,7 @@ type RootStackParamList = {
   CameraSearch: undefined;
   Quiz: undefined;
   Settings: undefined;
-  InstrumentNotFound: undefined;
+  InstrumentNotFound: { imageUri?: string } | undefined;
 };
 
 type Props = StackScreenProps<RootStackParamList, 'InstrumentNotFound'>;
@@ -95,14 +95,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     marginTop: 4,
-    marginBottom: 12
+    marginBottom: 12,
   },
   backButton: {
     width: 44,
     height: 44,
     borderRadius: 100,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
   backImage: { width: 35, height: 35, resizeMode: 'contain' },
   headerTitleWrap: {
@@ -111,14 +111,14 @@ const styles = StyleSheet.create({
     right: 0,
     height: 44,
     alignItems: 'center',
-    justifyContent: 'center'
+    justifyContent: 'center',
   },
   title: {
     fontSize: 20,
     fontWeight: '700',
     color: 'rgb(74,80,85)',
     textAlign: 'center',
-    fontFamily: 'Poppins'
+    fontFamily: 'Poppins',
   },
   headerRightPlaceholder: { width: 44, height: 44 },
 
@@ -130,12 +130,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 36,
   },
+  previewImage: {
+    width: 260,
+    height: 260,
+    borderRadius: 12,
+    marginBottom: 14,
+    resizeMode: 'cover',
+  },
   notFoundTitle: {
     fontSize: 16,
     fontWeight: '500',
     color: 'rgb(74,80,85)',
     marginBottom: 12,
-    fontFamily: 'Poppins'
+    fontFamily: 'Poppins',
   },
   notFoundMessage: {
     fontSize: 11,
@@ -145,7 +152,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     maxWidth: 336,
     marginBottom: 20,
-    fontFamily: 'Poppins'
+    fontFamily: 'Poppins',
   },
   tryAgainButton: {
     backgroundColor: 'rgb(255,176,70)',
@@ -153,19 +160,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     borderRadius: 24,
     width: 260,
-    alignItems: 'center'
+    alignItems: 'center',
   },
   tryAgainText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600'
+    fontWeight: '600',
   },
 
   floatingCardWrap: {
     position: 'absolute',
     left: 16,
     right: 16,
-    alignItems: 'center'
+    alignItems: 'center',
   },
   floatingCard: {
     width: '100%',
@@ -177,7 +184,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 1,
     shadowRadius: 13,
     elevation: 6,
-    flexDirection: 'column'
+    flexDirection: 'column',
   },
   floatingTextBlock: {
     marginBottom: 8,
@@ -187,24 +194,24 @@ const styles = StyleSheet.create({
     color: 'rgb(74,80,85)',
     fontWeight: '400',
     fontFamily: 'Poppins',
-    marginBottom: 2
+    marginBottom: 2,
   },
   floatingSubtitle: {
     fontSize: 14,
     color: 'rgb(111,121,128)',
-    fontFamily: 'Poppins'
+    fontFamily: 'Poppins',
   },
   floatingButton: {
     marginTop: 10,
     backgroundColor: 'rgb(95,189,255)',
     paddingVertical: 12,
     borderRadius: 12,
-    alignItems: 'center'
+    alignItems: 'center',
   },
   floatingButtonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600'
+    fontWeight: '600',
   },
 
   bottomNav: {

@@ -14,6 +14,9 @@ import { StackScreenProps } from '@react-navigation/stack';
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import axios from 'axios';
+import { useAuthStore } from '@/store/authStore';
+import { ActivityIndicator } from 'react-native';
 
 
 const { width, height } = Dimensions.get('window');
@@ -30,8 +33,10 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
   const [facing, setFacing] = useState<CameraType>('back');
   const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<boolean>(false);
   const cameraRef = useRef<CameraView>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
+  const token = useAuthStore((s) => s.token);
 
   const takePicture = async () => {
     if (!cameraReady) {
@@ -92,19 +97,63 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
     setImageUri(null);
   };
 
-  const processImage = () => {
-    if (imageUri) {
-      // Aqui você implementará a lógica para enviar a imagem para a API de reconhecimento
-      Alert.alert(
-        'Imagem Processada',
-        'A imagem será enviada para análise de instrumentos cirúrgicos.',
-        [
-          {
-            text: 'OK',
-            onPress: () => navigation.navigate('Home'),
-          },
-        ]
-      );
+  const processImage = async () => {
+    if (!imageUri) return;
+
+    try {
+      setUploading(true);
+
+        // Ajuste a URL conforme sua configuração local (mesma usada em outras telas)
+        // Atualizada para o IP da máquina atual (use o IP exibido pelo Metro/Expo)
+        const API_URL = 'http://192.168.1.46:8000';
+
+      const uriParts = imageUri.split('/');
+      const name = uriParts[uriParts.length - 1] || 'photo.jpg';
+      const fileType = name.split('.').pop()?.toLowerCase() || 'jpg';
+      const mimeType = fileType === 'png' ? 'image/png' : 'image/jpeg';
+
+      const form = new FormData();
+      // react-native / Expo expects file object with uri, name and type
+      // @ts-ignore
+      form.append('file', { uri: imageUri, name, type: mimeType });
+
+      const headers: any = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      // Use fetch instead of axios for React Native multipart uploads
+      const resp = await fetch(`${API_URL}/infer`, {
+        method: 'POST',
+        headers,
+        body: form,
+      });
+
+      if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error(`Server responded ${resp.status}: ${text}`);
+      }
+
+      const data = await resp.json();
+      // data expected: { best_label, best_confidence, predictions, raw }
+      const best = data?.best_label;
+      const confNum = typeof data?.best_confidence === 'number' ? data.best_confidence : null; // 0..1
+      const conf = confNum !== null ? (confNum * 100).toFixed(1) + '%' : 'N/A';
+
+      // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
+      const MIN_CONF = 0.7;
+      if (!best || confNum === null || confNum < MIN_CONF) {
+        navigation.navigate('InstrumentNotFound', { imageUri });
+        return;
+      }
+
+      Alert.alert('Resultado da Análise', `Instrumento: ${best}\nConfiança: ${conf}`, [
+        { text: 'OK', onPress: () => navigation.navigate('Home') },
+      ]);
+    } catch (error: any) {
+      console.error('Erro ao enviar imagem para inferência:', error);
+      const message = error?.message || 'Falha ao comunicar com o servidor.';
+      Alert.alert('Erro', String(message));
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -183,8 +232,12 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
             <Text style={styles.retakeButtonText}>Tentar Novamente</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.processButton} onPress={processImage}>
-            <Text style={styles.processButtonText}>Analisar Imagem</Text>
+          <TouchableOpacity style={styles.processButton} onPress={processImage} disabled={uploading}>
+            {uploading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.processButtonText}>Analisar Imagem</Text>
+            )}
           </TouchableOpacity>
         </View>
 
