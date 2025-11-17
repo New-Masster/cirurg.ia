@@ -14,7 +14,7 @@ import { useAuthStore, AuthState } from '@/store/authStore';
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = 'http://192.168.0.21:8000';
+const API_URL = (global && (global as any).API_URL) ? (global as any).API_URL : 'http://192.168.0.21:8000';
 
 // Define os tipos para a navegação
 type RootStackParamList = {
@@ -52,54 +52,29 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
 
     setLoading(true);
 
-    // MODO TESTE: Credenciais fixas para teste
-    if (email === 'usuario@gmail.com' && senha === '123456') {
-        setTimeout(() => {
-        setLoading(false);
-        const mockToken = 'mock-jwt-token-for-testing';
-        AsyncStorage.setItem('userToken', mockToken);
-        setToken(mockToken);
-        Alert.alert('Sucesso', 'Login realizado com sucesso!');
-        navigateToHome();
-      }, 1500); // Simula 1.5s de loading
-      return;
-    }
-
-    /* MODO PRODUÇÃO: Descomente para usar com backend real
     try {
       const response = await axios.post(`${API_URL}/login/`, {
         email,
         password: senha,
       });
 
-      console.log('Resposta da API:', response.data);
-
       const { access_token } = response.data;
 
       // Armazena o token de autenticação
       await AsyncStorage.setItem('userToken', access_token);
-      console.log('Token armazenado:', access_token);
-
       setToken(access_token);
       Alert.alert('Sucesso', 'Login realizado com sucesso!');
-      navigation.navigate('Home');
+      navigateToHome();
     } catch (error) {
       console.error('Erro de login:', error);
       if (axios.isAxiosError(error) && error.response) {
-        Alert.alert('Erro de Login', error.response.data.message || 'Falha no login. Verifique suas credenciais.');
+        Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || 'Falha no login. Verifique suas credenciais.');
       } else {
         Alert.alert('Erro', 'Falha na conexão com o servidor. Verifique sua rede.');
       }
     } finally {
       setLoading(false);
     }
-    */
-
-    // Para qualquer outra credencial em modo teste
-    setTimeout(() => {
-      setLoading(false);
-      Alert.alert('Erro de Login', 'Credenciais inválidas. Use:\nEmail: usuario@gmail.com\nSenha: 123456');
-    }, 1500);
   };
 
   return (

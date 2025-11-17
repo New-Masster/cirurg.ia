@@ -6,6 +6,7 @@ sqlalchemy
 boto3
 pytest
 passlib
+bcrypt
 python-jose[cryptography]
 python-multipart
 # The inference-sdk is optional and only supports Python < 3.13 in released versions.

@@ -103,8 +103,9 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
     try {
       setUploading(true);
 
-      // Ajuste a URL conforme sua configuração local (mesma usada em outras telas)
-  const API_URL = 'http://192.168.1.229:8000';
+        // Ajuste a URL conforme sua configuração local (mesma usada em outras telas)
+        // Atualizada para o IP da máquina atual (use o IP exibido pelo Metro/Expo)
+        const API_URL = 'http://192.168.1.46:8000';
 
       const uriParts = imageUri.split('/');
       const name = uriParts[uriParts.length - 1] || 'photo.jpg';

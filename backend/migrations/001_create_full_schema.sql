@@ -233,7 +233,7 @@ BEGIN
 
     -- Insert super admin only if not present
     PERFORM 1 FROM users WHERE email = 'admin@cirurgia.com';
-    IF NOT FOUND THEN+++++++
+    IF NOT FOUND THEN
         INSERT INTO users (email, matricula, name, hashed_password, role, created_by, created_at)
         VALUES (
             'admin@cirurgia.com',

@@ -84,6 +84,16 @@ async def infer_image(file: UploadFile = File(...), current_user: Optional[schem
         THRESHOLD = 0.2
 
     if not API_KEY or not MODEL_ID:
+        # Allow a developer mock mode to ease local testing without real Roboflow credentials.
+        # If DEV_MOCK_ROBOFLOW is set (1/true/yes) we return a deterministic mock prediction.
+        if os.getenv('DEV_MOCK_ROBOFLOW', '').lower() in ('1', 'true', 'yes'):
+            mock_pred = {'label': 'MockInstrument', 'confidence': 0.85, 'raw': {}}
+            return {
+                'best_label': mock_pred['label'],
+                'best_confidence': mock_pred['confidence'],
+                'predictions': [mock_pred],
+                'raw': {}
+            }
         raise HTTPException(status_code=500, detail='Roboflow API key or model id not configured on server')
 
     # basic validations

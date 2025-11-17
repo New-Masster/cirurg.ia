@@ -1,0 +1,6 @@
+
+# Optional backend dependencies
+# Put SDKs or extras that are not required for the default HTTP fallback
+# Example: inference-sdk (may not support newer Python versions)
+inference-sdk
+

@@ -1,0 +1,16 @@
+{
+  "name": "cirurg.ia Devcontainer",
+  "dockerComposeFile": [
+    "../docker-compose.yml",
+    "docker-compose.yml"
+  ],
+  "service": "workspace",
+  "workspaceFolder": "/workspace",
+  "shutdownAction": "stopCompose",
+  "postCreateCommand": "bash -lc 'set -e; python -m venv .venv || true; . .venv/bin/activate && python -m pip install --upgrade pip setuptools wheel || true; python -m pip install -r backend/requirements.txt || true; if [ -d frontend-mobile ]; then (cd frontend-mobile && npm install) || true; fi; if [ ! -f backend/.env ] && [ -f backend/.env.docker ]; then cp backend/.env.docker backend/.env && echo "Copied backend/.env.docker -> backend/.env"; fi'",
+  "forwardPorts": [8000, 5432],
+  "remoteUser": "vscode",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:1": {}
+  }
+}
