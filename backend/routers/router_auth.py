@@ -48,9 +48,13 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 # ----------------------------------------------------
 # LOGIN
 # ----------------------------------------------------
-@router.post("/login/", response_model=schemas.Token, summary="Login e Geração de Token")
+@router.post("/login/", response_model=schemas.TokenWithUser, summary="Login e Geração de Token")
+@router.post("/login", response_model=schemas.TokenWithUser, include_in_schema=False)
 def login(user_credentials: schemas.UserLogin, db: Session = Depends(get_db)):
-    """Autentica o usuário por email e senha e retorna o token de acesso JWT."""
+    """Autentica o usuário por email e senha e retorna o token de acesso JWT
+    junto com dados públicos do usuário (id, email, name, role, avatar).
+    Suporta tanto `/login` quanto `/login/` para compatibilidade com clientes.
+    """
     db_user = db.query(models.User).filter(models.User.email == user_credentials.email).first()
     if not db_user or not verify_password(user_credentials.password, db_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou senha incorretos.")
@@ -63,7 +67,15 @@ def login(user_credentials: schemas.UserLogin, db: Session = Depends(get_db)):
     access_token = create_access_token(
         data={"sub": db_user.email, "role": db_user.role.value}, expires_delta=access_token_expires
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    # Retorna token e dados mínimos do usuário para o client mobile usar imediatamente
+    user_public = {
+        "id": db_user.id,
+        "email": db_user.email,
+        "name": db_user.name,
+        "role": db_user.role.value if db_user.role is not None else None,
+        "avatar": db_user.avatar,
+    }
+    return {"access_token": access_token, "token_type": "bearer", "user": user_public}
 
 # ----------------------------------------------------
 # LOGOUT

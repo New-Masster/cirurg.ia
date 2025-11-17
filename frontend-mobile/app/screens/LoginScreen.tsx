@@ -6,7 +6,6 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import { useRouter } from 'expo-router';
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppNavigation from '@/utils/navigation';
 import { useAuthStore, AuthState } from '@/store/authStore';
 
@@ -14,7 +13,7 @@ import { useAuthStore, AuthState } from '@/store/authStore';
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
 
-const API_URL = (global && (global as any).API_URL) ? (global as any).API_URL : 'http://192.168.0.21:8000';
+const API_URL = (global && (global as any).API_URL) ? (global as any).API_URL : 'http://10.179.148.71:8000';
 
 // Define os tipos para a navegação
 type RootStackParamList = {
@@ -53,24 +52,41 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
     setLoading(true);
 
     try {
+      // Adiciona timeout para evitar requests pendurados indefinidamente
       const response = await axios.post(`${API_URL}/login/`, {
         email,
         password: senha,
-      });
+      }, { timeout: 10000 });
 
-      const { access_token } = response.data;
+      const { access_token } = response.data || {};
 
-      // Armazena o token de autenticação
-      await AsyncStorage.setItem('userToken', access_token);
-      setToken(access_token);
+      if (!access_token) {
+        throw new Error('Resposta do servidor inválida: token ausente.');
+      }
+
+      // Persiste token via store (o store grava em AsyncStorage)
+      await setToken(access_token);
+
       Alert.alert('Sucesso', 'Login realizado com sucesso!');
       navigateToHome();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erro de login:', error);
-      if (axios.isAxiosError(error) && error.response) {
-        Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || 'Falha no login. Verifique suas credenciais.');
+      // Axios network errors don't have `response` set. Provide clearer guidance.
+      if (axios.isAxiosError(error)) {
+        if (error.code === 'ECONNABORTED') {
+          Alert.alert('Tempo esgotado', 'A requisição ao servidor demorou demais (timeout). Verifique se o servidor está rodando e sua conexão.');
+        } else if (error.response) {
+          // Erro retornado pelo servidor (4xx/5xx)
+          Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || 'Falha no login. Verifique suas credenciais.');
+        } else {
+          // Erro de rede (DNS, host inacessível, CORS não se aplica em RN)
+          Alert.alert(
+            'Falha de Conexão',
+            'Não foi possível conectar ao servidor. Verifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado em API_URL.'
+          );
+        }
       } else {
-        Alert.alert('Erro', 'Falha na conexão com o servidor. Verifique sua rede.');
+        Alert.alert('Erro', 'Ocorreu um erro inesperado durante o login. Veja o console para detalhes.');
       }
     } finally {
       setLoading(false);

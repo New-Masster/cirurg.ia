@@ -54,6 +54,25 @@ class Token(BaseModel):
     access_token: str
     token_type: str
 
+
+# Schema que combina o token com dados mínimos do usuário para facilitar integrações
+# (útil para clientes mobile que querem token + perfil na mesma resposta)
+class UserPublic(BaseModel):
+    id: int
+    email: str
+    name: str
+    role: Optional[str] = None
+    avatar: Optional[str] = None
+
+    class Config:
+        orm_mode = True
+
+
+class TokenWithUser(BaseModel):
+    access_token: str
+    token_type: str
+    user: UserPublic
+
 # Schema para os dados decodificados do token JWT.
 # Representa as informações que serão extraídas do token para autenticação
 # e autorização em endpoints protegidos.
