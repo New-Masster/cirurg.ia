@@ -25,41 +25,70 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
+  const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user, payload? }
 
   const handleDelete = () => {
+    const isInactive = (user.is_active === false || user.is_active === 'false');
+    const isSuperAdmin = user.role === 'super_admin';
+    if (isSuperAdmin || isInactive) {
+      alert('Ação negada: usuário não pode ser inativado.');
+      return;
+    }
+    setPendingAction({ type: 'delete', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
   };
 
-  const handleConfirmDelete = async (password) => {
+  // Confirmação de senha generalizada para editar ou deletar
+  const handleConfirmPassword = async (password) => {
     setPasswordModalLoading(true);
     setPasswordModalError('');
     try {
       const token = localStorage.getItem('userToken');
       // checa senha
-  await fetch(`${API_BASE_URL}/check-password/`, {
+      const chk = await fetch(`${API_BASE_URL}/check-password/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ password })
-      }).then(r => {
-        if (!r.ok) throw new Error('Senha incorreta');
       });
+      if (!chk.ok) throw new Error('Senha incorreta');
 
-      // depois de checar, chama o delete
-  const DELETE_URL = `${API_BASE_URL}/admin/users/${user.id}`;
-      await fetch(DELETE_URL, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }).then(r => {
-        if (!r.ok) throw new Error('Falha ao excluir');
-      });
-
-      setPasswordModalOpen(false);
-      if (onUserAction) onUserAction();
-      if (onBack) onBack();
+      // Executa ação protegida
+      if (pendingAction?.type === 'delete') {
+        const DEACTIVATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}/deactivate`;
+        const r = await fetch(DEACTIVATE_URL, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) throw new Error('Falha ao inativar');
+        setPasswordModalOpen(false);
+        if (onUserAction) onUserAction();
+        if (onBack) onBack();
+        alert(`Usuário ${pendingAction.user.name} (ID: ${pendingAction.user.id}) inativado com sucesso.`);
+      } else if (pendingAction?.type === 'edit') {
+        const payload = pendingAction.payload || {};
+        const UPDATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}`;
+        const r = await fetch(UPDATE_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(payload)
+        });
+        if (!r.ok) {
+          const txt = await r.text();
+          throw new Error(txt || 'Falha ao atualizar usuário');
+        }
+        const updated = await r.json();
+        setPasswordModalOpen(false);
+        if (onUserAction) onUserAction();
+        alert(`Usuário ${updated.name} atualizado com sucesso!`);
+      }
+      setPendingAction(null);
     } catch (err) {
-      setPasswordModalError(err.message || 'Erro ao excluir');
+      setPasswordModalError(err.message || 'Erro ao executar ação');
     } finally {
       setPasswordModalLoading(false);
     }
   };
+
+  const isSuperAdmin = user.role === 'super_admin';
+  const isInactive = (user.is_active === false || user.is_active === 'false');
 
   return (
     <div className="users-content-wrapper">
@@ -75,7 +104,7 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
           <img src={user.avatar || '/logo192.png'} alt="avatar" className="user-view-avatar" />
           <div>
             <div style={{display:'flex', alignItems:'center'}}>
-              <div className="user-view-name">{user.name}</div>
+              <div className="user-view-name">{user.name} {isInactive && <span style={{color:'red', marginLeft:8}}>[INATIVO]</span>}</div>
               <div className="user-view-role-badge">{translateRole(user.role)}</div>
             </div>
             <div style={{color:'#6b7b86', marginTop:6}}>{user.email}</div>
@@ -108,8 +137,12 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
         </div>
 
         <div className="user-view-actions">
-          <button className="btn-primary" onClick={() => setEditingUser(user)}><FiEdit /> Editar Informação</button>
-          <button className="btn-danger" onClick={handleDelete}><FiTrash2 /> Deletar usuário</button>
+          <button className="btn-primary" onClick={() => setEditingUser(user)} disabled={isSuperAdmin || isInactive} title={isSuperAdmin ? 'Não editável' : isInactive ? 'Usuário inativo' : 'Editar Informação'}>
+            <FiEdit /> Editar Informação
+          </button>
+          <button className="btn-danger" onClick={handleDelete} disabled={isSuperAdmin || isInactive} title={isSuperAdmin ? 'Não inativável' : isInactive ? 'Usuário inativo' : 'Inativar usuário'}>
+            <FiTrash2 /> Inativar usuário
+          </button>
         </div>
       </div>
 
@@ -119,24 +152,25 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
           onClose={() => setEditingUser(null)}
           onUpdateSuccess={() => { if (onUserAction) onUserAction(); setEditingUser(null); }}
           onRequestConfirm={(payload) => {
-            // abre o password modal para confirmar before applying (we'll reuse the existing confirm modal)
-            setEditingUser(null);
+            // Abre o modal de senha com intenção de edição
+            setPendingAction({ type: 'edit', user: editingUser, payload });
             setPasswordModalError('');
             setPasswordModalOpen(true);
+            setEditingUser(null);
           }}
         />
       )}
 
       <PasswordConfirmModal
         open={passwordModalOpen}
-        onClose={() => setPasswordModalOpen(false)}
-        onConfirm={handleConfirmDelete}
+        onClose={() => { setPasswordModalOpen(false); setPendingAction(null); }}
+        onConfirm={handleConfirmPassword}
         loading={passwordModalLoading}
         error={passwordModalError}
-        message={`Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.`}
-        illustration={'/images/delete-illustration.png'}
-        title={'Deletar usuário'}
-        primaryLabel={'Deletar'}
+        message={passwordModalError || (pendingAction?.type === 'delete' ? `Deseja inativar este usuário? ${pendingAction.user.name} (ID: ${pendingAction.user.id}). Após inativação o usuário não poderá acessar o sistema nem editar seu perfil.` : 'Confirme sua senha para aplicar as alterações no usuário.')}
+        illustration={pendingAction?.type === 'delete' ? '/images/shield-alert.svg' : '/images/shield-user.svg'}
+        title={pendingAction?.type === 'delete' ? 'Inativar usuário' : pendingAction?.type === 'edit' ? 'Editar usuário' : 'Confirme sua senha'}
+        primaryLabel={pendingAction?.type === 'delete' ? 'Inativar' : 'Confirmar'}
       />
     </div>
   );

@@ -174,6 +174,10 @@ def update_user(
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
 
+    # Se o usuário já está inativo, não permitimos edição nem reativação via esta rota
+    if not getattr(db_user, 'is_active', True):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuário inativo. Edição ou reativação não permitida.")
+
     # 1. Proteção: Não permite que Admins editem Super Admins
     # db_user.role é um RoleEnum (objeto Enum do SQLAlchemy). Comparar com .value (string) causa
     # resultados incorretos; por isso comparamos enums entre si, e comparamos o role do token
@@ -229,10 +233,40 @@ def delete_user(
             detail="Você não tem permissão para excluir um super admin."
         )
     
-    # 2. Executa a exclusão
-    db.delete(db_user)
+    # 2. Soft-delete: marca o usuário como inativo em vez de remover do banco.
+    # Após inativação, o usuário não poderá acessar o sistema nem ser editado/reativado.
+    db_user.is_active = False
     db.commit()
-    return {"message": f"Usuário com ID {user_id} excluído com sucesso."}
+    return {"message": f"Usuário com ID {user_id} marcado como inativo (soft-delete)."}
+
+
+@router.patch("/admin/users/{user_id}/deactivate", status_code=status.HTTP_200_OK, summary="Inativar Usuário por ID (Admin)")
+def deactivate_user(
+    user_id: int,
+    current_user: schemas.TokenData = Depends(required_admin),
+    db: Session = Depends(get_db)
+):
+    """Marca um usuário como inativo (soft-delete). Mantém proteções contra exclusão de super_admins.
+
+    Este endpoint é semanticamente mais claro que DELETE e deve ser usado pelo frontend para inativação.
+    """
+    db_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    if db_user.role == models.RoleEnum.super_admin and current_user.role != models.RoleEnum.super_admin.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você não tem permissão para inativar um super admin."
+        )
+
+    if not getattr(db_user, 'is_active', True):
+        # Não permitimos re-inativação ou operação sobre usuários já inativos — trata como não permitida
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Usuário já está inativo.")
+
+    db_user.is_active = False
+    db.commit()
+    return {"message": f"Usuário com ID {user_id} inativado com sucesso."}
 
 
 # ----------------------------------------------------

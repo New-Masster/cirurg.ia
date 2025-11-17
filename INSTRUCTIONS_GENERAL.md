@@ -2,6 +2,56 @@
 
 Resumo curto: este arquivo é um guia prático para desenvolvedores novos no projeto. Apresenta a organização do repositório, tópicos principais a serem expandidos e explicações objetivas sobre conceitos essenciais: como as questões se relacionam com quizzes e como o token de autenticação funciona no backend/frontend.
 
+## Instruções Iniciais
+
+Siga estes passos para criar o banco de dados localmente e aplicar as migrações iniciais (tabelas + triggers).
+
+1. Crie o banco de dados (como usuário do sistema que tenha permissão de superuser no Postgres):
+
+```bash
+# Exemplo: criar banco e usuário localmente (ajuste nomes/senhas conforme necessário)
+createdb cirurgia_db
+# ou, se precisar criar o usuário/role e senha:
+# createuser -P admin
+```
+
+2. Configure a variável de ambiente `DB_URL` apontando para sua instância Postgres:
+
+```bash
+export DB_URL="postgresql://admin:admin@localhost:5432/cirurgia_db"
+```
+
+3. Rode o script de criação de tabelas (este script cria tabelas, índices e constraints e insere um usuário `super_admin`):
+
+```bash
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/migrations/001_create_tables.sql
+```
+
+4. Rode o script de triggers (recomenda-se executar como superuser ou como owner das tabelas,
+   caso contrário alguns triggers poderão ser ignorados com NOTICE — isso é intencional e não
+   falha a execução):
+
+```bash
+psql "$DB_URL" -v ON_ERROR_STOP=1 -f backend/migrations/002_create_triggers.sql
+```
+
+5. Verificações rápidas pós-migração:
+
+```sql
+-- listar tabelas
+\dt
+
+-- verificar se o super_admin foi criado
+SELECT id, email, matricula, role FROM users WHERE email = 'admin@cirurgia.com';
+
+-- listar triggers associados (ex.: tabela trials)
+SELECT tgname FROM pg_trigger WHERE tgrelid = 'trials'::regclass;
+```
+
+Observações:
+- A criação dos triggers pode precisar de privilégios (ser owner da tabela ou superuser). Se os triggers forem ignorados por falta de privilégios, execute somente o `002_create_triggers.sql` como um usuário com privilégios adequados.
+- Os scripts são idempotentes e seguros para reexecução: objetos já existentes são ignorados e triggers/funções são criadas apenas se não existirem.
+
 1) Organização de diretórios (onde procurar o código)
 
 - `backend/` — API FastAPI

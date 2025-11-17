@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from .models import RoleEnum
 from typing import Optional
+from typing import List
 
 # --- Modelos de Entrada e Saída (Pydantic Schemas) ---
 
@@ -13,6 +14,7 @@ class UserBase(BaseModel):
     role: Optional[RoleEnum] = None
     avatar: Optional[str] = None
     created_by: Optional[str] = None
+    is_active: Optional[bool] = True
 
 # Schema usado para criar um novo usuário.
 # Herda do UserBase e adiciona o campo de senha.
@@ -83,3 +85,65 @@ class UserUpdate(BaseModel):
 
 class PasswordCheckRequest(BaseModel):
     password: str
+
+
+# --- Trial (Trilha) Schemas
+class TrialCreate(BaseModel):
+    name: str
+    image: Optional[str] = None  # data URL or existing URL
+    resume: Optional[str] = None
+    category: Optional[str] = None
+    is_active: Optional[bool] = False
+    quizzes: Optional[List[int]] = None  # list of quiz ids to include in the trial
+
+
+class Trial(BaseModel):
+    id: int
+    name: str
+    image: Optional[str] = None
+    resume: Optional[str] = None
+    category: Optional[str] = None
+    is_active: bool
+    created_by: Optional[int] = None
+    created_at: Optional[str] = None
+    quizzes: Optional[List[int]] = None
+
+    class Config:
+        orm_mode = True
+
+
+
+# --- Small DTO for quiz listing used in trial details
+class QuizListItem(BaseModel):
+    id: int
+    title: Optional[str] = None
+    category: Optional[str] = None
+    num_questions: Optional[int] = None
+
+    class Config:
+        orm_mode = True
+
+
+class TrialDetail(Trial):
+    quizzes: Optional[List[QuizListItem]] = None
+
+
+# --- Schemas for Quiz creation (input DTOs)
+class AnswerCreate(BaseModel):
+    text: str
+    photo: Optional[str] = None
+    is_correct: Optional[bool] = False
+
+
+class QuestionCreate(BaseModel):
+    text: str
+    image: Optional[str] = None
+    options: List[AnswerCreate]
+    correctIndex: Optional[int] = 0
+
+
+class QuizCreate(BaseModel):
+    category: Optional[str] = None
+    title: Optional[str] = 'Untitled'
+    image: Optional[str] = None
+    questions: List[QuestionCreate]

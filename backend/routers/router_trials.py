@@ -1,0 +1,201 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Body
+from sqlalchemy.orm import Session
+from ..database import get_db
+from .. import models
+from ..auth import get_current_user, get_current_active_user_with_role
+from .. import schemas
+import os
+import base64
+import uuid
+from typing import Dict, List, Optional
+
+router = APIRouter(tags=["Trials"])
+
+
+# Auxiliar: salva uma data-url (base64) em backend/static e retorna o caminho público /static/
+def _save_dataurl_as_file(dataurl: str, dest_dir: str, filename_prefix: str = None) -> str | None:
+    if not dataurl or not dataurl.startswith('data:'):
+        return None
+    try:
+        header, b64 = dataurl.split(',', 1)
+        mime = header.split(';')[0][5:]
+        ext = mime.split('/')[-1] if '/' in mime else 'bin'
+        os.makedirs(dest_dir, exist_ok=True)
+        fname = f"{(filename_prefix or uuid.uuid4().hex)}.{ext}"
+        fpath = os.path.join(dest_dir, fname)
+        with open(fpath, 'wb') as f:
+            f.write(base64.b64decode(b64))
+        static_root = os.path.join(os.getcwd(), 'backend', 'static')
+        try:
+            rel = os.path.relpath(fpath, start=static_root)
+        except Exception:
+            rel = fname
+        rel_url = rel.replace('\\', '/')
+        return f"/static/{rel_url}"
+    except Exception:
+        return None
+
+
+@router.post('/trials/create', summary='Criar uma trilha (trial) com quizzes (admin)')
+def create_trial(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Cria uma trilha e associa quizzes a ela. Trilhas não podem ser editadas após criadas.
+
+    Payload example:
+    {
+      "name": "Trilha 1",
+      "image": "data:image/png;base64,...",
+      "resume": "Resumo da trilha",
+      "category": "Avaliacoes",
+      "is_active": true,
+      "quizzes": [1,2,3]
+    }
+    """
+    # resolve DB user
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+
+    # resolve or create category
+    cat_name = payload.get('category')
+    category_obj = None
+    if cat_name:
+        category_obj = db.query(models.Category).filter(models.Category.name == cat_name).first()
+        if not category_obj:
+            category_obj = models.Category(name=cat_name, slug=cat_name.lower().replace(' ', '-'))
+            db.add(category_obj)
+            db.flush()
+
+    # create trial
+    trial = models.Trial(
+        name=payload.get('name') or 'Untitled',
+        category_id=category_obj.id if category_obj else None,
+        resume=None,
+        image=None,
+        is_active=payload.get('is_active', False),
+        created_by=(db_user.id if db_user else None)
+    )
+    db.add(trial)
+    db.flush()
+
+    # save image if provided
+    img = payload.get('image')
+    if img:
+        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'trials', str(trial.id))
+        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='trial')
+        if rel:
+            trial.image = rel
+
+    # associate quizzes
+    quizzes = payload.get('quizzes') or []
+    for idx, qid in enumerate(quizzes):
+        try:
+            qid_int = int(qid)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'Invalid quiz id: {qid}')
+        quiz_obj = db.query(models.Quiz).filter(models.Quiz.id == qid_int).first()
+        if not quiz_obj:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Quiz id={qid_int} not found')
+        link = models.TrialQuiz(trial_id=trial.id, quiz_id=quiz_obj.id, display_order=idx)
+        db.add(link)
+
+    db.commit()
+    db.refresh(trial)
+
+    return { 'id': trial.id, 'name': trial.name }
+
+
+@router.get('/trials/', summary='Listar trilhas (admin)')
+def list_trials(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    trials = db.query(models.Trial).order_by(models.Trial.id.desc()).all()
+    out = []
+    for t in trials:
+        try:
+            created_by_id = t.created_by if getattr(t, 'created_by', None) is not None else (t.creator.id if getattr(t, 'creator', None) is not None and getattr(t.creator, 'id', None) is not None else None)
+        except Exception:
+            created_by_id = None
+        num_quizzes = len(t.trial_quizzes) if getattr(t, 'trial_quizzes', None) is not None else db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == t.id).count()
+        out.append({
+            'id': t.id,
+            'name': t.name,
+            'category': t.category.name if getattr(t, 'category', None) else None,
+            'num_quizzes': num_quizzes,
+            'is_active': t.is_active,
+            'created_by': created_by_id
+        })
+    return out
+
+
+
+@router.get('/trials/active', summary='Listar trilhas ativas (usuários autenticados)')
+def list_active_trials(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Lista trilhas ativas (público autenticado) retornando id, name, resume, image, category."""
+    trials = db.query(models.Trial).filter(models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
+    out = []
+    for t in trials:
+        out.append({
+            'id': t.id,
+            'name': t.name,
+            'resume': t.resume,
+            'image': t.image,
+            'category': t.category.name if getattr(t, 'category', None) else None,
+            'created_at': t.created_at.isoformat() if getattr(t, 'created_at', None) else None
+        })
+    return out
+
+
+@router.get('/trials/{trial_id}', summary='Detalhes de uma trilha (admin)')
+def get_trial_detail(trial_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Retorna detalhes de uma trilha, incluindo a lista de quizzes na ordem definida."""
+    trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+
+    # obtém as ligações ordenadas
+    links = db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == trial.id).order_by(models.TrialQuiz.display_order).all()
+    quizzes = []
+    for l in links:
+        q = l.quiz
+        try:
+            num_q = len(q.quiz_questions) if getattr(q, 'quiz_questions', None) is not None else db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == q.id).count()
+        except Exception:
+            num_q = None
+        quizzes.append({
+            'id': q.id,
+            'title': q.title,
+            'category': q.category.name if getattr(q, 'category', None) else None,
+            'num_questions': num_q,
+            'order': l.display_order
+        })
+
+    result = {
+        'id': trial.id,
+        'name': trial.name,
+        'resume': trial.resume,
+        'image': trial.image,
+        'category': trial.category.name if getattr(trial, 'category', None) else None,
+        'is_active': trial.is_active,
+        'created_by': trial.created_by,
+        'created_at': trial.created_at.isoformat() if getattr(trial, 'created_at', None) else None,
+        'quizzes': quizzes
+    }
+    return result
+
+
+
+@router.patch('/trials/{trial_id}/active', summary='Ativar / Desativar trilha (admin)')
+def set_trial_active(trial_id: int, payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Permite alterar apenas o campo is_active de uma trilha.
+
+    Payload: { "is_active": true|false }
+    """
+    trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+
+    if 'is_active' not in payload:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Campo is_active obrigatório')
+
+    is_active = bool(payload.get('is_active'))
+    trial.is_active = is_active
+    db.commit()
+    db.refresh(trial)
+
+    return { 'id': trial.id, 'is_active': trial.is_active }

@@ -7,6 +7,9 @@ from fastapi import HTTPException, status, Depends
 from fastapi.security import OAuth2PasswordBearer
 from . import schemas
 import time
+from .database import get_db
+from sqlalchemy.orm import Session
+from . import models
 
 # --- Configuração de Segurança ---
 
@@ -58,7 +61,7 @@ def create_access_token(data: dict, expires_delta: Union[timedelta, None] = None
 
 # --- Dependências para Autenticação e Autorização ---
 
-async def get_current_user(token: str = Depends(oauth2_scheme)):
+async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     """
     Dependência que decodifica e valida o token JWT.
     
@@ -91,6 +94,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         if email is None or role is None:
             raise credentials_exception
             
+        # Verifica se o usuário existe e está ativo no banco. Usuários inativos não podem usar o sistema.
+        db_user = db.query(models.User).filter(models.User.email == email).first()
+        if not db_user or not getattr(db_user, 'is_active', True):
+            raise credentials_exception
+
         # Retorna um modelo Pydantic com os dados do token.
         token_data = schemas.TokenData(email=email, role=role)
         

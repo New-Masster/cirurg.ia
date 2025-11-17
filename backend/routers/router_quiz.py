@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Body
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from ..database import get_db
 from .. import models
@@ -8,10 +9,14 @@ import base64
 import uuid
 from typing import Dict
 from .. import schemas
+import logging
+from sqlalchemy import exc as sa_exc
 from typing import Optional
 import datetime
 
 router = APIRouter(tags=["Quizzes & Attempts"])
+
+logger = logging.getLogger(__name__)
 
 
 # Auxiliar: salva uma data-url (base64) em backend/static e retorna o caminho público /static/
@@ -173,8 +178,6 @@ def finish_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(ge
             attempt.time_spent_ms = None
 
     attempt.total_score = total_score
-    attempt.corrects = correct_count
-    attempt.incorrects = incorrect_count
     attempt.finished_at = datetime.datetime.utcnow()
     attempt.status = models.AttemptStatusEnum.finished
 
@@ -201,7 +204,7 @@ def finish_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(ge
 
 
 @router.post('/quizzes/create', summary='Criar quiz com perguntas e respostas (admin)')
-def create_quiz(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     """Cria quiz, questões, alternativas e associações a partir do payload enviado pelo frontend.
 
     Payload esperado (exemplo):
@@ -216,22 +219,31 @@ def create_quiz(payload: Dict = Body(...), current_user: schemas.TokenData = Dep
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
 
     # 1) resolve ou cria a categoria
-    cat_name = payload.get('category')
+    cat_name = payload.category
     category_obj = None
     if cat_name:
         category_obj = db.query(models.Category).filter(models.Category.name == cat_name).first()
         if not category_obj:
             category_obj = models.Category(name=cat_name, slug=cat_name.lower().replace(' ', '-'))
             db.add(category_obj)
-            db.flush()
+            # flush to get category id before using it
+            try:
+                db.flush()
+            except Exception as e:
+                logger.exception('Failed to flush category')
+                raise
 
     # 2) cria o quiz
-    quiz = models.Quiz(title=payload.get('title') or 'Untitled', category_id=category_obj.id if category_obj else None, resume=None, created_by=(db_user.id if db_user else None))
+    quiz = models.Quiz(title=payload.title or 'Untitled', category_id=category_obj.id if category_obj else None, resume=None, created_by=(db_user.id if db_user else None))
     db.add(quiz)
-    db.flush()  # ensure quiz.id
+    try:
+        db.flush()  # ensure quiz.id
+    except Exception:
+        logger.exception('Failed to flush quiz')
+        raise
 
     # 3) salva a imagem do quiz, se fornecida
-    img = payload.get('image')
+    img = payload.image
     if img:
         dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
         rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
@@ -239,55 +251,96 @@ def create_quiz(payload: Dict = Body(...), current_user: schemas.TokenData = Dep
             quiz.resume = rel
 
     # 4) iterate questions - support reusing existing questions via 'question_id' in payload
-    for qi, q in enumerate(payload.get('questions', [])):
-        # if payload provides an existing question id, attach it instead of creating a new question
-        existing_qid = q.get('question_id') or q.get('id')
-        if existing_qid:
-            try:
-                existing_qid = int(existing_qid)
-            except Exception:
-                existing_qid = None
+    # Use a transaction to ensure atomic creation
+    try:
+        with db.begin():
+            for qi, q in enumerate(payload.questions or []):
+                # if payload provides an existing question id, attach it instead of creating a new question
+                existing_qid = getattr(q, 'question_id', None) or getattr(q, 'id', None)
+                if existing_qid:
+                    try:
+                        existing_qid = int(existing_qid)
+                    except Exception:
+                        existing_qid = None
 
-        if existing_qid:
-            existing_question = db.query(models.Question).filter(models.Question.id == existing_qid).first()
-            if existing_question:
-                qq = models.QuizQuestion(quiz_id=quiz.id, question_id=existing_question.id, display_order=qi, shuffle_answers=False)
+                if existing_qid:
+                    existing_question = db.query(models.Question).filter(models.Question.id == existing_qid).first()
+                    if existing_question:
+                        qq = models.QuizQuestion(quiz_id=quiz.id, question_id=existing_question.id, display_order=qi, shuffle_answers=False)
+                        db.add(qq)
+                        continue
+                    else:
+                        # if provided id not found, raise error
+                        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Questão referenciada (id={existing_qid}) não encontrada')
+
+                # otherwise create a new question as before
+                q_text = q.text or ''
+                # Create instance without passing client-controlled kwargs to avoid unexpected keyword errors
+                question = models.Question()
+                question.text = q_text
+                question.created_by = (db_user.id if db_user else None)
+                db.add(question)
+                db.flush()
+
+                # imagem da questão
+                qimg = q.image
+                if qimg:
+                    dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id), f"q{question.id}")
+                    rel = _save_dataurl_as_file(qimg, dest_dir, filename_prefix=f"q{question.id}")
+                    if rel:
+                        question.photo = rel
+
+                # cria as alternativas (validado pelo schema)
+                opts = q.options or []
+                if len(opts) == 0:
+                    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'Questão {qi} não possui alternativas')
+
+                # determine correct index (validated by schema but double-check)
+                try:
+                    correct_idx = int(q.correctIndex) if q.correctIndex is not None else 0
+                except Exception:
+                    correct_idx = 0
+                if correct_idx < 0 or correct_idx >= len(opts):
+                    correct_idx = 0
+
+                insertion_order = [correct_idx] + [i for i in range(len(opts)) if i != correct_idx]
+                for oi in insertion_order:
+                    opt = opts[oi]
+                    ans = models.Answer(
+                        question_id=question.id,
+                        text=opt.text or '',
+                        is_correct=(oi == correct_idx),
+                        display_order=oi,
+                        created_by=(db_user.id if db_user else None)
+                    )
+                    db.add(ans)
+
+                # cria o link quiz_questions (associação)
+                qq = models.QuizQuestion(quiz_id=quiz.id, question_id=question.id, display_order=qi, shuffle_answers=False)
                 db.add(qq)
-                continue
-            else:
-                # if provided id not found, raise error
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'Questão referenciada (id={existing_qid}) não encontrada')
 
-        # otherwise create a new question as before
-        q_text = q.get('text') or ''
-        question = models.Question(text=q_text, created_by=(db_user.id if db_user else None))
-        db.add(question)
-        db.flush()
+    except (sa_exc.IntegrityError, sa_exc.InternalError) as e:
+        # Map DB constraint/trigger messages to 400
+        db.rollback()
+        msg = str(e.orig) if getattr(e, 'orig', None) is not None else str(e)
+        logger.exception('Database error while creating quiz: %s', msg)
+        # If trigger message contains our known phrase, return readable 400
+        if 'must have at least one correct answer' in msg:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Database error while creating quiz')
+    except Exception as e:
+        db.rollback()
+        logger.exception('Unexpected error while creating quiz')
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail='Unexpected error while creating quiz')
 
-        # imagem da questão
-        qimg = q.get('image')
-        if qimg:
-            dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id), f"q{question.id}")
-            rel = _save_dataurl_as_file(qimg, dest_dir, filename_prefix=f"q{question.id}")
-            if rel:
-                question.photo = rel
+    # refresh and return (created)
+    try:
+        db.refresh(quiz)
+    except Exception:
+        logger.exception('Failed to refresh quiz after commit')
 
-        # cria as alternativas
-        opts = q.get('options', [])
-        correct_idx = int(q.get('correctIndex') or 0)
-        for oi, opt in enumerate(opts):
-            ans = models.Answer(question_id=question.id, text=opt.get('text') or '', is_correct=(oi == correct_idx), display_order=oi, created_by=(db_user.id if db_user else None))
-            db.add(ans)
-            db.flush()
-
-        # cria o link quiz_questions (associação)
-        qq = models.QuizQuestion(quiz_id=quiz.id, question_id=question.id, display_order=qi, shuffle_answers=False)
-        db.add(qq)
-
-    db.commit()
-    db.refresh(quiz)
-
-    return { 'id': quiz.id, 'title': quiz.title }
+    headers = {'Location': f'/quizzes/{quiz.id}'}
+    return JSONResponse(status_code=status.HTTP_201_CREATED, content={'id': quiz.id, 'title': quiz.title}, headers=headers)
 
 
 @router.get('/quizzes/', summary='Listar quizzes (admin)')
@@ -403,6 +456,29 @@ def search_questions(q: str, limit: int = 20, current_user: schemas.TokenData = 
     return out
 
 
+
+@router.get('/quizzes/search', summary='Buscar quizzes por título (admin)')
+def search_quizzes(q: str, limit: int = 30, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Busca quizzes cujo título contenha o termo `q` (case-insensitive). Retorna itens com id, title, category e num_questions."""
+    if not q or not q.strip():
+        return []
+    pattern = f"%{q}%"
+    rows = db.query(models.Quiz).filter(models.Quiz.title.ilike(pattern)).order_by(models.Quiz.id.desc()).limit(limit).all()
+    out = []
+    for qobj in rows:
+        try:
+            num_questions = len(qobj.quiz_questions) if getattr(qobj, 'quiz_questions', None) is not None else db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == qobj.id).count()
+        except Exception:
+            num_questions = None
+        out.append({
+            'id': qobj.id,
+            'title': qobj.title,
+            'category': qobj.category.name if getattr(qobj, 'category', None) else None,
+            'num_questions': num_questions
+        })
+    return out
+
+
 @router.post('/questions/', summary='Criar questão (admin)')
 def create_question(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     """Cria uma questão independente (não vinculada a quiz).
@@ -416,7 +492,11 @@ def create_question(payload: Dict = Body(...), current_user: schemas.TokenData =
     if not text or text.strip() == '':
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Texto da questão é obrigatório')
 
-    q = models.Question(text=text, created_by=(db_user.id if db_user else None), base_points=int(payload.get('base_points') or 1))
+    # construct Question instance defensively (avoid passing unknown kwargs into constructor)
+    q = models.Question()
+    q.text = text
+    q.created_by = (db_user.id if db_user else None)
+    q.base_points = int(payload.get('base_points') or 1)
     db.add(q)
     db.flush()
 
@@ -670,7 +750,10 @@ def update_quiz(quiz_id: int, payload: Dict = Body(...), current_user: schemas.T
 
         # caso não haja id, cria nova questão (mesma lógica do create_quiz)
         q_text = q.get('text') or ''
-        question = models.Question(text=q_text, created_by=(db_user.id if db_user else None))
+        # construct Question defensively
+        question = models.Question()
+        question.text = q_text
+        question.created_by = (db_user.id if db_user else None)
         db.add(question)
         db.flush()
 

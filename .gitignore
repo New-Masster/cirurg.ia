@@ -1,0 +1,83 @@
+# General
+.DS_Store
+*.log
+*.lock
+*~
+/static/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+pip-wheel-metadata/
+.mypy_cache/
+.pytest_cache/
+venv/
+env/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+*.sqlite3
+*.db
+
+# Backend-specific
+backend/.env
+backend/__pycache__/
+backend/*.pyc
+backend/*.sqlite3
+backend/static/
+backend/static/uploads/
+
+# Node / JavaScript
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.cache/
+dist/
+build/
+*.tgz
+
+# Frontend web (CRA)
+frontend-web/node_modules/
+frontend-web/build/
+
+# Frontend mobile (Expo / React Native)
+frontend-mobile/node_modules/
+frontend-mobile/.expo/
+frontend-mobile/.expo-shared/
+frontend-mobile/web-build/
+android/
+ios/
+
+# Editor / IDE
+.vscode/
+*.sublime-workspace
+*.sublime-project
+*.idea/
+*.iml
+.history/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+.env
+.env.*
+secrets/
+
+# Coverage
+.coverage
+coverage/
+htmlcov/
+
+# Misc
+*.bak
+*.orig

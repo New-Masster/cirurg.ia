@@ -55,6 +55,10 @@ def login(user_credentials: schemas.UserLogin, db: Session = Depends(get_db)):
     if not db_user or not verify_password(user_credentials.password, db_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou senha incorretos.")
 
+    # Bloqueia login de usuários inativos
+    if not getattr(db_user, 'is_active', True):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Conta inativa. Contate o administrador.")
+
     access_token_expires = timedelta(minutes=30)
     access_token = create_access_token(
         data={"sub": db_user.email, "role": db_user.role.value}, expires_delta=access_token_expires

@@ -47,8 +47,9 @@ const UsersSection = ({
 
   // Função para abrir o modal de edição imediatamente (fluxo: editar -> confirmar senha)
   const handleEditClick = (user) => {
-    if (user.role === 'super_admin') {
-      alert("Ação negada: Super Administradores não podem ser editados/excluídos.");
+    const isInactive = (user.is_active === false || user.is_active === 'false');
+    if (user.role === 'super_admin' || isInactive) {
+      alert("Ação negada: usuário não pode ser editado.");
       return;
     }
     setUserToEdit(user);
@@ -56,14 +57,15 @@ const UsersSection = ({
 
   // Função para iniciar exclusão (abre modal de senha com mensagem específica)
   const handleDeleteClick = (user) => {
-    if (user.role === 'super_admin') {
-      alert("Ação negada: Super Administradores não podem ser editados/excluídos.");
+    const isInactive = (user.is_active === false || user.is_active === 'false');
+    if (user.role === 'super_admin' || isInactive) {
+      alert("Ação negada: usuário não pode ser inativado.");
       return;
     }
     setPendingAction({ type: 'delete', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    setPasswordModalMessage(`Deseja excluir este usuário? ${user.name} (ID: ${user.id})`);
+    setPasswordModalMessage(`Deseja inativar este usuário? ${user.name} (ID: ${user.id}). Após inativação o usuário não poderá acessar o sistema nem editar seu perfil.`);
   };
 
   // Quando o EditUserModal submete as alterações, ele chamará onRequestConfirm(payload)
@@ -122,19 +124,20 @@ const UsersSection = ({
     (async () => {
       const token = localStorage.getItem('userToken');
       try {
-        const DELETE_URL = `${API_BASE_URL}/admin/users/${user.id}`;
-        await axios.delete(DELETE_URL, { headers: { Authorization: `Bearer ${token}` } });
+  const DEACTIVATE_URL = `${API_BASE_URL}/admin/users/${user.id}/deactivate`;
+  // axios.patch(url, data, config) -> no body required
+  await axios.patch(DEACTIVATE_URL, null, { headers: { Authorization: `Bearer ${token}` } });
         // Atualiza lista no pai
         if (onUserAction) onUserAction();
-        alert(`Usuário ${user.name} (ID: ${user.id}) excluído com sucesso.`);
+  alert(`Usuário ${user.name} (ID: ${user.id}) inativado com sucesso.`);
       } catch (err) {
-        console.error('Erro ao excluir usuário:', err.response ? err.response.data : err.message);
+        console.error('Erro ao inativar usuário:', err.response ? err.response.data : err.message);
         if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-          alert('Você não tem permissão para excluir este usuário ou sua sessão expirou. Faça login novamente.');
+          alert('Você não tem permissão para inativar este usuário ou sua sessão expirou. Faça login novamente.');
           // opcional: força logout
           // if (typeof onUserAction === 'function') onUserAction();
         } else {
-          alert('Falha ao excluir usuário. Veja console para mais detalhes.');
+          alert('Falha ao inativar usuário. Veja console para mais detalhes.');
         }
       }
     })();
@@ -259,11 +262,14 @@ const UsersSection = ({
 
                   return visibleUsers.map(u => {
                     const isSuperAdmin = u.role === 'super_admin';
+                    const isInactive = (u.is_active === false || u.is_active === 'false');
 
                     return (
                       <tr key={u.id}>
                         <td style={{fontFamily: 'monospace', color:'#374151'}}>{u.matricula || ''}</td>
-                        <td>{u.name}</td>
+                        <td>
+                          {u.name} {isInactive && <span style={{color: 'red', marginLeft: 8}}>[INATIVO]</span>}
+                        </td>
                         <td>{translateRole(u.role)}</td>
                         <td className="actions-cell">
                           <button
@@ -276,16 +282,16 @@ const UsersSection = ({
                           <button
                             className="action-btn edit-btn"
                             onClick={() => handleEditClick(u)}
-                            title={isSuperAdmin ? "Não Editável" : "Editar Credenciais"}
-                            disabled={isSuperAdmin}
+                            title={isSuperAdmin ? "Não Editável" : isInactive ? "Usuário inativo" : "Editar Credenciais"}
+                            disabled={isSuperAdmin || isInactive}
                           >
                             <FiEdit size={16} />
                           </button>
                           <button
                             className="action-btn delete-btn"
                             onClick={() => handleDeleteClick(u)}
-                            title={isSuperAdmin ? "Não Excluível" : "Excluir Usuário"}
-                            disabled={isSuperAdmin}
+                            title={isSuperAdmin ? "Não Inativável" : isInactive ? "Usuário inativo" : "Inativar Usuário"}
+                            disabled={isSuperAdmin || isInactive}
                           >
                             <FiTrash2 size={16} />
                           </button>
@@ -318,9 +324,13 @@ const UsersSection = ({
           loading={passwordModalLoading}
           error={passwordModalError}
           message={passwordModalMessage || 'Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.'}
-          illustration={pendingAction?.type === 'delete' ? '/images/delete-illustration.png' : undefined}
-          title={pendingAction?.type === 'delete' ? 'Deletar usuário' : 'Confirme sua senha'}
-          primaryLabel={pendingAction?.type === 'delete' ? 'Deletar' : 'Confirmar'}
+          illustration={(() => {
+            if (pendingAction?.type === 'delete') return '/images/shield-alert.svg';
+            if (pendingAction?.type === 'edit') return '/images/shield-user.svg';
+            return undefined;
+          })()}
+          title={pendingAction?.type === 'delete' ? 'Inativar usuário' : pendingAction?.type === 'edit' ? 'Editar usuário' : 'Confirme sua senha'}
+          primaryLabel={pendingAction?.type === 'delete' ? 'Inativar' : 'Confirmar'}
         />
     </div>
   );

@@ -7,6 +7,9 @@ import QuizCreateSection from '../sections/QuizCreateSection';
 import QuizzesSection from '../sections/QuizzesSection';
 import QuestionsSection from '../sections/QuestionsSection';
 import QuizEditSection from '../sections/QuizEditSection';
+import TrialsSection from '../sections/TrialsSection';
+import TrialCreateSection from '../sections/TrialCreateSection';
+import TrialDetailView from '../components/TrialDetailView';
 import './DashboardPage.css';
 import { API_BASE_URL } from '../config';
 
@@ -329,6 +332,26 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} />
         );
 
+      case 'trials':
+        return (
+          <TrialsSection onCreate={() => changeSection('create-trial')} onBack={goToUserList} onView={(t) => { setSelectedQuiz(t); changeSection('view-trial'); }} />
+        );
+
+      case 'create-trial':
+        return (
+          <TrialCreateSection onBack={goToUserList} onCreated={() => { changeSection('trials'); }} onCreateQuiz={() => changeSection('create-quiz')} />
+        );
+
+      case 'view-trial':
+        return (
+          <div className="section-content-wrapper">
+            <h1>Detalhes da Trilha</h1>
+            <div style={{marginTop:12}}>
+              <TrialDetailView trialId={selectedQuiz ? selectedQuiz.id : null} onBack={() => changeSection('trials')} onUpdated={() => changeSection('trials')} />
+            </div>
+          </div>
+        );
+
       case 'questions':
         return (
           <QuestionsSection onBack={goToUserList} />
@@ -387,6 +410,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
               onClick={() => changeSection('quizzes')}
             >
               <span>Quizzes</span>
+            </li>
+            <li 
+              className={activeSection === 'trials' ? 'active' : ''}
+              onClick={() => changeSection('trials')}
+            >
+              <span>Trilhas</span>
             </li>
             <li 
               className={activeSection === 'questions' ? 'active' : ''}

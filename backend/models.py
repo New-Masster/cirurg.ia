@@ -58,6 +58,9 @@ class User(Base):
     reset_code_expiry = Column(DateTime, nullable=True)
     avatar = Column(Text, nullable=True)
     created_by = Column(String, nullable=True)
+    # indica se o usuário está ativo; usado para soft-delete (inativação)
+    # NOTE: default=True to match the SQL migration which creates users with is_active DEFAULT true
+    is_active = Column(Boolean, nullable=False, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -121,6 +124,8 @@ class Quiz(Base):
     creator = relationship("User", back_populates="quizzes_created", lazy="joined")
     quiz_questions = relationship("QuizQuestion", back_populates="quiz", cascade="all, delete-orphan")
     attempts = relationship("QuizAttempt", back_populates="quiz", cascade="all, delete-orphan")
+    # ligações com trials (Trilhas)
+    trial_links = relationship("TrialQuiz", back_populates="quiz", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_quizzes_status", "status"),
@@ -173,6 +178,45 @@ class QuizQuestion(Base):
     )
 
 
+class Trial(Base):
+    """
+    Trilhas (trials) - conjunto de quizzes aplicados como avaliação.
+    Uma trilha, uma vez criada, não pode ser editada (enforced in DB migration via trigger).
+    """
+    __tablename__ = "trials"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
+    resume = Column(Text, nullable=True)
+    image = Column(Text, nullable=True)
+    # In migrations trials were created with DEFAULT FALSE; keep model consistent with migrations
+    is_active = Column(Boolean, nullable=False, default=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    # relationships
+    category = relationship("Category", lazy="joined")
+    creator = relationship("User", lazy="joined")
+    trial_quizzes = relationship("TrialQuiz", back_populates="trial", cascade="all, delete-orphan")
+
+
+class TrialQuiz(Base):
+    """
+    Associação many-to-many entre trials e quizzes.
+    PK composta (trial_id, quiz_id).
+    """
+    __tablename__ = "trial_quizzes"
+
+    trial_id = Column(Integer, ForeignKey("trials.id", ondelete="CASCADE"), primary_key=True)
+    quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), primary_key=True)
+    display_order = Column(Integer, nullable=False, default=0)
+
+    trial = relationship("Trial", back_populates="trial_quizzes", lazy="joined")
+    quiz = relationship("Quiz", back_populates="trial_links", lazy="joined")
+
+
+
 class Answer(Base):
     __tablename__ = "answers"
 
@@ -210,8 +254,6 @@ class QuizAttempt(Base):
     finished_at = Column(DateTime(timezone=True), nullable=True)
     time_spent_ms = Column(BigInteger, nullable=True)
     total_score = Column(Integer, nullable=True)
-    corrects = Column(Integer, nullable=True)
-    incorrects = Column(Integer, nullable=True)
     # string-backed enum to match the migration's VARCHAR + CHECK constraints
     status = Column(Enum(AttemptStatusEnum, native_enum=False), nullable=False, default=AttemptStatusEnum.in_progress)
     # JSONB snapshot redundante (por segurança/export). Mantive o nome original answers_json + report_json.
