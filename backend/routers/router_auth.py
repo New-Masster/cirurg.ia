@@ -43,6 +43,27 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+    # Create an admin-visible notification so managers know a new user registered
+    try:
+        from ..models import Notification
+        payload = {
+            'id': db_user.id,
+            'name': db_user.name,
+            'email': db_user.email,
+            'matricula': db_user.matricula,
+            'role': db_user.role.value if db_user.role else None,
+            'created_via': 'app'
+        }
+        note = Notification(
+            message=f"Usuário {db_user.name} (matrícula: {db_user.matricula}) criado via aplicativo",
+            related_email=db_user.email,
+            visibility='admin',
+            payload=json.dumps(payload)
+        )
+        db.add(note)
+        db.commit()
+    except Exception as e:
+        print('Erro ao gravar notificação de novo usuário:', e)
     return db_user
 
 # ----------------------------------------------------

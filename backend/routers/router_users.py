@@ -26,7 +26,11 @@ def read_users_me(current_user: schemas.TokenData = Depends(get_current_user), d
     return {
         "email": db_user.email,
         "name": db_user.name,
-        "role": db_user.role.value
+        "role": db_user.role.value,
+        "avatar": db_user.avatar,
+        "matricula": db_user.matricula,
+        "created_by": db_user.created_by,
+        "is_active": getattr(db_user, 'is_active', True)
     }
 
 
@@ -65,10 +69,15 @@ def update_users_me(
 
     db.commit()
     db.refresh(db_user)
+    # include avatar and related metadata so clients don't accidentally wipe it
     return {
         "email": db_user.email,
         "name": db_user.name,
-        "role": db_user.role.value
+        "role": db_user.role.value,
+        "avatar": db_user.avatar,
+        "matricula": db_user.matricula,
+        "created_by": db_user.created_by,
+        "is_active": getattr(db_user, 'is_active', True)
     }
 
 
@@ -267,6 +276,29 @@ def deactivate_user(
     db_user.is_active = False
     db.commit()
     return {"message": f"Usuário com ID {user_id} inativado com sucesso."}
+
+
+# ----------------------------------------------------
+# SELF: Usuario autenticado desativa sua própria conta
+# ----------------------------------------------------
+@router.post('/users/me/deactivate', status_code=status.HTTP_200_OK, summary='Desativar própria conta')
+def deactivate_own_account(payload: schemas.PasswordCheckRequest, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Permite que o usuário autenticado desative sua própria conta fornecendo a senha atual.
+    Após desativação, o campo `is_active` será marcado como False.
+    Este endpoint exige confirmação da senha para evitar ações acidentais.
+    """
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=404, detail='Usuário não encontrado')
+
+    # Verifica senha atual
+    if not verify_password(payload.password, db_user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Senha incorreta')
+
+    # Marca como inativo (soft-delete)
+    db_user.is_active = False
+    db.commit()
+    return {"message": "Conta desativada com sucesso."}
 
 
 # ----------------------------------------------------
