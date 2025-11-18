@@ -190,6 +190,8 @@ class Trial(Base):
     category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
     resume = Column(Text, nullable=True)
     image = Column(Text, nullable=True)
+    # status similar to quizzes: draft / published / archived
+    status = Column(Enum(QuizStatusEnum, native_enum=False), nullable=False, default=QuizStatusEnum.draft)
     # In migrations trials were created with DEFAULT FALSE; keep model consistent with migrations
     is_active = Column(Boolean, nullable=False, default=False)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

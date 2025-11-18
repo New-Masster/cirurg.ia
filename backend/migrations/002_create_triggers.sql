@@ -58,25 +58,25 @@ BEGIN
     END IF;
 END$$;
 
--- Trigger function: trials_prevent_update (only allow changes to is_active)
+-- Trigger function: trials_prevent_update (allow changes to image and/or is_active)
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'trials_prevent_update') THEN
         CREATE OR REPLACE FUNCTION trials_prevent_update()
         RETURNS trigger AS $fn$
         BEGIN
-            -- allow update only when the only changed column is is_active
+            -- Allow update only when the following columns remain unchanged:
+            -- name, category_id, resume, created_by, created_at
+            -- Any other differences are limited to image and/or is_active.
             IF (OLD.name IS NOT DISTINCT FROM NEW.name
                 AND OLD.category_id IS NOT DISTINCT FROM NEW.category_id
                 AND OLD.resume IS NOT DISTINCT FROM NEW.resume
-                AND OLD.image IS NOT DISTINCT FROM NEW.image
                 AND OLD.created_by IS NOT DISTINCT FROM NEW.created_by
                 AND OLD.created_at IS NOT DISTINCT FROM NEW.created_at
-                AND (OLD.is_active IS DISTINCT FROM NEW.is_active)
             ) THEN
                 RETURN NEW;
             ELSE
-                RAISE EXCEPTION 'Trials are immutable: only is_active may be changed.';
+                RAISE EXCEPTION 'Trials are immutable: only is_active and image may be changed.';
             END IF;
             RETURN NULL;
         END;

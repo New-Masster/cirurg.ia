@@ -383,6 +383,35 @@ def list_categories(current_user: schemas.TokenData = Depends(get_current_user),
     return [c.name for c in cats]
 
 
+@router.get('/public/quizzes', summary='Listar quizzes públicos (apenas publicados)')
+def list_public_quizzes(db: Session = Depends(get_db)):
+    """Retorna lista pública de quizzes que estejam com status 'published'.
+
+    Este endpoint é público (não depende de autenticação) e devolve apenas campos públicos
+    úteis para o app móvel: id, title, category, num_questions e resume (quando disponível).
+    """
+    try:
+        quizzes = db.query(models.Quiz).filter(models.Quiz.status == models.QuizStatusEnum.published).order_by(models.Quiz.id.desc()).all()
+    except Exception:
+        # fallback para evitar erro 500 em caso de problema com enum/coluna
+        quizzes = db.query(models.Quiz).order_by(models.Quiz.id.desc()).all()
+
+    out = []
+    for q in quizzes:
+        try:
+            num_questions = len(q.quiz_questions) if getattr(q, 'quiz_questions', None) is not None else 0
+        except Exception:
+            num_questions = 0
+        out.append({
+            'id': q.id,
+            'title': q.title,
+            'category': q.category.name if getattr(q, 'category', None) else None,
+            'num_questions': num_questions,
+            'resume': q.resume if getattr(q, 'resume', None) else None,
+        })
+    return out
+
+
 @router.get('/questions/', summary='Listar questões (admin)')
 def list_questions(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     """Retorna uma lista simples de perguntas visíveis para o gerenciador.
@@ -809,3 +838,41 @@ def delete_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_curr
 
     db.commit()
     return { 'detail': f'Quiz {quiz_id} excluído' }
+
+
+
+@router.post('/quizzes/{quiz_id}/publish', summary='Publicar quiz (admin)')
+def publish_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Marca o quiz como 'published'."""
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+    try:
+        quiz.status = models.QuizStatusEnum.published
+    except Exception:
+        # in case assignment fails for some reason, attempt to set by string
+        try:
+            quiz.status = 'published'
+        except Exception:
+            pass
+    db.commit()
+    db.refresh(quiz)
+    return { 'id': quiz.id, 'status': quiz.status.value if hasattr(quiz.status, 'value') else str(quiz.status) }
+
+
+@router.post('/quizzes/{quiz_id}/archive', summary='Arquivar quiz (admin)')
+def archive_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Marca o quiz como 'archived'."""
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+    try:
+        quiz.status = models.QuizStatusEnum.archived
+    except Exception:
+        try:
+            quiz.status = 'archived'
+        except Exception:
+            pass
+    db.commit()
+    db.refresh(quiz)
+    return { 'id': quiz.id, 'status': quiz.status.value if hasattr(quiz.status, 'value') else str(quiz.status) }

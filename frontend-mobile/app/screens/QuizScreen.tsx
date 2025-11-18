@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
+import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
 import { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, G } from 'react-native-svg';
@@ -55,14 +57,77 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
   });
 
 
-  const renderQuizItem = () => (
-    <View style={styles.listItem}>
+  const token = useAuthStore((s) => s.token);
+
+  const sampleQuizzes = [
+    { id: 1, title: 'Anatomia básica', num_questions: 10 },
+    { id: 2, title: 'Instrumentos cirúrgicos', num_questions: 8 },
+    { id: 3, title: 'Técnicas estéreis', num_questions: 12 },
+  ];
+
+  const [quizzes, setQuizzes] = useState<any[]>(sampleQuizzes);
+  const [trials, setTrials] = useState<any[]>([]);
+  const [trialsLoading, setTrialsLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const headers: any = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+  const resp = await fetch(`${API}/public/quizzes`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          // normalize to expected shape
+          const mapped = (data || []).map((q: any) => ({ id: q.id, title: q.title, num_questions: q.num_questions || q.questions_count || 0 }));
+          setQuizzes(mapped.length ? mapped : sampleQuizzes);
+        } else {
+          // fallback static sample (endpoint may be admin-only)
+          setQuizzes(sampleQuizzes);
+        }
+      } catch (e) {
+        setQuizzes(sampleQuizzes);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, [token]);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadTrials = async () => {
+      try {
+        setTrialsLoading(true);
+        const headers: any = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const resp = await fetch(`${API}/public/trials`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          try { console.log('[QuizScreen] /public/trials ->', JSON.stringify(data)); } catch (e) {}
+          setTrials(Array.isArray(data) ? data : []);
+        } else {
+          setTrials([]);
+        }
+      } catch (e) {
+        setTrials([]);
+      } finally {
+        if (mounted) setTrialsLoading(false);
+      }
+    };
+    loadTrials();
+    return () => { mounted = false; };
+  }, [token]);
+
+  const renderQuizItem = (q: any) => (
+    <View key={String(q.id)} style={styles.listItem}>
       <View style={styles.listLeft}>
         <View style={styles.letterBox}>
-          <Text style={styles.letter}>D</Text>
+          <Text style={styles.letter}>{(q.title || 'Quiz').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.listInfo}>
-          <Text style={styles.listTitle}>Nome do Quiz</Text>
+          <Text style={styles.listTitle}>{q.title || 'Quiz sem título'}</Text>
           <View style={styles.metaColumn}>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Dificuldade:</Text>
@@ -70,7 +135,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Questões:</Text>
-              <Text style={styles.metaValue}>10</Text>
+              <Text style={styles.metaValue}>{q.num_questions ?? 10}</Text>
             </View>
           </View>
         </View>
@@ -81,28 +146,32 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
     </View>
   );
 
-  const renderTrackItem = () => (
-    <View style={styles.listItem}>
+  const renderTrackItem = (t: any) => (
+    <View key={String(t.id)} style={styles.listItem}>
       <View style={styles.listLeft}>
         <View style={[styles.letterBox, { backgroundColor: 'rgb(244,241,255)' }] }>
-          <Text style={[styles.letter, { color: 'rgb(123,102,255)', fontSize: 28 }]}>D</Text>
+          <Text style={[styles.letter, { color: 'rgb(123,102,255)', fontSize: 28 }]}>{(t.name || 'Trilha').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.listInfo}>
-          <Text style={[styles.listTitle, { fontWeight: '500' }]}>Nome da Trilha</Text>
+          <Text style={[styles.listTitle, { fontWeight: '500' }]}>{t.name || 'Nome da Trilha'}</Text>
           <View style={styles.metaColumn}>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Dificuldade:</Text>
               <Text style={styles.metaValue}>Fácil</Text>
             </View>
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Questões:</Text>
-              <Text style={styles.metaValue}>10</Text>
+              <Text style={styles.metaLabel}>Quizzes:</Text>
+              <Text style={styles.metaValue}>{t.num_quizzes ?? '—'}</Text>
             </View>
           </View>
         </View>
       </View>
-      <TouchableOpacity style={styles.viewButton} onPress={() => navigation.navigate('TrackDetail')}>
-        <Text style={styles.viewButtonText}>Ver</Text>
+      <TouchableOpacity
+        style={[styles.viewButton, !t.is_active ? { backgroundColor: '#ccc' } : null]}
+        onPress={() => navigation.navigate('TrackDetail')}
+        disabled={!t.is_active}
+      >
+        <Text style={styles.viewButtonText}>{t.is_active ? 'Ver' : 'Indisponível'}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -220,16 +289,23 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.quizzesWrapper}>
           {activeTab === 'quizzes' ? (
             <>
-              {renderQuizItem()}
-              {renderQuizItem()}
-              {renderQuizItem()}
-              {renderQuizItem()}
+              {quizzes && quizzes.length > 0 ? (
+                quizzes.map((q) => renderQuizItem(q))
+              ) : (
+                <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhum quiz disponível.</Text>
+              )}
             </>
           ) : (
             <>
-              {renderTrackItem()}
-              {renderTrackItem()}
-              {renderTrackItem()}
+                {trialsLoading ? (
+                  <View style={{ paddingVertical: 12 }}>
+                    <ActivityIndicator />
+                  </View>
+                ) : (
+                  (trials && trials.length > 0) ? trials.map((t) => renderTrackItem(t)) : (
+                    <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhuma trilha disponível.</Text>
+                  )
+                )}
             </>
           )}
         </View>

@@ -44,6 +44,36 @@ const TrialsSection = ({ onCreate, onBack, onView }) => {
     }
   };
 
+  const handlePublish = async (t) => {
+    if (!t || !t.id) return;
+    const ok = window.confirm(`Publicar trilha "${t.name || t.id}"?`);
+    if (!ok) return;
+    try {
+      const token = localStorage.getItem('userToken');
+      await axios.post(`${API_BASE_URL}/trials/${Number(t.id)}/publish`, null, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchTrials();
+      alert('Trilha publicada com sucesso');
+    } catch (err) {
+      console.error('Erro ao publicar trilha:', err.response ? err.response.data : err.message);
+      alert('Falha ao publicar trilha. Veja console para detalhes.');
+    }
+  };
+
+  const handleArchive = async (t) => {
+    if (!t || !t.id) return;
+    const ok = window.confirm(`Arquivar trilha "${t.name || t.id}"?`);
+    if (!ok) return;
+    try {
+      const token = localStorage.getItem('userToken');
+      await axios.post(`${API_BASE_URL}/trials/${Number(t.id)}/archive`, null, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchTrials();
+      alert('Trilha arquivada com sucesso');
+    } catch (err) {
+      console.error('Erro ao arquivar trilha:', err.response ? err.response.data : err.message);
+      alert('Falha ao arquivar trilha. Veja console para detalhes.');
+    }
+  };
+
   return (
     <div className="quizzes-section dashboard-users-card full-width-card">
       <div className="section-header-actions">
@@ -66,9 +96,10 @@ const TrialsSection = ({ onCreate, onBack, onView }) => {
               <tr>
                 <th>ID</th>
                 <th>Nome</th>
-                <th>Categoria</th>
-                <th>Quizzes</th>
-                <th>Ativa</th>
+                  <th>Categoria</th>
+                  <th>Quizzes</th>
+                  <th>Ativa</th>
+                  <th>Status</th>
                 <th>Ações</th>
               </tr>
             </thead>
@@ -78,19 +109,26 @@ const TrialsSection = ({ onCreate, onBack, onView }) => {
                   <td>{t.id}</td>
                   <td>{t.name}</td>
                   <td>{t.category || '—'}</td>
-                  <td>{t.num_quizzes || t.num_quizzes === 0 ? t.num_quizzes : '—'}</td>
-                  <td className="active-cell">
+                    <td>{t.num_quizzes || t.num_quizzes === 0 ? t.num_quizzes : '—'}</td>
+                    <td className="active-cell">
                     <button className="icon-button" onClick={() => handleActivate(t)} title={t.is_active ? 'Ativa — clicar para desativar' : 'Inativa — clicar para ativar'} disabled={loadingTrialIds.has(t.id)}>
                       {loadingTrialIds.has(t.id) ? <span className="spinner" /> : (t.is_active ? <FiCheckCircle size={18} color="#2ea44f" /> : <FiXCircle size={18} color="#6c757d" />)}
                     </button>
                   </td>
+                    <td>{t.status || '—'}</td>
                   <td>
-                    <button className="btn-icon" title="Detalhes" onClick={() => onView && onView(t)}>
+                      <button className="btn-icon" title="Detalhes" onClick={() => onView && onView(t)}>
                       <FiLink size={16} />
                     </button>
-                    <button className="btn-icon action-spacing" title="Ativar/Desativar" onClick={() => handleActivate(t)}>
-                      <FiEdit size={16} />
-                    </button>
+                      {t.status !== 'published' && (
+                        <button className="btn-icon" title="Publicar" onClick={() => handlePublish(t)} style={{marginLeft:8}}>Publicar</button>
+                      )}
+                      {t.status === 'published' && (
+                        <button className="btn-icon" title="Arquivar" onClick={() => handleArchive(t)} style={{marginLeft:8}}>Arquivar</button>
+                      )}
+                      <button className="btn-icon action-spacing" title="Ativar/Desativar" onClick={() => handleActivate(t)}>
+                        <FiEdit size={16} />
+                      </button>
                   </td>
                 </tr>
               ))}

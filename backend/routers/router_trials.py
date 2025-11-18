@@ -63,25 +63,26 @@ def create_trial(payload: Dict = Body(...), current_user: schemas.TokenData = De
             db.add(category_obj)
             db.flush()
 
-    # create trial
+    # prepare image (save to disk) before creating the DB record so the image
+    # path can be inserted on the initial INSERT and avoid a subsequent UPDATE
+    img = payload.get('image')
+    rel = None
+    if img:
+        # save into a unique filename inside static/trials (no trial id yet)
+        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'trials')
+        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix=f'trial-{uuid.uuid4().hex}')
+
+    # create trial (include image path if saved above so INSERT contains it)
     trial = models.Trial(
         name=payload.get('name') or 'Untitled',
         category_id=category_obj.id if category_obj else None,
         resume=None,
-        image=None,
+        image=rel,
         is_active=payload.get('is_active', False),
         created_by=(db_user.id if db_user else None)
     )
     db.add(trial)
     db.flush()
-
-    # save image if provided
-    img = payload.get('image')
-    if img:
-        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'trials', str(trial.id))
-        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='trial')
-        if rel:
-            trial.image = rel
 
     # associate quizzes
     quizzes = payload.get('quizzes') or []
@@ -115,10 +116,11 @@ def list_trials(current_user: schemas.TokenData = Depends(get_current_active_use
         out.append({
             'id': t.id,
             'name': t.name,
-            'category': t.category.name if getattr(t, 'category', None) else None,
-            'num_quizzes': num_quizzes,
-            'is_active': t.is_active,
-            'created_by': created_by_id
+                'category': t.category.name if getattr(t, 'category', None) else None,
+                'num_quizzes': num_quizzes,
+                'is_active': t.is_active,
+                'status': t.status.value if getattr(t, 'status', None) and hasattr(t.status, 'value') else (str(t.status) if getattr(t, 'status', None) is not None else None),
+                'created_by': created_by_id
         })
     return out
 
@@ -127,18 +129,89 @@ def list_trials(current_user: schemas.TokenData = Depends(get_current_active_use
 @router.get('/trials/active', summary='Listar trilhas ativas (usuários autenticados)')
 def list_active_trials(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     """Lista trilhas ativas (público autenticado) retornando id, name, resume, image, category."""
-    trials = db.query(models.Trial).filter(models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
+    # prefer only trials that are published and active; if status column not present, fallback to is_active filter
+    try:
+        trials = db.query(models.Trial).filter(models.Trial.status == models.QuizStatusEnum.published, models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
+    except Exception:
+        trials = db.query(models.Trial).filter(models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
     out = []
     for t in trials:
+        try:
+            num_quizzes = len(t.trial_quizzes) if getattr(t, 'trial_quizzes', None) is not None else db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == t.id).count()
+        except Exception:
+            num_quizzes = None
         out.append({
             'id': t.id,
             'name': t.name,
             'resume': t.resume,
             'image': t.image,
             'category': t.category.name if getattr(t, 'category', None) else None,
+            'num_quizzes': num_quizzes,
             'created_at': t.created_at.isoformat() if getattr(t, 'created_at', None) else None
         })
     return out
+
+
+
+@router.get('/public/trials', summary='Listar trilhas públicas (apenas published)')
+def list_public_trials(db: Session = Depends(get_db)):
+    """Retorna trilhas com status 'published'. Se a coluna não existir (migração pendente), tenta retornar todas as trilhas."""
+    try:
+        trials = db.query(models.Trial).filter(models.Trial.status == models.QuizStatusEnum.published).order_by(models.Trial.id.desc()).all()
+    except Exception:
+        trials = db.query(models.Trial).order_by(models.Trial.id.desc()).all()
+
+    out = []
+    for t in trials:
+        try:
+            num_quizzes = len(t.trial_quizzes) if getattr(t, 'trial_quizzes', None) is not None else db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == t.id).count()
+        except Exception:
+            num_quizzes = None
+        out.append({
+            'id': t.id,
+            'name': t.name,
+            'resume': t.resume,
+            'image': t.image,
+            'category': t.category.name if getattr(t, 'category', None) else None,
+            'is_active': t.is_active,
+            'num_quizzes': num_quizzes,
+            'created_at': t.created_at.isoformat() if getattr(t, 'created_at', None) else None
+        })
+    return out
+
+
+@router.post('/trials/{trial_id}/publish', summary='Publicar trilha (admin)')
+def publish_trial(trial_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+    try:
+        trial.status = models.QuizStatusEnum.published
+    except Exception:
+        try:
+            trial.status = 'published'
+        except Exception:
+            pass
+    db.commit()
+    db.refresh(trial)
+    return { 'id': trial.id, 'status': trial.status.value if hasattr(trial.status, 'value') else str(trial.status) }
+
+
+@router.post('/trials/{trial_id}/archive', summary='Arquivar trilha (admin)')
+def archive_trial(trial_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+    try:
+        trial.status = models.QuizStatusEnum.archived
+    except Exception:
+        try:
+            trial.status = 'archived'
+        except Exception:
+            pass
+    db.commit()
+    db.refresh(trial)
+    return { 'id': trial.id, 'status': trial.status.value if hasattr(trial.status, 'value') else str(trial.status) }
 
 
 @router.get('/trials/{trial_id}', summary='Detalhes de uma trilha (admin)')

@@ -6,6 +6,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, G } from 'react-native-svg';
 import { BlurView } from 'expo-blur';
 import FilterScreen from './FilterScreen';
+import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
+import { ActivityIndicator } from 'react-native';
 
 
 const lupaIcon = require('../../assets/images/Lupa.png');
@@ -51,28 +54,63 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
     outputRange: [circumference, 0],
   });
 
-  const renderTrackItem = () => (
-    <View style={styles.listItem}>
+  const token = useAuthStore((s) => s.token);
+  const [trials, setTrials] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const headers: any = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const resp = await fetch(`${API}/public/trials`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          // debug: log returned data so we can inspect on the device/emulator
+          try { console.log('[TracksScreen] /public/trials ->', JSON.stringify(data)); } catch (e) {}
+          setTrials(Array.isArray(data) ? data : []);
+        } else {
+          setTrials([]);
+        }
+      } catch (e) {
+        setTrials([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, [token]);
+
+  const renderTrackItem = (t: any) => (
+    <View key={String(t.id)} style={styles.listItem}>
       <View style={styles.listLeft}>
         <View style={styles.letterBox}>
-          <Text style={styles.letter}>D</Text>
+          <Text style={styles.letter}>{(t.name || 'T').charAt(0).toUpperCase()}</Text>
         </View>
         <View style={styles.listInfo}>
-          <Text style={styles.listTitle}>Nome da Trilha</Text>
+          <Text style={styles.listTitle}>{t.name || 'Trilha sem título'}</Text>
           <View style={styles.metaColumn}>
             <View style={styles.metaRow}>
               <Text style={styles.metaLabel}>Dificuldade:</Text>
               <Text style={styles.metaValue}>Fácil</Text>
             </View>
             <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Questões:</Text>
-              <Text style={styles.metaValue}>10</Text>
+              <Text style={styles.metaLabel}>Quizzes:</Text>
+              <Text style={styles.metaValue}>{t.num_quizzes ?? '—'}</Text>
             </View>
           </View>
         </View>
       </View>
-      <TouchableOpacity style={styles.viewButton}>
-        <Text style={styles.viewButtonText}>Ver</Text>
+      <TouchableOpacity
+        style={[styles.viewButton, !t.is_active ? { backgroundColor: '#ccc' } : null]}
+        onPress={() => navigation.navigate('TrackDetail')}
+        disabled={!t.is_active}
+      >
+        <Text style={styles.viewButtonText}>{t.is_active ? 'Ver' : 'Indisponível'}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -173,9 +211,15 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         <View style={styles.quizzesWrapper}>
-          {renderTrackItem()}
-          {renderTrackItem()}
-          {renderTrackItem()}
+          {loading ? (
+            <View style={{ paddingVertical: 12 }}>
+              <ActivityIndicator />
+            </View>
+          ) : (
+            (trials && trials.length > 0) ? trials.map((t) => renderTrackItem(t)) : (
+              <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhuma trilha disponível.</Text>
+            )
+          )}
         </View>
 
       </ScrollView>

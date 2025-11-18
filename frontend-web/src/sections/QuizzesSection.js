@@ -44,6 +44,38 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
     }
   };
 
+  const handlePublish = async (quiz) => {
+    if (!quiz || !quiz.id) return;
+    const ok = window.confirm(`Publicar quiz "${quiz.title || quiz.id}"?`);
+    if (!ok) return;
+    try {
+      const token = localStorage.getItem('userToken');
+      await axios.post(`${API_BASE_URL}/quizzes/${Number(quiz.id)}/publish`, null, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchQuizzes();
+      alert('Quiz publicado com sucesso');
+    } catch (err) {
+      console.error('Erro ao publicar quiz:', err.response ? err.response.data : err.message);
+      if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
+      else alert('Falha ao publicar quiz. Veja console para detalhes.');
+    }
+  };
+
+  const handleArchive = async (quiz) => {
+    if (!quiz || !quiz.id) return;
+    const ok = window.confirm(`Arquivar quiz "${quiz.title || quiz.id}"?`);
+    if (!ok) return;
+    try {
+      const token = localStorage.getItem('userToken');
+      await axios.post(`${API_BASE_URL}/quizzes/${Number(quiz.id)}/archive`, null, { headers: { Authorization: `Bearer ${token}` } });
+      await fetchQuizzes();
+      alert('Quiz arquivado com sucesso');
+    } catch (err) {
+      console.error('Erro ao arquivar quiz:', err.response ? err.response.data : err.message);
+      if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
+      else alert('Falha ao arquivar quiz. Veja console para detalhes.');
+    }
+  };
+
   return (
     <div className="quizzes-section dashboard-users-card full-width-card">
       <div className="section-header-actions">
@@ -81,12 +113,22 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
                   <td>{q.category || '—'}</td>
                   <td>{Array.isArray(q.questions) ? q.questions.length : (q.num_questions || '—')}</td>
                   <td>
-                    <button className="btn-icon" title="Editar" onClick={() => onEdit && onEdit({ ...q, id: Number(q.id) })}>
+                        <button className="btn-icon" title="Editar" onClick={() => onEdit && onEdit({ ...q, id: Number(q.id) })}>
                       <FiEdit size={16} />
                     </button>
-                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>
-                      <FiTrash2 size={16} />
-                    </button>
+                        {q.status !== 'published' && (
+                          <button className="btn-icon btn-publish" title="Publicar" onClick={() => handlePublish(q)} style={{marginLeft:8}}>
+                            Publicar
+                          </button>
+                        )}
+                        {q.status === 'published' && (
+                          <button className="btn-icon btn-archive" title="Arquivar" onClick={() => handleArchive(q)} style={{marginLeft:8}}>
+                            Arquivar
+                          </button>
+                        )}
+                        <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>
+                          <FiTrash2 size={16} />
+                        </button>
                   </td>
                 </tr>
               ))}

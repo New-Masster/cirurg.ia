@@ -136,9 +136,11 @@ CREATE TABLE IF NOT EXISTS trials (
     category_id INTEGER,
     resume TEXT,
     image TEXT,
+    status VARCHAR(32) NOT NULL DEFAULT 'draft',
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
     created_by INTEGER,
-    created_at timestamptz DEFAULT now()
+    created_at timestamptz DEFAULT now(),
+    CONSTRAINT chk_trials_status CHECK (status IN ('draft','published','archived'))
 );
 
 CREATE TABLE IF NOT EXISTS trial_quizzes (
@@ -147,6 +149,8 @@ CREATE TABLE IF NOT EXISTS trial_quizzes (
     display_order INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (trial_id, quiz_id)
 );
+
+CREATE INDEX IF NOT EXISTS ix_trials_status ON trials(status);
 
 -- 10) Notifications
 CREATE TABLE IF NOT EXISTS notifications (
