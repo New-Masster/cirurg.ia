@@ -72,6 +72,20 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
     setLoading(true);
 
     try {
+      // DEBUG: log API URL and payload for troubleshooting network errors
+      console.log('Login attempt ->', String(API) + '/login/', { email, passwordPresent: senha.length > 0 });
+
+      // Quick connectivity check to the API root to provide clearer errors
+      try {
+        const ping = await axios.get(String(API) + '/', { timeout: 5000 });
+        console.log('API root reachable, status=', ping.status);
+      } catch (pingErr) {
+        console.warn('API root not reachable before login attempt', String(API), pingErr?.message || pingErr);
+        Alert.alert('Falha de conexão', `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErr?.message || String(pingErr)}\nVerifique se a URL da API está correta no app (Login > Editar API).`);
+        setLoading(false);
+        return;
+      }
+
       // Adiciona timeout para evitar requests pendurados indefinidamente
       const response = await axios.post(`${API}/login/`, {
         email,
@@ -107,16 +121,22 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
       console.error('Erro de login:', error);
       // Axios network errors don't have `response` set. Provide clearer guidance.
       if (axios.isAxiosError(error)) {
+        console.log('Axios error details:', {
+          message: error.message,
+          code: error.code,
+          hasResponse: !!error.response,
+          responseData: error.response?.data,
+        });
         if (error.code === 'ECONNABORTED') {
           Alert.alert('Tempo esgotado', 'A requisição ao servidor demorou demais (timeout). Verifique se o servidor está rodando e sua conexão.');
         } else if (error.response) {
           // Erro retornado pelo servidor (4xx/5xx)
-          Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || 'Falha no login. Verifique suas credenciais.');
+          Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || `Falha no login. Código: ${error.response.status}`);
         } else {
           // Erro de rede (DNS, host inacessível, CORS não se aplica em RN)
           Alert.alert(
             'Falha de Conexão',
-            'Não foi possível conectar ao servidor. Verifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado em API_URL.'
+            `Não foi possível conectar ao servidor ${String(API)}.\nErro: ${error.message || String(error)}\nVerifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado em API_URL.`
           );
         }
       } else {

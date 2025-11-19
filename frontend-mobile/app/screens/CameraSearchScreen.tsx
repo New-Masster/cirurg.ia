@@ -139,6 +139,8 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
       const MIN_CONF = 0.7;
       if (!best || confNum === null || confNum < MIN_CONF) {
+        // garante que o estado de uploading seja limpo antes de navegar
+        setUploading(false);
         navigation.navigate('InstrumentNotFound', { imageUri });
         return;
       }

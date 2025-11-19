@@ -41,7 +41,7 @@ const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             <Image source={returnIcon} style={styles.backImage} />
           </TouchableOpacity>
           <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
-            <Text style={styles.titleHeaderText}>Details</Text>
+            <Text style={styles.titleHeaderText}>Detalhes</Text>
           </View>
           <View style={styles.headerRightPlaceholder} />
         </View>
