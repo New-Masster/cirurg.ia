@@ -675,6 +675,7 @@ def list_attempts(status: Optional[str] = None, current_user: schemas.TokenData 
             'finished_at': a.finished_at.isoformat() if getattr(a, 'finished_at', None) else None,
             'time_spent_ms': a.time_spent_ms,
             'answers_json': a.answers_json,
+            'report_json': a.report_json,
         })
     return out
 

@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,13 +34,16 @@ type OnboardingStep2ScreenNavigationProp = NativeStackNavigationProp<
 
 const OnboardingStep2Screen: React.FC = () => {
   const navigation = useNavigation() as OnboardingStep2ScreenNavigationProp;
+  const isFocused = useIsFocused();
   const setHasSeenOnboarding = useAuthStore((state) => state.setHasSeenOnboarding);
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     // Auto-navegar para Onboarding3 após 4 segundos
     const timer = setTimeout(() => {
-      navigation.navigate('OnboardingStep3');
+      if (isFocused) {
+        navigation.navigate('OnboardingStep3');
+      }
     }, 4000);
 
     return () => clearTimeout(timer);

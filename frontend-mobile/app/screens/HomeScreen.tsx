@@ -9,12 +9,14 @@ import {
   Image,
   TextInput,
   Dimensions,
-  Platform
+  Platform,
+  Modal
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
 import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
 
 const { width } = Dimensions.get('window');
@@ -76,12 +78,157 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   const [activeTab, setActiveTab] = useState<'meus' | 'historico'>('meus');
 
-  // Exemplo de quizzes salvos/ativos — substituir por dados reais quando disponível
-  const quizzes = [
-    { id: '1', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
-    { id: '2', title: 'Nome do Quiz', difficulty: 'Fácil', questions: 10 },
-    { id: '3', title: 'Nome do Trilha', difficulty: 'Fácil', questions: 10 },
-  ];
+  // report modal state
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<any | null>(null);
+
+  const openReport = (report: any) => {
+    setSelectedReport(report);
+    setReportModalVisible(true);
+  };
+
+  const openReportForQuiz = (quizId: string | number) => {
+    const arr = attemptsByQuiz[String(quizId)] || [];
+    if (arr.length === 0) {
+      // no finished attempts for this quiz
+      openReport(null);
+      return;
+    }
+    // pick the latest finished attempt by finished_at (descending)
+    arr.sort((a: any, b: any) => {
+      const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
+      const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
+      return fb - fa;
+    });
+    const latest = arr[0];
+    const r = latest.report_json || {};
+    const correct = r.correct_count != null ? r.correct_count : null;
+    const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+    const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+    const score = r.percent != null ? r.percent : (latest.total_score && latest.max_score ? Math.round((latest.total_score / latest.max_score) * 100) : null);
+    const time_ms = latest.time_spent_ms != null ? latest.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+    const reportObj = {
+      correct: correct,
+      incorrect: incorrect,
+      total: total,
+      score: score,
+      time_ms: time_ms,
+      attempts: arr.length,
+    };
+    openReport(reportObj);
+  };
+
+  const closeReport = () => {
+    setReportModalVisible(false);
+    setSelectedReport(null);
+  };
+
+  // quizzes state populated from backend attempts aggregation
+  const [quizzes, setQuizzes] = useState<Array<any>>([]);
+  const [attemptsByQuiz, setAttemptsByQuiz] = useState<Record<string, any[]>>({});
+  const [overallPercent, setOverallPercent] = useState<number | null>(null);
+  const [overallAvgTimeMs, setOverallAvgTimeMs] = useState<number | null>(null);
+
+  // Fetch finished attempts and aggregate per quiz: average percent and average time
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const token = (useAuthStore.getState() as any).token;
+        const headers: any = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(`${API}/attempts?status=finished`, { headers });
+        if (!resp.ok) {
+          console.warn('Failed to load attempts', resp.status);
+          return;
+        }
+        const items = await resp.json();
+        // items: array of attempts with quiz_id, quiz_title, report_json, time_spent_ms
+        // Prepare per-quiz attempts map and aggregate per quiz
+        const map: Record<string, { quiz_id: number; quiz_title: string; attempts: number; avg_percent: number; avg_time_ms: number }>= {};
+        const attemptsMap: Record<string, any[]> = {};
+        let total_correct = 0;
+        let total_questions = 0;
+        let total_time_ms = 0;
+        let time_count = 0;
+        for (const a of items) {
+          const qid = String(a.quiz_id);
+          attemptsMap[qid] = attemptsMap[qid] || [];
+          attemptsMap[qid].push(a);
+          // accumulate global stats
+          const r = a.report_json || {};
+          const correct = (r.correct_count != null) ? Number(r.correct_count) : (r.percent != null && r.max_score != null ? Math.round((Number(r.percent)/100) * Number(r.max_score)) : null);
+          const incorrect = (r.incorrect_count != null) ? Number(r.incorrect_count) : null;
+          const skipped = (r.skipped_count != null) ? Number(r.skipped_count) : 0;
+          const per_q_len = r.per_question ? r.per_question.length : null;
+          const total_q = (per_q_len != null) ? per_q_len : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (skipped || 0)) : null);
+          if (correct != null && total_q != null) {
+            total_correct += Number(correct);
+            total_questions += Number(total_q);
+          }
+          const time_ms = a.time_spent_ms != null ? Number(a.time_spent_ms) : (r.time_total_ms != null ? Number(r.time_total_ms) : null);
+          if (time_ms != null) {
+            total_time_ms += time_ms;
+            time_count += 1;
+          }
+          // end global accumulators
+          const percent = a.report_json && a.report_json.percent != null ? Number(a.report_json.percent) : (a.total_score && a.max_score ? (a.total_score / a.max_score * 100) : null);
+          const time_ms_for_avg = a.time_spent_ms != null ? Number(a.time_spent_ms) : (a.report_json && a.report_json.time_total_ms != null ? Number(a.report_json.time_total_ms) : null);
+          if (!map[qid]) {
+            map[qid] = { quiz_id: a.quiz_id, quiz_title: a.quiz_title || `Quiz ${a.quiz_id}`, attempts: 0, avg_percent: 0, avg_time_ms: 0 };
+          }
+          if (percent != null) {
+            map[qid].avg_percent = map[qid].avg_percent * map[qid].attempts + percent;
+          }
+          if (time_ms_for_avg != null) {
+            map[qid].avg_time_ms = map[qid].avg_time_ms * map[qid].attempts + time_ms_for_avg;
+          }
+          map[qid].attempts += 1;
+        }
+
+        const out: Array<any> = [];
+        for (const k of Object.keys(map)) {
+          const v = map[k];
+          const attempts = v.attempts || 1;
+          // derive question count from latest attempt's report if possible
+          let questions: number | null = null;
+          const arr = attemptsMap[k] || [];
+          if (arr.length > 0) {
+            arr.sort((a: any, b: any) => {
+              const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
+              const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
+              return fb - fa;
+            });
+            const latest = arr[0];
+            const r = latest.report_json || {};
+            if (r.per_question && Array.isArray(r.per_question)) questions = r.per_question.length;
+          }
+          out.push({
+            id: String(v.quiz_id),
+            title: v.quiz_title,
+            avg_percent: attempts ? Math.round((v.avg_percent / attempts) * 100) / 100 : null,
+            avg_time_ms: attempts ? Math.round(v.avg_time_ms / attempts) : null,
+            attempts: attempts,
+            questions: questions,
+            difficulty: 'Fácil',
+          });
+        }
+        // compute global aggregates
+        const overallP = (total_questions > 0) ? Math.round((total_correct / total_questions) * 10000) / 100 : null;
+        const overallTime = (time_count > 0) ? Math.round(total_time_ms / time_count) : null;
+        if (mounted) {
+          setQuizzes(out);
+          setAttemptsByQuiz(attemptsMap);
+          setOverallPercent(overallP);
+          setOverallAvgTimeMs(overallTime);
+        }
+      } catch (e) {
+        console.error('Error loading quiz aggregates', e);
+      }
+    };
+    load();
+    return () => { mounted = false };
+  }, []);
 
   const handleLogout = async () => {
     await setToken(null);
@@ -124,7 +271,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           <View style={styles.statsContainer}>
             <View style={[styles.statsCard, styles.successCard]}>
               <View style={styles.statsContent}>
-                <Text style={styles.statsPercentage}>100%</Text>
+                <Text style={styles.statsPercentage}>{overallPercent != null ? `${overallPercent}%` : '—'}</Text>
                 <Text style={styles.statsLabel}>De acerto nos Quizzes</Text>
               </View>
               <View style={styles.statsIcon}>
@@ -135,7 +282,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <View style={[styles.statsCard, styles.timeCard]}>
               <View style={styles.statsContent}>
                 <View style={styles.timeContainer}>
-                  <Text style={styles.statsTime}>2:34</Text>
+                  <Text style={styles.statsTime}>{overallAvgTimeMs != null ? `${Math.floor((overallAvgTimeMs/1000)/60)}:${String(Math.floor((overallAvgTimeMs/1000)%60)).padStart(2,'0')}` : '—'}</Text>
                   <Text style={styles.minutesLabel}>Minutos</Text>
                 </View>
                 <Text style={styles.statsLabel}>Tempo médio</Text>
@@ -145,23 +292,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               </View>
             </View>
           </View>
-
-          <View style={[styles.statsCard, styles.chartCard]}>
-            <View style={styles.chartContainer}>
-              <View style={styles.chartLeftSection}>
-                <Text style={styles.chartLabel}>Evolução por{'\n'}categoria</Text>
-                <Image source={increaseIcon} style={styles.chartIconImage} />
-              </View>
-              <View style={styles.chartBars}>
-                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
-                <View style={[styles.chartBar, { height: 16, backgroundColor: 'rgb(224, 39, 83)' }]} />
-                <View style={[styles.chartBar, { height: 25, backgroundColor: 'rgb(90, 178, 103)' }]} />
-                <View style={[styles.chartBar, { height: 22, backgroundColor: 'rgb(224, 39, 83)' }]} />
-                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
-                <View style={[styles.chartBar, { height: 29, backgroundColor: 'rgb(90, 178, 103)' }]} />
-              </View>
-            </View>
-          </View>
+          {/* chart card removed intentionally */}
         </View>
 
         {/* Pesquisar instrumento */}
@@ -218,16 +349,16 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       </View>
                       <View style={styles.quizInfo}>
                         <Text style={styles.quizTitle}>{q.title}</Text>
-                        <Text style={styles.quizMeta}>Dificuldade: <Text style={styles.diffText}>{q.difficulty}</Text>{'\n'}Questões: <Text style={styles.diffText}>{q.questions}</Text></Text>
+                        <Text style={styles.quizMeta}>
+                          Dificuldade: <Text style={styles.diffText}>{q.difficulty ?? 'Fácil'}</Text>{'\n'}
+                          Questões: <Text style={styles.diffText}>{q.questions != null ? q.questions : '—'}</Text>
+                        </Text>
                       </View>
                     </View>
 
                     <View style={styles.quizActions}>
-                      <TouchableOpacity style={styles.continueButton} onPress={() => navigation.navigate('Quiz')}>
-                        <Text style={styles.continueText}>Continuar</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity style={styles.abandonButton} onPress={() => { /* implementar abandonar */ }}>
-                        <Text style={styles.abandonText}>Abandonar</Text>
+                      <TouchableOpacity style={styles.reportButton} onPress={() => openReportForQuiz(q.id)}>
+                        <Text style={styles.reportText}>Relatório</Text>
                       </TouchableOpacity>
                     </View>
                     </View>
@@ -295,6 +426,47 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           <Text style={styles.logoutButtonText}>Sair (Temporário)</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Report modal */}
+      <Modal visible={reportModalVisible} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Relatório do Quiz</Text>
+            {selectedReport ? (
+              <View style={styles.modalBody}>
+                {/* If the report has detailed fields (correct/incorrect/total) show them, otherwise show aggregated score/time */}
+                {selectedReport.correct != null || selectedReport.incorrect != null ? (
+                  <>
+                    <Text style={styles.modalLine}>Acertos: <Text style={styles.modalValue}>{selectedReport.correct ?? 0}</Text></Text>
+                    <Text style={styles.modalLine}>Erros: <Text style={styles.modalValue}>{selectedReport.incorrect ?? 0}</Text></Text>
+                    <Text style={styles.modalLine}>Total: <Text style={styles.modalValue}>{selectedReport.total ?? 0}</Text></Text>
+                  </>
+                ) : null}
+
+                {selectedReport.score != null ? (
+                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{selectedReport.score ?? 0}%</Text></Text>
+                ) : null}
+
+                {selectedReport.time_ms != null ? (
+                  <Text style={styles.modalLine}>Tempo: <Text style={styles.modalValue}>{`${Math.floor((selectedReport.time_ms/1000)/60)}:${String(Math.floor((selectedReport.time_ms/1000)%60)).padStart(2,'0')}`}</Text></Text>
+                ) : null}
+
+                {selectedReport.attempts != null ? (
+                  <Text style={styles.modalLine}>Tentativas: <Text style={styles.modalValue}>{selectedReport.attempts}</Text></Text>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={styles.modalLine}>Nenhum relatório disponível.</Text>
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCloseButton} onPress={closeReport}>
+                <Text style={styles.modalCloseText}>Fechar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Bottom Navigation */}
         <View style={styles.bottomNav}>
@@ -723,6 +895,18 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '600',
   },
+  reportButton: {
+    backgroundColor: 'rgb(95,189,255)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reportText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
   quizDivider: {
     height: 1,
     backgroundColor: 'rgb(60, 60, 67)',
@@ -760,6 +944,58 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  /* Modal styles for report */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: 'rgb(74,80,85)',
+    marginBottom: 12,
+  },
+  modalBody: {
+    marginBottom: 16,
+  },
+  modalLine: {
+    fontSize: 15,
+    color: 'rgb(74,80,85)',
+    marginBottom: 6,
+  },
+  modalValue: {
+    fontWeight: '700',
+    color: 'rgb(74,80,85)'
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  modalCloseButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: 'rgb(95,189,255)'
+  },
+  modalCloseText: {
+    color: '#fff',
+    fontWeight: '700',
   },
 });
 
