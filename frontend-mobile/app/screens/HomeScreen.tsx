@@ -338,33 +338,67 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
           {activeTab === 'meus' ? (
             <View style={{ paddingVertical: 12 }}>
-              {/* Lista de quizzes do usuário (exemplo) */}
+              {/* Mostrar 3 attempts mais recentes (data e score) */}
               <View style={styles.quizzesList}>
-                {quizzes.map((q, idx) => (
-                  <React.Fragment key={q.id}>
-                    <View style={styles.quizCard}>
-                    <View style={styles.quizLeft}>
-                      <View style={styles.avatarCircle}>
-                        <Text style={styles.avatarLetter}>D</Text>
+                {(() => {
+                  const flat: any[] = [];
+                  for (const k of Object.keys(attemptsByQuiz)) {
+                    for (const a of attemptsByQuiz[k]) flat.push(a);
+                  }
+                  flat.sort((a, b) => {
+                    const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
+                    const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
+                    return fb - fa;
+                  });
+                  const recent = flat.slice(0, 3);
+                  if (recent.length === 0) {
+                    return (
+                      <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                        <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum quiz finalizado recentemente.</Text>
                       </View>
-                      <View style={styles.quizInfo}>
-                        <Text style={styles.quizTitle}>{q.title}</Text>
-                        <Text style={styles.quizMeta}>
-                          Dificuldade: <Text style={styles.diffText}>{q.difficulty ?? 'Fácil'}</Text>{'\n'}
-                          Questões: <Text style={styles.diffText}>{q.questions != null ? q.questions : '—'}</Text>
-                        </Text>
-                      </View>
-                    </View>
+                    );
+                  }
 
-                    <View style={styles.quizActions}>
-                      <TouchableOpacity style={styles.reportButton} onPress={() => openReportForQuiz(q.id)}>
-                        <Text style={styles.reportText}>Relatório</Text>
-                      </TouchableOpacity>
-                    </View>
-                    </View>
-                    {idx < quizzes.length - 1 && <View style={styles.quizDivider} />}
-                  </React.Fragment>
-                ))}
+                  return recent.map((it: any, idx: number) => {
+                    const quizTitle = it.quiz_title || `Quiz ${it.quiz_id}`;
+                    const finished = it.finished_at ? new Date(it.finished_at) : null;
+                    const dateLabel = finished ? finished.toLocaleDateString() : '—';
+                    const score = (it.report_json && it.report_json.percent != null) ? Math.round(it.report_json.percent) : (it.total_score != null && it.max_score != null ? Math.round((it.total_score / it.max_score) * 100) : null);
+                    return (
+                      <React.Fragment key={String(it.id)}>
+                        <View style={styles.quizCard}>
+                          <View style={styles.quizLeft}>
+                            <View style={styles.avatarCircle}>
+                              <Text style={styles.avatarLetter}>{(quizTitle || 'Q').charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <View style={styles.quizInfo}>
+                              <Text style={styles.quizTitle}>{quizTitle}</Text>
+                              <Text style={styles.quizMeta}>
+                                Feito dia: <Text style={styles.diffText}>{dateLabel}</Text>{'\n'}
+                                Score: <Text style={styles.diffText}>{score != null ? `${score}%` : '—'}</Text>
+                              </Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.quizActions}>
+                            <TouchableOpacity style={styles.reportButton} onPress={() => {
+                              const r = it.report_json || {};
+                              const correct = r.correct_count != null ? r.correct_count : null;
+                              const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+                              const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+                              const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
+                              const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+                              openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
+                            }}>
+                              <Text style={styles.reportText}>Relatório</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                        {idx < recent.length - 1 && <View style={styles.quizDivider} />}
+                      </React.Fragment>
+                    );
+                  });
+                })()}
               </View>
             </View>
           ) : (

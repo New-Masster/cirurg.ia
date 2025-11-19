@@ -29,17 +29,18 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      if (quiz) return;
-      // if passedQuiz absent, we expect navigation to include quiz id in params.quiz_id or similar
+      // if we don't have a quiz or the quiz lacks a resume text, fetch public quiz details
       const qid = route?.params?.quiz?.id;
       if (!qid) return;
+      if (quiz && quiz.resume != null) return;
       setLoading(true);
       try {
         const resp = await fetch(`${API}/public/quizzes/${qid}`);
         if (!mounted) return;
         if (resp.ok) {
           const data = await resp.json();
-          setQuiz(data);
+          // merge into existing quiz object if present, prefer already provided fields
+          setQuiz((prev: any) => ({ ...(prev || {}), ...data }));
         }
       } catch (e) {
         // ignore
@@ -69,7 +70,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
           <Text style={styles.cardTitle}>{quiz?.title ?? 'Título do Quiz'}</Text>
           <Image source={placeholderImg} style={styles.heroImage} />
           <Text style={styles.description}>
-            Breve resume sobre o quiz: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+            {quiz?.resume ?? 'Breve resumo sobre o quiz não disponível.'}
           </Text>
 
           <TouchableOpacity style={styles.startButton} onPress={async () => {

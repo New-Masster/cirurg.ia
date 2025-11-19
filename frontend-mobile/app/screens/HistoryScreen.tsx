@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, ScrollView, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
 import { SafeAreaView , useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StackScreenProps } from '@react-navigation/stack';
 import { BlurView } from 'expo-blur';
 import FilterScreen from './FilterScreen';
+import API from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
 
 
 const ReturnIcon = require('../../assets/images/Return.png');
@@ -19,12 +21,51 @@ type RootStackParamList = {
 
 type Props = StackScreenProps<RootStackParamList, 'History'>;
 
-const sampleItems = new Array(8).fill(0).map((_, i) => ({ id: i, title: 'Nome do Quiz', date: '10/10/2025', score: 10 }));
+// will be replaced by backend data
+// const sampleItems = new Array(8).fill(0).map((_, i) => ({ id: i, title: 'Nome do Quiz', date: '10/10/2025', score: 10 }));
 
 export default function HistoryScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
   const [showFilter, setShowFilter] = useState(false);
+  const [items, setItems] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<any | null>(null);
+
+  const openReport = (report: any) => {
+    setSelectedReport(report);
+    setReportModalVisible(true);
+  };
+
+  const closeReport = () => {
+    setSelectedReport(null);
+    setReportModalVisible(false);
+  };
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const token = (useAuthStore.getState() as any).token;
+        const headers: any = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(`${API}/attempts?status=finished`, { headers });
+        if (!resp.ok) {
+          console.warn('Failed to load attempts', resp.status);
+          return;
+        }
+        const data = await resp.json();
+        if (mounted) setItems(data);
+      } catch (e) {
+        console.error('Error loading history attempts', e);
+      }
+    };
+    load();
+    return () => { mounted = false };
+  }, []);
+  
 
   return (
     <SafeAreaView style={styles.container}>
@@ -57,33 +98,111 @@ export default function HistoryScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.listContainer}>
-          {sampleItems.map((it) => (
-            <View key={it.id} style={styles.card}>
-              <View style={styles.leftRow}>
-                <View style={styles.letterBox}>
-                  <Text style={styles.letter}>D</Text>
-                </View>
-                <View style={styles.metaColumn}>
-                  <Text style={styles.cardTitle}>{it.title}</Text>
-                  <View style={styles.rowSmall}>
-                    <Text style={styles.muted}>Feito dia</Text>
-                    <Text style={styles.green}> {it.date}</Text>
-                  </View>
-                  <View style={styles.rowSmall}>
-                    <Text style={styles.muted}>Score</Text>
-                    <Text style={styles.green}> {it.score}</Text>
-                  </View>
-                </View>
-              </View>
-              <View style={styles.rightRow}>
-                <View style={styles.playButton}>
-                  <Text style={styles.playText}>Jogar</Text>
-                </View>
-              </View>
+          {items.length === 0 ? (
+            <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+              <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum histórico encontrado.</Text>
             </View>
-          ))}
+          ) : (
+            (() => {
+              const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+              const start = (page - 1) * pageSize;
+              const pageItems = items.slice(start, start + pageSize);
+              return (
+                <>
+                  {pageItems.map((it) => {
+              const quizTitle = it.quiz_title || `Quiz ${it.quiz_id}`;
+              const finished = it.finished_at ? new Date(it.finished_at) : null;
+              const dateLabel = finished ? finished.toLocaleDateString() : '—';
+              const score = (it.report_json && it.report_json.percent != null) ? Math.round(it.report_json.percent) : (it.total_score != null && it.max_score != null ? Math.round((it.total_score / it.max_score) * 100) : null);
+                    return (
+                      <View key={String(it.id)} style={styles.card}>
+                        <View style={styles.leftRow}>
+                          <View style={styles.letterBox}>
+                            <Text style={styles.letter}>{(quizTitle || 'Q').charAt(0).toUpperCase()}</Text>
+                          </View>
+                          <View style={styles.metaColumn}>
+                            <Text style={styles.cardTitle}>{quizTitle}</Text>
+                            <View style={styles.rowSmall}>
+                              <Text style={styles.muted}>Feito dia</Text>
+                              <Text style={styles.green}> {dateLabel}</Text>
+                            </View>
+                            <View style={styles.rowSmall}>
+                              <Text style={styles.muted}>Score</Text>
+                              <Text style={styles.green}> {score != null ? `${score}%` : '—'}</Text>
+                            </View>
+                          </View>
+                        </View>
+                        <View style={styles.rightRow}>
+                          <TouchableOpacity style={styles.playButton} onPress={() => {
+                            const r = it.report_json || {};
+                            const correct = r.correct_count != null ? r.correct_count : null;
+                            const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+                            const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+                            const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
+                            const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+                            openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
+                          }}>
+                            <Text style={styles.playText}>Relatório</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    );
+                  })}
+                  <View style={styles.paginationContainer}>
+                    <TouchableOpacity disabled={page <= 1} style={[styles.pageButton, page <= 1 && { opacity: 0.4 }]} onPress={() => setPage((p) => Math.max(1, p - 1))}>
+                      <Text style={styles.pageButtonText}>Anterior</Text>
+                    </TouchableOpacity>
+                    <Text style={styles.pageInfo}>{`${page} / ${totalPages}`}</Text>
+                    <TouchableOpacity disabled={page >= totalPages} style={[styles.pageButton, page >= totalPages && { opacity: 0.4 }]} onPress={() => setPage((p) => Math.min(totalPages, p + 1))}>
+                      <Text style={styles.pageButtonText}>Próxima</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              );
+            })()
+          )}
         </View>
       </ScrollView>
+
+      {/* Report modal */}
+      <Modal visible={reportModalVisible} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Relatório do Quiz</Text>
+            {selectedReport ? (
+              <View style={styles.modalBody}>
+                {selectedReport.correct != null || selectedReport.incorrect != null ? (
+                  <>
+                    <Text style={styles.modalLine}>Acertos: <Text style={styles.modalValue}>{selectedReport.correct ?? 0}</Text></Text>
+                    <Text style={styles.modalLine}>Erros: <Text style={styles.modalValue}>{selectedReport.incorrect ?? 0}</Text></Text>
+                    <Text style={styles.modalLine}>Total: <Text style={styles.modalValue}>{selectedReport.total ?? 0}</Text></Text>
+                  </>
+                ) : null}
+
+                {selectedReport.score != null ? (
+                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{selectedReport.score ?? 0}%</Text></Text>
+                ) : null}
+
+                {selectedReport.time_ms != null ? (
+                  <Text style={styles.modalLine}>Tempo: <Text style={styles.modalValue}>{`${Math.floor((selectedReport.time_ms/1000)/60)}:${String(Math.floor((selectedReport.time_ms/1000)%60)).padStart(2,'0')}`}</Text></Text>
+                ) : null}
+
+                {selectedReport.attempts != null ? (
+                  <Text style={styles.modalLine}>Tentativas: <Text style={styles.modalValue}>{selectedReport.attempts}</Text></Text>
+                ) : null}
+              </View>
+            ) : (
+              <Text style={styles.modalLine}>Nenhum relatório disponível.</Text>
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.modalCloseButton} onPress={closeReport}>
+                <Text style={styles.modalCloseText}>Fechar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Filter modal (reused from QuizScreen) */}
       <Modal visible={showFilter} animationType="slide" transparent>
@@ -286,5 +405,75 @@ const styles = StyleSheet.create({
     shadowRadius: 70,
     elevation: 10,
     paddingTop: 8,
+  },
+  /* Modal / pagination styles */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: 'rgb(74,80,85)',
+    marginBottom: 12,
+  },
+  modalBody: {
+    marginBottom: 16,
+  },
+  modalLine: {
+    fontSize: 15,
+    color: 'rgb(74,80,85)',
+    marginBottom: 6,
+  },
+  modalValue: {
+    fontWeight: '700',
+    color: 'rgb(74,80,85)'
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  modalCloseButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: 'rgb(95,189,255)'
+  },
+  modalCloseText: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+  paginationContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  pageButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#eef6fb',
+    borderRadius: 8,
+  },
+  pageButtonText: {
+    color: 'rgb(74,80,85)'
+  },
+  pageInfo: {
+    color: 'rgb(111,121,128)'
   },
 });
