@@ -1,5 +1,8 @@
 import React from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image } from 'react-native';
+import axios from 'axios';
+import { useAuthStore } from '@/store/authStore';
+import API from '@/config/api';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
 import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
 
 import { StackScreenProps } from '@react-navigation/stack';
@@ -22,6 +25,9 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
   const [showCurrent, setShowCurrent] = React.useState(false);
   const [showNova, setShowNova] = React.useState(false);
   const [showConfirm, setShowConfirm] = React.useState(false);
+  const token = useAuthStore((s: any) => s.token);
+  const setToken = useAuthStore((s: any) => s.setToken);
+  const [loading, setLoading] = React.useState(false);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -95,6 +101,44 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
           </View>
 
         </View>
+
+          <View style={[styles.actionsRow, { justifyContent: 'center' }]}>
+            <View style={[styles.saveButtonWrap, { alignItems: 'center' }]}> 
+              <TouchableOpacity
+                style={[styles.saveButtonInner, loading && { opacity: 0.6 }]}
+                onPress={async () => {
+                  // Validações básicas
+                  if (!current || !nova || !confirm) {
+                    return Alert.alert('Erro', 'Preencha todos os campos.');
+                  }
+                  if (nova.length < 8) {
+                    return Alert.alert('Erro', 'A nova senha deve ter no mínimo 8 caracteres.');
+                  }
+                  if (nova !== confirm) {
+                    return Alert.alert('Erro', 'A confirmação não confere com a nova senha.');
+                  }
+                  try {
+                    setLoading(true);
+                    if (!token) throw new Error('Usuário não autenticado');
+                    await axios.post(`${API}/change-password/`, { old_password: current, new_password: nova }, { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 });
+                    Alert.alert('Sucesso', 'Senha alterada com sucesso. Faça login novamente.', [{ text: 'OK', onPress: () => { setToken && setToken(null); } }]);
+                  } catch (err: any) {
+                    console.warn('Erro ao alterar senha:', err);
+                    if (axios.isAxiosError(err) && err.response) {
+                      Alert.alert('Erro', err.response.data.detail || 'Falha ao alterar a senha.');
+                    } else {
+                      Alert.alert('Erro', `Falha na conexão: ${err?.message || err}`);
+                    }
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                disabled={loading}
+              >
+                <Text style={styles.saveButtonText}>{loading ? '...' : 'Salvar'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
       </ScrollView>
     </SafeAreaView>
@@ -191,6 +235,29 @@ const styles = StyleSheet.create({
     color: 'rgb(95,189,255)',
     marginTop: 8, fontSize: 14
 },
+  actionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  saveButtonWrap: {
+    flex: 1,
+    alignItems: 'flex-end',
+  },
+  saveButtonInner: {
+    backgroundColor: 'rgb(95,189,255)',
+    paddingHorizontal: 36,
+    height: 40,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  saveButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600'
+  },
 });
 
 export default ResetPasswordStep2Screen;

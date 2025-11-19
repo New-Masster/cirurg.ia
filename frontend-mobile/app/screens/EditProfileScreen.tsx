@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, ScrollView, Alert } from 'react-native';
 import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
 
 import * as ImagePicker from 'expo-image-picker';
@@ -158,8 +158,10 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
               // @ts-ignore
               fd.append('file', { uri, name: filename, type });
 
-              try {
+                    try {
                 if (!token) throw new Error('Token ausente');
+                // DEBUG: log API URL and token presence to help diagnose network issues
+                console.log('Upload avatar ->', String(API) + '/users/me/avatar-upload', 'tokenPresent=', !!token);
                 const res = await axios.post(`${API}/users/me/avatar-upload`, fd, {
                   headers: {
                     Authorization: `Bearer ${token}`,
@@ -177,14 +179,16 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                   // update local avatarUri too
                   setAvatarUri && setAvatarUri(absolute);
                 }
-              } catch (err) {
+              } catch (err: any) {
                 console.warn('Falha ao enviar avatar ao servidor', err);
+                Alert.alert('Falha de conexão', `Não foi possível enviar avatar.\nURL: ${String(API)}/users/me/avatar-upload\nErro: ${err?.message || String(err)}`);
               }
             }
 
             // 2) Persist name/email to backend (if token available)
             try {
               if (token) {
+                console.log('PATCH user ->', String(API) + '/users/me/', 'tokenPresent=', !!token);
                 const patchRes = await axios.patch(`${API}/users/me/`, { name, email }, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
@@ -209,8 +213,9 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                 const updated = { ...(current || {}), name, email } as any;
                 await setUser && await setUser(updated);
               }
-            } catch (err) {
+            } catch (err: any) {
               console.warn('Falha ao atualizar nome/email no servidor, atualizando localmente', err);
+              Alert.alert('Falha de conexão', `Não foi possível atualizar usuário.\nURL: ${String(API)}/users/me/\nErro: ${err?.message || String(err)}`);
               const current = (useAuthStore as any).getState().user;
               const updated = { ...(current || {}), name, email } as any;
               await setUser && await setUser(updated);
