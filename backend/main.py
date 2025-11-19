@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
-from .routers import router_auth, router_users, router_notifications, router_quiz, router_trials, router_infer
+from .routers import router_auth, router_users, router_notifications, router_quiz, router_trials, router_infer, router_scans
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
@@ -43,6 +43,7 @@ app.include_router(router_notifications.router)
 app.include_router(router_quiz.router)
 app.include_router(router_trials.router)
 app.include_router(router_infer.router)
+app.include_router(router_scans.router)
 
 @app.get("/")
 def read_root():

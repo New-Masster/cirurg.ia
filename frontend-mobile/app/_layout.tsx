@@ -32,6 +32,7 @@ import TrackDetailScreen from './screens/TrackDetailScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import DeactivateAccountScreen from './screens/DeactivateAccountScreen';
 import HistoryScreen from './screens/HistoryScreen';
+import ToastProvider from './components/ToastProvider';
 
 // Tipagem de todas as rotas da nossa aplicação
 type RootStackParamList = {
@@ -78,58 +79,64 @@ export default function AppLayout() {
   // Se é o primeiro lançamento, mostra apenas a Splash
   if (isFirstLaunch) {
     return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Splash" component={SplashScreen} />
-      </Stack.Navigator>
+      <ToastProvider>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Splash" component={SplashScreen} />
+        </Stack.Navigator>
+      </ToastProvider>
     );
   }
 
   // Após o splash, verifica se já viu o onboarding
   if (!hasSeenOnboarding) {
     return (
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="OnboardingStep1" component={Onboarding1Screen} />
-        <Stack.Screen name="OnboardingStep2" component={Onboarding2Screen} />
-        <Stack.Screen name="OnboardingStep3" component={Onboarding3Screen} />
-      </Stack.Navigator>
+      <ToastProvider>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="OnboardingStep1" component={Onboarding1Screen} />
+          <Stack.Screen name="OnboardingStep2" component={Onboarding2Screen} />
+          <Stack.Screen name="OnboardingStep3" component={Onboarding3Screen} />
+        </Stack.Navigator>
+      </ToastProvider>
     );
   }
 
   // Após onboarding, mostra o fluxo normal
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      {token ? (
-        <Stack.Group>
-          <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="Instruments" component={InstrumentsScreen} />
-          <Stack.Screen name="Quiz" component={QuizScreen} />
-          <Stack.Screen name="QuizStart" component={QuizStartScreen} />
-          <Stack.Screen name="QuizQuestion" component={QuizQuestionScreen} />
-          <Stack.Screen name="QuizResult" component={QuizResultScreen} />
-          <Stack.Screen name="QuizReportProblem" component={QuizReportProblemScreen} />
-          <Stack.Screen name="QuizReportSent" component={QuizReportSentScreen} />
-          <Stack.Screen name="Tracks" component={TracksScreen} />
-          <Stack.Screen name="TrackDetail" component={TrackDetailScreen} />
-          <Stack.Screen name="EditProfile" component={EditProfileScreen} />
-          <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />
-          <Stack.Screen name="History" component={HistoryScreen} />
-          <Stack.Screen name="Settings" component={ConfigScreen} />
-          <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />
-          <Stack.Screen name="ResetPasswordStep2" component={RedefinirSenhaScreen2} />
-          <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
-          <Stack.Screen name="InstrumentDetail" component={InstrumentDetailScreen} />
-          <Stack.Screen name="InstrumentNotFound" component={InstrumentNotFoundScreen} />
-        </Stack.Group>
-      ) : (
-        <Stack.Group>
-          <Stack.Screen name="Login" component={LoginScreen} />
-          <Stack.Screen name="Signup" component={CadastroScreen} />
-          <Stack.Screen name="RecoverPassword" component={RecuperarSenhaScreen} />
-          <Stack.Screen name="EmailSent" component={EmailEnviadoScreen} />
-          <Stack.Screen name="ResetPassword" component={RedefinirSenhaScreen} />
-        </Stack.Group>
-      )}
-    </Stack.Navigator>
+    <ToastProvider>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {token ? (
+          <Stack.Group>
+            <Stack.Screen name="Home" component={HomeScreen} />
+            <Stack.Screen name="Instruments" component={InstrumentsScreen} />
+            <Stack.Screen name="Quiz" component={QuizScreen} />
+            <Stack.Screen name="QuizStart" component={QuizStartScreen} />
+            <Stack.Screen name="QuizQuestion" component={QuizQuestionScreen} />
+            <Stack.Screen name="QuizResult" component={QuizResultScreen} />
+            <Stack.Screen name="QuizReportProblem" component={QuizReportProblemScreen} />
+            <Stack.Screen name="QuizReportSent" component={QuizReportSentScreen} />
+            <Stack.Screen name="Tracks" component={TracksScreen} />
+            <Stack.Screen name="TrackDetail" component={TrackDetailScreen} />
+            <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+            <Stack.Screen name="DeactivateAccount" component={DeactivateAccountScreen} />
+            <Stack.Screen name="History" component={HistoryScreen} />
+            <Stack.Screen name="Settings" component={ConfigScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="ChangePassword" component={AlterarSenhaScreen} />
+            <Stack.Screen name="ResetPasswordStep2" component={RedefinirSenhaScreen2} />
+            <Stack.Screen name="CameraSearch" component={CameraSearchScreen} />
+            <Stack.Screen name="InstrumentDetail" component={InstrumentDetailScreen} />
+            <Stack.Screen name="InstrumentNotFound" component={InstrumentNotFoundScreen} />
+          </Stack.Group>
+        ) : (
+          <Stack.Group>
+            <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="Signup" component={CadastroScreen} />
+            <Stack.Screen name="RecoverPassword" component={RecuperarSenhaScreen} />
+            <Stack.Screen name="EmailSent" component={EmailEnviadoScreen} />
+            <Stack.Screen name="ResetPassword" component={RedefinirSenhaScreen} />
+          </Stack.Group>
+        )}
+      </Stack.Navigator>
+    </ToastProvider>
   );
 }

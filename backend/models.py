@@ -10,7 +10,7 @@ import enum
 import datetime
 from sqlalchemy import (
     Column, Integer, String, Enum, DateTime, ForeignKey, Boolean, Text, BigInteger,
-    CheckConstraint, UniqueConstraint, Index
+    CheckConstraint, UniqueConstraint, Index, text as sa_text
 )
 from sqlalchemy import func
 from sqlalchemy.dialects.postgresql import JSONB
@@ -314,3 +314,21 @@ class QuizAttemptAnswer(Base):
 # - Se no futuro desejar pontos por-quiz, adicione uma coluna `points` em `quiz_questions` via migration
 #
 # Quer que eu gere a migration Alembic (com UP/DOWN) agora ou uma função/trigger que preencha is_correct automaticamente?
+
+
+# -----------------------------
+# Scans (histórico de pesquisas por imagem)
+# -----------------------------
+class Scan(Base):
+    __tablename__ = "scans"
+
+    id = Column(String, primary_key=True, index=True, server_default=sa_text("gen_random_uuid()"))
+    photo = Column(String(1024), nullable=False)
+    was_detected = Column(Boolean, nullable=False, default=False)
+    statistics = Column(JSONB, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    photo_taken_at = Column(DateTime(timezone=True), nullable=True)
+    requested_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", lazy="joined")

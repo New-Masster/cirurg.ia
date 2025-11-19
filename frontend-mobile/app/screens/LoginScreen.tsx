@@ -10,6 +10,7 @@ import API from '@/config/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppNavigation from '@/utils/navigation';
 import { useAuthStore, AuthState } from '@/store/authStore';
+import { useToast } from '../components/ToastProvider';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
@@ -39,6 +40,28 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const setRememberMe = useAuthStore((s: any) => s.setRememberMe);
   const router = useRouter();
   const { navigateToHome } = useAppNavigation(navigation as any);
+  // toast helper (falls back to Alert if provider missing)
+  let showToast: any = null;
+  try {
+    const t = useToast();
+    showToast = t.showToast;
+  } catch (e) {
+    // provider not mounted yet, fallback will use Alert
+    showToast = null;
+  }
+
+  const notify = (title: string | undefined, message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    if (showToast) {
+      try {
+        showToast({ title, message, type });
+        return;
+      } catch (e) {
+        console.debug('showToast failed, falling back to Alert', e);
+      }
+    }
+    // fallback
+    Alert.alert(title || '', message);
+  };
 
   useEffect(() => {
     // load persisted api url (if user set it previously in the app)
@@ -61,11 +84,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
 
   const handleLogin = async () => {
     if (!validateEmail(email)) {
-      Alert.alert('Erro', 'Por favor, insira um e-mail válido.');
+      notify('Erro', 'Por favor, insira um e-mail válido.', 'error');
       return;
     }
     if (senha.length < 6) {
-      Alert.alert('Erro', 'A senha deve ter no mínimo 6 caracteres.');
+      notify('Erro', 'A senha deve ter no mínimo 6 caracteres.', 'error');
       return;
     }
 
@@ -81,7 +104,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
         console.log('API root reachable, status=', ping.status);
       } catch (pingErr) {
         console.warn('API root not reachable before login attempt', String(API), pingErr?.message || pingErr);
-        Alert.alert('Falha de conexão', `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErr?.message || String(pingErr)}\nVerifique se a URL da API está correta no app (Login > Editar API).`);
+        notify('Falha de conexão', `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErr?.message || String(pingErr)}\nVerifique se a URL da API está correta no app (Login > Editar API).`, 'error');
         setLoading(false);
         return;
       }
@@ -115,28 +138,30 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
         await setUser(user, rememberMe);
       }
 
-      Alert.alert('Sucesso', 'Login realizado com sucesso!');
+      notify('Tudo certo.', 'Seu acesso foi confirmado.', 'success');
       navigateToHome();
     } catch (error: any) {
-      console.error('Erro de login:', error);
+      // evita que o console.error dispare a RedBox em desenvolvimento
+      console.debug('Erro de login:', error);
       // Axios network errors don't have `response` set. Provide clearer guidance.
       if (axios.isAxiosError(error)) {
-        console.log('Axios error details:', {
+        console.debug('Axios error details:', {
           message: error.message,
           code: error.code,
           hasResponse: !!error.response,
           responseData: error.response?.data,
         });
-        if (error.code === 'ECONNABORTED') {
-          Alert.alert('Tempo esgotado', 'A requisição ao servidor demorou demais (timeout). Verifique se o servidor está rodando e sua conexão.');
+          if (error.code === 'ECONNABORTED') {
+          notify('Falha de rede', 'A requisição demorou demais. Verifique se o servidor está rodando e sua conexão.', 'error');
         } else if (error.response) {
           // Erro retornado pelo servidor (4xx/5xx)
-          Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || `Falha no login. Código: ${error.response.status}`);
+          notify('Erro de Login', error.response.data.detail || error.response.data.message || `Falha no login. Código: ${error.response.status}`, 'error');
         } else {
           // Erro de rede (DNS, host inacessível, CORS não se aplica em RN)
-          Alert.alert(
-            'Falha de Conexão',
-            `Não foi possível conectar ao servidor ${String(API)}.\nErro: ${error.message || String(error)}\nVerifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado em API_URL.`
+          notify(
+            'Falha de conexão',
+            `Não foi possível conectar ao servidor ${String(API)}. Verifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado.`,
+            'error'
           );
         }
       } else {
@@ -263,9 +288,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
                       API.set(v);
                       await AsyncStorage.setItem('apiUrl', v);
                       setEditingApi(false);
-                      Alert.alert('Pronto', 'URL da API atualizada.');
+                      notify('Tudo certo.', 'URL da API atualizada.', 'success');
                     } catch (e) {
-                      Alert.alert('Erro', 'Não foi possível salvar a URL da API.');
+                      notify('Erro', 'Não foi possível salvar a URL da API.', 'error');
                     }
                   }} style={{ padding: 8 }}>
                     <Text style={{ fontWeight: '700' }}>Salvar</Text>

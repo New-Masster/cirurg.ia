@@ -166,3 +166,28 @@ class QuizCreate(BaseModel):
     title: Optional[str] = 'Untitled'
     image: Optional[str] = None
     questions: List[QuestionCreate]
+
+
+# -----------------------------
+# Scan schemas (camera search history)
+# -----------------------------
+class ScanCreate(BaseModel):
+    photo: str
+    was_detected: bool
+    statistics: Optional[dict] = None
+    photo_taken_at: Optional[str] = None
+    requested_at: Optional[str] = None
+
+
+class ScanOut(BaseModel):
+    id: str
+    photo: str
+    was_detected: bool
+    statistics: Optional[dict] = None
+    user_id: Optional[int] = None
+    photo_taken_at: Optional[str] = None
+    requested_at: Optional[str] = None
+    created_at: Optional[str] = None
+
+    class Config:
+        orm_mode = True
