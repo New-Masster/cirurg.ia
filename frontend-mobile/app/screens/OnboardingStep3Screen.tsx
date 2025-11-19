@@ -6,11 +6,13 @@ import {
   Image,
   StatusBar as RNStatusBar,
   Dimensions,
+  TouchableOpacity,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore, AuthState } from '@/store/authStore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Importar as imagens necessárias
 const logo = require('../../assets/images/Logo.png');
@@ -32,6 +34,7 @@ type OnboardingStep3ScreenNavigationProp = NativeStackNavigationProp<
 const OnboardingStep3Screen: React.FC = () => {
   const navigation = useNavigation() as OnboardingStep3ScreenNavigationProp;
   const setHasSeenOnboarding = useAuthStore((state: AuthState) => state.setHasSeenOnboarding);
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     // Auto-navegar após 4 segundos e completar onboarding
@@ -85,6 +88,11 @@ const OnboardingStep3Screen: React.FC = () => {
           Nosso objetivo é facilitar seu aprendizado e aprimorar sua rotina profissional de forma prática, rápida e confiável.
         </Text>
       </View>
+
+      <TouchableOpacity style={[styles.skipButton, { bottom: insets.bottom + 18 }]} onPress={() => { setHasSeenOnboarding(true); }}>
+        <Text style={styles.skipButtonText}>Skip</Text>
+        <Text style={styles.skipChevron}>›</Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -169,6 +177,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontFamily: 'Poppins',
     lineHeight: Math.max(18, width * 0.055), // Proporcional ao fontSize
+  },
+  skipButton: {
+    position: 'absolute',
+    right: 20,
+    bottom: 28,
+    backgroundColor: 'rgb(95,189,255)',
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  skipChevron: {
+    color: '#fff',
+    fontSize: 20,
+    marginLeft: 8,
+    fontWeight: '700',
   },
 });
 
