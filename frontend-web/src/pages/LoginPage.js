@@ -112,10 +112,10 @@ const LoginPage = ({ onLoginSuccess }) => {
             
             {/* Opções: Esqueci Minha Senha / Remember Me */}
             <div className="form-options">
-              <a href="#" onClick={e => { e.preventDefault(); setIsForgotPassModalOpen(true); }}>
+              <button type="button" className="link-like" onClick={(e) => { e.preventDefault(); setIsForgotPassModalOpen(true); }}>
                 <FiInfo className="info-icon" />
                 Esqueci minha senha
-              </a>
+              </button>
               
               <div className="remember-me-checkbox">
                 <input type="checkbox" id="remember-me" className="custom-checkbox" />
@@ -131,12 +131,9 @@ const LoginPage = ({ onLoginSuccess }) => {
             {/* Link para Solicitar Acesso */}
             <p className="contact-developer">
               Não tem conta? 
-              <a 
-                href="#" 
-                onClick={(e) => { e.preventDefault(); setIsContactModalOpen(true); }}
-              >
+              <button type="button" className="link-like" onClick={(e) => { e.preventDefault(); setIsContactModalOpen(true); }}>
                 Entre em contato com o desenvolvedor
-              </a>
+              </button>
             </p>
           </form>
         </div>

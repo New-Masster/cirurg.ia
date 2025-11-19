@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
 import API from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 const heroImg = require('../../assets/images/Frame 1171.png');
 const returnIcon = require('../../assets/images/Return.png');
@@ -24,6 +26,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
 
   const { attemptId, quiz } = (route?.params || {} as any);
   const token = useAuthStore((s) => s.token);
+  const { showToast } = useToast();
 
   const [localQuiz, setLocalQuiz] = useState<any | null>(quiz ?? null);
   const [loading, setLoading] = useState(false);
@@ -119,10 +122,10 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
               // navigate to result screen with report
               navigation.replace('QuizResult', { report });
             } else {
-              Alert.alert('Erro', 'Falha ao finalizar tentativa');
+              showToast({ title: MESSAGES.titles.invalid, message: 'Falha ao finalizar tentativa', type: 'error' });
             }
           } catch (e) {
-            Alert.alert('Erro', 'Falha ao finalizar tentativa');
+            showToast({ title: MESSAGES.titles.invalid, message: 'Falha ao finalizar tentativa', type: 'error' });
           }
         }
       }, 500);

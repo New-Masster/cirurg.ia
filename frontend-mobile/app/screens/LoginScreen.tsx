@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert, StatusBar as RNStatusBar, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, StatusBar as RNStatusBar, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,8 @@ import API from '@/config/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import useAppNavigation from '@/utils/navigation';
 import { useAuthStore, AuthState } from '@/store/authStore';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 // Logo principal do Cirurg.IA
 const logo = require('../../assets/images/Logo.png');
@@ -39,6 +41,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
   const setRememberMe = useAuthStore((s: any) => s.setRememberMe);
   const router = useRouter();
   const { navigateToHome } = useAppNavigation(navigation as any);
+  const { showToast } = useToast();
 
   useEffect(() => {
     // load persisted api url (if user set it previously in the app)
@@ -61,11 +64,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
 
   const handleLogin = async () => {
     if (!validateEmail(email)) {
-      Alert.alert('Erro', 'Por favor, insira um e-mail válido.');
+      showToast({ title: MESSAGES.titles.invalid, message: MESSAGES.texts.invalidEmail, type: 'error' });
       return;
     }
     if (senha.length < 6) {
-      Alert.alert('Erro', 'A senha deve ter no mínimo 6 caracteres.');
+      showToast({ title: MESSAGES.titles.invalid, message: MESSAGES.texts.shortPassword, type: 'error' });
       return;
     }
 
@@ -81,7 +84,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
         console.log('API root reachable, status=', ping.status);
       } catch (pingErr) {
         console.warn('API root not reachable before login attempt', String(API), pingErr?.message || pingErr);
-        Alert.alert('Falha de conexão', `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErr?.message || String(pingErr)}\nVerifique se a URL da API está correta no app (Login > Editar API).`);
+        showToast({ title: MESSAGES.titles.connection, message: MESSAGES.buildConnectionMessage(String(API), pingErr?.message || String(pingErr)), type: 'error' });
         setLoading(false);
         return;
       }
@@ -115,32 +118,43 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
         await setUser(user, rememberMe);
       }
 
-      Alert.alert('Sucesso', 'Login realizado com sucesso!');
+      showToast({ title: MESSAGES.titles.success, message: MESSAGES.texts.loginSuccess, type: 'success' });
       navigateToHome();
-    } catch (error: any) {
-      console.error('Erro de login:', error);
-      // Axios network errors don't have `response` set. Provide clearer guidance.
+      } catch (error: any) {
+        // Use console.debug/log instead of console.error to avoid Metro/Expo RedBox
+        console.debug('Erro de login (debug):', error?.message || String(error));
       if (axios.isAxiosError(error)) {
+        // Log useful debug info to the console but avoid showing raw technical messages to the user
         console.log('Axios error details:', {
           message: error.message,
           code: error.code,
           hasResponse: !!error.response,
-          responseData: error.response?.data,
+          status: error.response?.status,
         });
+
         if (error.code === 'ECONNABORTED') {
-          Alert.alert('Tempo esgotado', 'A requisição ao servidor demorou demais (timeout). Verifique se o servidor está rodando e sua conexão.');
+          showToast({ title: MESSAGES.titles.timeout, message: MESSAGES.texts.networkGuidance, type: 'error' });
         } else if (error.response) {
-          // Erro retornado pelo servidor (4xx/5xx)
-          Alert.alert('Erro de Login', error.response.data.detail || error.response.data.message || `Falha no login. Código: ${error.response.status}`);
+          const status = error.response.status;
+          const serverDetail = error.response.data?.detail || error.response.data?.message;
+          // Map server status codes to user-friendly messages
+          if (status === 401) {
+            // Authentication failed: do not expose internal details, show a generic message
+            showToast({ title: MESSAGES.titles.invalid, message: 'Email ou senha incorretos. Verifique e tente novamente.', type: 'error' });
+          } else if (status === 403) {
+            showToast({ title: MESSAGES.titles.invalid, message: serverDetail || 'Você não tem permissão para executar esta ação.', type: 'error' });
+          } else if (status >= 500) {
+            showToast({ title: MESSAGES.titles.serverError, message: MESSAGES.texts.unexpected, type: 'error' });
+          } else {
+            // Other client errors: show server-provided message if present, otherwise a generic one
+            showToast({ title: MESSAGES.titles.invalid, message: serverDetail || `Falha no login. Código: ${status}`, type: 'error' });
+          }
         } else {
-          // Erro de rede (DNS, host inacessível, CORS não se aplica em RN)
-          Alert.alert(
-            'Falha de Conexão',
-            `Não foi possível conectar ao servidor ${String(API)}.\nErro: ${error.message || String(error)}\nVerifique se o backend está em execução e se o dispositivo/emulador consegue acessar o endereço configurado em API_URL.`
-          );
+          // Network error (no response) — give actionable guidance
+          showToast({ title: MESSAGES.titles.connection, message: MESSAGES.buildConnectionMessage(String(API), error.message || String(error)), type: 'error' });
         }
       } else {
-        Alert.alert('Erro', 'Ocorreu um erro inesperado durante o login. Veja o console para detalhes.');
+        showToast({ title: MESSAGES.titles.invalid, message: MESSAGES.texts.unexpected, type: 'error' });
       }
     } finally {
       setLoading(false);
@@ -263,9 +277,9 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
                       API.set(v);
                       await AsyncStorage.setItem('apiUrl', v);
                       setEditingApi(false);
-                      Alert.alert('Pronto', 'URL da API atualizada.');
+                      showToast({ title: MESSAGES.titles.success, message: MESSAGES.texts.savingApiSuccess, type: 'success' });
                     } catch (e) {
-                      Alert.alert('Erro', 'Não foi possível salvar a URL da API.');
+                      showToast({ title: MESSAGES.titles.invalid, message: MESSAGES.texts.saveApiError, type: 'error' });
                     }
                   }} style={{ padding: 8 }}>
                     <Text style={{ fontWeight: '700' }}>Salvar</Text>

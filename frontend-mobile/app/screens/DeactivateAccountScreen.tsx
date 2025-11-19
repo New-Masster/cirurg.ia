@@ -16,6 +16,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import API from '@/config/api';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 import { StackScreenProps } from '@react-navigation/stack';
 import { Feather } from '@expo/vector-icons';
 
@@ -38,10 +40,11 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
   const setToken = useAuthStore((s: any) => s.setToken);
   const [loading, setLoading] = useState(false);
     const [confirmVisible, setConfirmVisible] = useState(false);
+    const { showToast } = useToast();
 
   const handleDeactivate = () => {
     if (!password) {
-      Alert.alert('Campo vazio', 'Digite sua senha para confirmar a ação.');
+      showToast({ title: 'Campo vazio', message: 'Digite sua senha para confirmar a ação.', type: 'error' });
       return;
     }
 
@@ -66,9 +69,9 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
     } catch (err: any) {
       console.warn('Falha ao desativar conta', err);
       if (axios.isAxiosError(err) && err.response) {
-        Alert.alert('Erro', err.response.data.detail || 'Falha ao desativar a conta.');
+        showToast({ title: MESSAGES.titles.invalid, message: err.response.data.detail || 'Falha ao desativar a conta.', type: 'error' });
       } else {
-        Alert.alert('Erro', 'Falha ao conectar com o servidor.');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Falha ao conectar com o servidor.', type: 'error' });
       }
     } finally {
       setLoading(false);

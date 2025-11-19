@@ -20,6 +20,8 @@ import { Feather } from '@expo/vector-icons';
 import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import API from '@/config/api';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
@@ -39,6 +41,7 @@ type RecoverPasswordScreenProps = StackScreenProps<RootStackParamList, 'RecoverP
 const RecoverPasswordScreen: React.FC<RecoverPasswordScreenProps> = ({ navigation }) => {
   const [email, setEmail] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
+  const { showToast } = useToast();
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -47,7 +50,7 @@ const RecoverPasswordScreen: React.FC<RecoverPasswordScreenProps> = ({ navigatio
 
   const handleRecuperarSenha = async () => {
     if (!validateEmail(email)) {
-      Alert.alert('Erro', 'Por favor, insira um e-mail válido.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, insira um e-mail válido.', type: 'error' });
       return;
     }
 
@@ -67,9 +70,9 @@ const RecoverPasswordScreen: React.FC<RecoverPasswordScreenProps> = ({ navigatio
       console.error('Erro ao solicitar recuperação de senha:', error);
       if (axios.isAxiosError(error) && error.response) {
         const backendMessage = error.response.data.detail || error.response.data.message || JSON.stringify(error.response.data);
-        Alert.alert('Erro', backendMessage);
+        showToast({ title: MESSAGES.titles.invalid, message: backendMessage, type: 'error' });
       } else {
-        Alert.alert('Erro', 'Falha na conexão com o servidor. Verifique sua rede.');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Falha na conexão com o servidor. Verifique sua rede.', type: 'error' });
       }
     } finally {
       setLoading(false);

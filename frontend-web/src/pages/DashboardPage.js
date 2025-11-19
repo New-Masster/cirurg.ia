@@ -275,9 +275,9 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
                       ))}
                       <tr>
                         <td colSpan="3" style={{textAlign: 'center', paddingTop: '15px'}}>
-                            <a href="#" onClick={(e) => { e.preventDefault(); goToUserList(); }}>
-                                Ver Lista Completa ({allUsers.length} total)
-                            </a>
+                          <button type="button" className="link-like" onClick={(e) => { e.preventDefault(); goToUserList(); }}>
+                            Ver Lista Completa ({allUsers.length} total)
+                          </button>
                         </td>
                       </tr>
                     </tbody>

@@ -18,6 +18,8 @@ import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import API from '@/config/api';
 import { ActivityIndicator } from 'react-native';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 
 const { width, height } = Dimensions.get('window');
@@ -38,10 +40,11 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
   const cameraRef = useRef<CameraView>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const token = useAuthStore((s) => s.token);
+  const { showToast } = useToast();
 
   const takePicture = async () => {
     if (!cameraReady) {
-      Alert.alert('Atenção', 'A câmera ainda não está pronta. Aguarde alguns instantes.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A câmera ainda não está pronta. Aguarde alguns instantes.', type: 'info' });
       return;
     }
 
@@ -58,7 +61,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         }
       } catch (error) {
         console.error('Erro ao capturar foto:', error);
-        Alert.alert('Erro', 'Não foi possível capturar a foto');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Não foi possível capturar a foto.', type: 'error' });
       }
     }
   };
@@ -68,10 +71,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       
       if (status !== 'granted') {
-        Alert.alert(
-          'Permissão necessária',
-          'Precisamos de permissão para acessar sua galeria de fotos.'
-        );
+        showToast({ title: MESSAGES.titles.invalid, message: 'Precisamos de permissão para acessar sua galeria de fotos.', type: 'error' });
         return;
       }
 
@@ -90,7 +90,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       }
     } catch (error) {
       console.error('Erro ao selecionar imagem:', error);
-      Alert.alert('Erro', 'Não foi possível selecionar a imagem');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Não foi possível selecionar a imagem.', type: 'error' });
     }
   };
 
@@ -151,7 +151,7 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
     } catch (error: any) {
       console.error('Erro ao enviar imagem para inferência:', error);
       const message = error?.message || 'Falha ao comunicar com o servidor.';
-      Alert.alert('Erro', String(message));
+      showToast({ title: MESSAGES.titles.invalid, message: String(message), type: 'error' });
     } finally {
       setUploading(false);
     }

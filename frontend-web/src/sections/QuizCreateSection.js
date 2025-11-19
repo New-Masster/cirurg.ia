@@ -108,13 +108,13 @@ const QuizCreateSection = ({ onBack }) => {
         const token = localStorage.getItem('userToken');
         const res = await axios.get(`${API_BASE_URL}/categories/`, { headers: { Authorization: `Bearer ${token}` } });
         if (!mounted) return;
-        if (Array.isArray(res.data) && res.data.length > 0) {
-          setCategories(res.data);
-          // if current category not in list, set to first
-          if (!res.data.includes(category)) setCategory(res.data[0]);
-        } else {
-          setCategories(CATEGORIES);
-        }
+            if (Array.isArray(res.data) && res.data.length > 0) {
+              setCategories(res.data);
+              // if current category not in list, set to first (use functional update to avoid missing-deps)
+              setCategory(prev => (!res.data.includes(prev) ? res.data[0] : prev));
+            } else {
+              setCategories(CATEGORIES);
+            }
       } catch (err) {
         console.error('Erro ao buscar categorias:', err.response ? err.response.data : err.message);
         setCategories(CATEGORIES);
@@ -151,10 +151,11 @@ const QuizCreateSection = ({ onBack }) => {
           <div className="quiz-top-row" style={{display:'flex', gap:12}}>
               <div style={{flex:1}}>
               <label>Categoria</label>
-              <select value={category} onChange={e => setCategory(e.target.value)}>
+              <select value={category} onChange={e => setCategory(e.target.value)} disabled={loadingCategories}>
                 {(categories || CATEGORIES).map(c => <option key={c} value={c}>{c}</option>)}
                 <option key="__new__" value={NEW_CATEGORY_LABEL}>{NEW_CATEGORY_LABEL}</option>
               </select>
+              {loadingCategories && <div style={{fontSize:12, color:'#666', marginTop:6}}>Carregando categorias...</div>}
               {category === NEW_CATEGORY_LABEL && (
                 <div style={{marginTop:8}}>
                   <input value={newCategoryName} onChange={e => setNewCategoryName(e.target.value)} placeholder="Nome da nova categoria" />

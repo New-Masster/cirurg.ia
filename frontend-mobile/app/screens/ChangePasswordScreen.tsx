@@ -21,6 +21,8 @@ import { StackScreenProps } from '@react-navigation/stack';
 import axios from 'axios';
 import { useAuthStore, AuthState } from '@/store/authStore';
 import API from '@/config/api';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 const logo = require('../../assets/images/Logo.png');
 const { width, height } = Dimensions.get('window');
@@ -43,22 +45,23 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const token = useAuthStore((state: AuthState) => state.token);
   const setToken = useAuthStore((state: AuthState) => state.setToken);
+  const { showToast } = useToast();
 
   const handleAlterarSenha = async () => {
     if (!novaSenha || !confirmarSenha) {
-      Alert.alert('Erro', 'Por favor, preencha todos os campos.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, preencha todos os campos.', type: 'error' });
       return;
     }
     if (!senhaAtual) {
-      Alert.alert('Erro', 'Por favor, informe sua senha atual.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, informe sua senha atual.', type: 'error' });
       return;
     }
     if (novaSenha.length < 8) {
-      Alert.alert('Erro', 'A nova senha deve ter no mínimo 8 caracteres.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A nova senha deve ter no mínimo 8 caracteres.', type: 'error' });
       return;
     }
     if (novaSenha !== confirmarSenha) {
-      Alert.alert('Erro', 'A nova senha e a confirmação não coincidem.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A nova senha e a confirmação não coincidem.', type: 'error' });
       return;
     }
 
@@ -107,9 +110,9 @@ const ChangePasswordScreen: React.FC<ChangePasswordScreenProps> = ({ navigation 
       );
     } catch (error) {
       if (axios.isAxiosError(error) && error.response) {
-        Alert.alert('Erro', error.response.data.detail || 'Falha ao alterar a senha.');
+        showToast({ title: MESSAGES.titles.invalid, message: error.response.data.detail || 'Falha ao alterar a senha.', type: 'error' });
       } else {
-        Alert.alert('Erro', 'Falha na conexão com o servidor.');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Falha na conexão com o servidor.', type: 'error' });
       }
     } finally {
       setLoading(false);

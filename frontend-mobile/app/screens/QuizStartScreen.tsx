@@ -5,6 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
 import API from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 
 const placeholderImg = require('../../assets/images/Frame 1171.png');
 const returnIcon = require('../../assets/images/Return.png');
@@ -21,6 +23,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
   const token = useAuthStore((s) => s.token);
+  const { showToast } = useToast();
 
   const passedQuiz = route?.params?.quiz;
   const [quiz, setQuiz] = useState<any | null>(passedQuiz ?? null);
@@ -82,7 +85,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
               return;
             }
             if (!quiz || !quiz.id) {
-              Alert.alert('Erro', 'Quiz inválido.');
+              showToast({ title: MESSAGES.titles.invalid, message: 'Quiz inválido.', type: 'error' });
               return;
             }
             try {
@@ -99,14 +102,14 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                   ]);
                   return;
                 }
-                Alert.alert('Erro', `Não foi possível iniciar o quiz (${resp.status})`);
+                showToast({ title: MESSAGES.titles.invalid, message: `Não foi possível iniciar o quiz (${resp.status})`, type: 'error' });
                 return;
               }
               const data = await resp.json();
               const attemptId = data.id;
               navigation.navigate('QuizQuestion', { attemptId, quiz });
             } catch (e) {
-              Alert.alert('Erro', 'Falha ao iniciar tentativa');
+              showToast({ title: MESSAGES.titles.invalid, message: 'Falha ao iniciar tentativa', type: 'error' });
             } finally {
               setLoading(false);
             }

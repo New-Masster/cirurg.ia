@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Text, Image, TextInput, TouchableOpacity, Dimensions, ActivityIndicator, Alert, ScrollView, StatusBar as RNStatusBar, KeyboardAvoidingView, Platform } from 'react-native';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -32,6 +34,7 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const { showToast } = useToast();
 
   const validateEmail = (email: string): boolean => {
     const re = /\S+@\S+\.\S+/;
@@ -40,27 +43,27 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
 
   const handleCadastro = async () => {
     if (!nome) {
-      Alert.alert('Erro', 'Por favor, insira seu nome completo.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, insira seu nome completo.', type: 'error' });
       return;
     }
     if (!matricula) {
-      Alert.alert('Erro', 'Por favor, insira sua matrícula.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, insira sua matrícula.', type: 'error' });
       return;
     }
     if (!validateEmail(email)) {
-      Alert.alert('Erro', 'Por favor, insira um e-mail válido.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Por favor, insira um e-mail válido.', type: 'error' });
       return;
     }
     if (senha.length < 8) {
-      Alert.alert('Erro', 'A senha deve ter no mínimo 8 caracteres e 1 número.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A senha deve ter no mínimo 8 caracteres e 1 número.', type: 'error' });
       return;
     }
     if (!/(?=.*[0-9])/.test(senha)) {
-      Alert.alert('Erro', 'A senha deve conter pelo menos 1 número.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A senha deve conter pelo menos 1 número.', type: 'error' });
       return;
     }
     if (senha !== confirmarSenha) {
-      Alert.alert('Erro', 'As senhas não coincidem.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'As senhas não coincidem.', type: 'error' });
       return;
     }
 
@@ -75,15 +78,15 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
 
       console.log('Resposta da API:', response.data);
       setLoading(false);
-      Alert.alert('Sucesso', 'Usuário cadastrado com sucesso! Agora você pode fazer login.');
+      showToast({ title: MESSAGES.titles.success, message: 'Usuário cadastrado com sucesso! Agora você pode fazer login.', type: 'success' });
       navigation.navigate('Login');
     } catch (error: any) {
       console.error('Erro de cadastro:', error);
       if (axios.isAxiosError(error) && error.response) {
         const backendMessage = error.response.data.detail || error.response.data.message || JSON.stringify(error.response.data);
-        Alert.alert('Erro de Cadastro', backendMessage);
+        showToast({ title: 'Erro de Cadastro', message: backendMessage, type: 'error' });
       } else {
-        Alert.alert('Erro', 'Falha na conexão com o servidor. Verifique sua rede.');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Falha na conexão com o servidor. Verifique sua rede.', type: 'error' });
       }
       setLoading(false);
     }

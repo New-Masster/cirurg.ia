@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, Image, ScrollView, Alert } from 'react-native';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
 
 import * as ImagePicker from 'expo-image-picker';
@@ -28,6 +30,7 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const token = useAuthStore((s: any) => s.token);
+  const { showToast } = useToast();
 
   
   // use shared avatar state so updates reflect across screens
@@ -179,9 +182,9 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                   // update local avatarUri too
                   setAvatarUri && setAvatarUri(absolute);
                 }
-              } catch (err: any) {
+                } catch (err: any) {
                 console.warn('Falha ao enviar avatar ao servidor', err);
-                Alert.alert('Falha de conexão', `Não foi possível enviar avatar.\nURL: ${String(API)}/users/me/avatar-upload\nErro: ${err?.message || String(err)}`);
+                showToast({ title: MESSAGES.titles.connection, message: `Não foi possível enviar avatar.\nURL: ${String(API)}/users/me/avatar-upload\nErro: ${err?.message || String(err)}`, type: 'error' });
               }
             }
 
@@ -215,7 +218,7 @@ const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
               }
             } catch (err: any) {
               console.warn('Falha ao atualizar nome/email no servidor, atualizando localmente', err);
-              Alert.alert('Falha de conexão', `Não foi possível atualizar usuário.\nURL: ${String(API)}/users/me/\nErro: ${err?.message || String(err)}`);
+              showToast({ title: MESSAGES.titles.connection, message: `Não foi possível atualizar usuário.\nURL: ${String(API)}/users/me/\nErro: ${err?.message || String(err)}`, type: 'error' });
               const current = (useAuthStore as any).getState().user;
               const updated = { ...(current || {}), name, email } as any;
               await setUser && await setUser(updated);

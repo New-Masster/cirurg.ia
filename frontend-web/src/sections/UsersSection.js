@@ -31,7 +31,6 @@ const UsersSection = ({
   onViewUser
 }) => {
   const [userToEdit, setUserToEdit] = useState(null);
-  const [userToDelete, setUserToDelete] = useState(null);
   // UI filters
   const [nameFilter, setNameFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -249,7 +248,14 @@ const UsersSection = ({
               ) : (
                 (() => {
                   // apply client-side filters
-                  const normalize = (s) => (s || '').toString().normalize && (s || '').toString().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase() || (s || '').toString().toLowerCase();
+                  const normalize = (s) => {
+                    const str = (s || '').toString();
+                    try {
+                      return str.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+                    } catch (e) {
+                      return str.toLowerCase();
+                    }
+                  };
                   const visibleUsers = (sortedUsers || []).filter(u => {
                     const matchesName = nameFilter ? normalize(u.name).includes(normalize(nameFilter)) : true;
                     const matchesRole = roleFilter ? (u.role || '') === roleFilter : true;

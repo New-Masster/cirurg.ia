@@ -50,7 +50,7 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
       }
 
       // expanding: if details already loaded do not fetch
-      const q = (trial && trial.quizzes || []).find(x => x.id === quizId);
+      const q = ((trial && trial.quizzes) || []).find(x => x.id === quizId);
       if (q && q.details) {
         copy.add(quizId);
         return copy;
@@ -133,7 +133,7 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
       <div style={{marginTop:18}}>
         <h3>Quizzes ({trial.quizzes ? trial.quizzes.length : 0})</h3>
         <div style={{display:'grid', gap:12}}>
-          {(trial.quizzes || []).map(q => {
+          {((trial.quizzes) || []).map(q => {
             const details = q.details || {};
             const isExpanded = expandedQuizIds.has(q.id);
             const questions = details.questions || [];

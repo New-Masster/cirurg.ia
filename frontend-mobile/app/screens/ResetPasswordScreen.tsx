@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert, Image, StatusBar as RNStatusBar, Dimensions, KeyboardAvoidingView, ScrollView, Platform } from 'react-native';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -24,18 +26,19 @@ const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ navigation, r
   const [novaSenha, setNovaSenha] = useState('');
   const [confirmarNovaSenha, setConfirmarNovaSenha] = useState('');
   const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
 
   const handleRedefinirSenha = async () => {
     if (!email || !codigo || !novaSenha || !confirmarNovaSenha) {
-      Alert.alert('Erro', 'Preencha todos os campos.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'Preencha todos os campos.', type: 'error' });
       return;
     }
     if (novaSenha.length < 6) {
-      Alert.alert('Erro', 'A nova senha deve ter no mínimo 6 caracteres.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A nova senha deve ter no mínimo 6 caracteres.', type: 'error' });
       return;
     }
     if (novaSenha !== confirmarNovaSenha) {
-      Alert.alert('Erro', 'A nova senha e a confirmação não coincidem.');
+      showToast({ title: MESSAGES.titles.invalid, message: 'A nova senha e a confirmação não coincidem.', type: 'error' });
       return;
     }
 
@@ -48,13 +51,13 @@ const ResetPasswordScreen: React.FC<ResetPasswordScreenProps> = ({ navigation, r
         new_password: novaSenha,
       });
 
-      Alert.alert('Sucesso', 'Senha redefinida com sucesso!');
+      showToast({ title: MESSAGES.titles.success, message: 'Senha redefinida com sucesso!', type: 'success' });
       navigation.navigate('Login');
     } catch (error) {
       if (isAxiosError(error) && error.response) {
-        Alert.alert('Erro', error.response.data.detail || 'Falha ao redefinir a senha.');
+        showToast({ title: MESSAGES.titles.invalid, message: error.response.data.detail || 'Falha ao redefinir a senha.', type: 'error' });
       } else {
-        Alert.alert('Erro', 'Falha na conexão com o servidor.');
+        showToast({ title: MESSAGES.titles.invalid, message: 'Falha na conexão com o servidor.', type: 'error' });
       }
     } finally {
       setLoading(false);

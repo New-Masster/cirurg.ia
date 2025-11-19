@@ -3,6 +3,8 @@ import axios from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import API from '@/config/api';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, Image, Alert } from 'react-native';
+import MESSAGES from '../utils/messages';
+import { useToast } from '../components/ToastProvider';
 import { useSafeAreaInsets , SafeAreaView } from 'react-native-safe-area-context';
 
 import { StackScreenProps } from '@react-navigation/stack';
@@ -28,6 +30,7 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
   const token = useAuthStore((s: any) => s.token);
   const setToken = useAuthStore((s: any) => s.setToken);
   const [loading, setLoading] = React.useState(false);
+  const { showToast } = useToast();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -109,13 +112,13 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
                 onPress={async () => {
                   // Validações básicas
                   if (!current || !nova || !confirm) {
-                    return Alert.alert('Erro', 'Preencha todos os campos.');
+                    return showToast({ title: MESSAGES.titles.invalid, message: 'Preencha todos os campos.', type: 'error' });
                   }
                   if (nova.length < 8) {
-                    return Alert.alert('Erro', 'A nova senha deve ter no mínimo 8 caracteres.');
+                    return showToast({ title: MESSAGES.titles.invalid, message: 'A nova senha deve ter no mínimo 8 caracteres.', type: 'error' });
                   }
                   if (nova !== confirm) {
-                    return Alert.alert('Erro', 'A confirmação não confere com a nova senha.');
+                    return showToast({ title: MESSAGES.titles.invalid, message: 'A confirmação não confere com a nova senha.', type: 'error' });
                   }
                   try {
                     setLoading(true);
@@ -125,9 +128,9 @@ const ResetPasswordStep2Screen: React.FC<Props> = ({ navigation }) => {
                   } catch (err: any) {
                     console.warn('Erro ao alterar senha:', err);
                     if (axios.isAxiosError(err) && err.response) {
-                      Alert.alert('Erro', err.response.data.detail || 'Falha ao alterar a senha.');
+                      showToast({ title: MESSAGES.titles.invalid, message: err.response.data.detail || 'Falha ao alterar a senha.', type: 'error' });
                     } else {
-                      Alert.alert('Erro', `Falha na conexão: ${err?.message || err}`);
+                      showToast({ title: MESSAGES.titles.invalid, message: `Falha na conexão: ${err?.message || err}`, type: 'error' });
                     }
                   } finally {
                     setLoading(false);

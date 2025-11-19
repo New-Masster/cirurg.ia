@@ -6,3 +6,6 @@ sqlalchemy
 boto3
 pytest
 requests
+passlib[bcrypt]
+python-jose[cryptography]
+python-multipart

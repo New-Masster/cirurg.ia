@@ -2,7 +2,7 @@
 from dotenv import load_dotenv
 load_dotenv(dotenv_path="backend/.env")
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
@@ -10,6 +10,10 @@ from .routers import router_auth, router_users, router_notifications, router_qui
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
+from fastapi.responses import JSONResponse
+import logging
+
+logger = logging.getLogger("uvicorn.error")
 
 
 # Cria todas as tabelas no banco de dados somente quando explicitamente permitido
@@ -21,6 +25,13 @@ if os.getenv("ENABLE_SQL_CREATE_ALL", "false").lower() in ("1", "true", "yes"):
 
 # Cria a instância principal da aplicação FastAPI.
 app = FastAPI()
+
+
+@app.exception_handler(Exception)
+async def internal_exception_handler(request: Request, exc: Exception):
+    # Loga o erro detalhado no servidor, mas retorna uma mensagem genérica ao cliente
+    logger.exception("Unhandled exception on %s %s: %s", request.method, request.url, exc)
+    return JSONResponse(status_code=500, content={"detail": "Ocorreu um erro interno. Tente novamente mais tarde."})
 
 # Garante que o diretório de arquivos estáticos exista (onde salvamos avatares)
 os.makedirs(os.path.join(os.getcwd(), 'backend', 'static'), exist_ok=True)
