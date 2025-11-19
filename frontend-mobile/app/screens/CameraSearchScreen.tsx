@@ -136,6 +136,36 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       const confNum = typeof data?.best_confidence === 'number' ? data.best_confidence : null; // 0..1
       const conf = confNum !== null ? (confNum * 100).toFixed(1) + '%' : 'N/A';
 
+      // Tenta salvar o histórico do scan na API (`/scans/`) se houver token
+      try {
+        if (token) {
+          const savePayload = {
+            photo: imageUri, // caminho/URI local (não envia base64 para não estourar coluna)
+            was_detected: !!best,
+            statistics: data,
+            photo_taken_at: new Date().toISOString(),
+          };
+
+          const saveResp = await fetch(`${API}/scans/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(savePayload),
+          });
+
+          if (!saveResp.ok) {
+            const txt = await saveResp.text();
+            console.warn('Falha ao salvar scan:', saveResp.status, txt);
+          } else {
+            console.log('Scan salvo com sucesso');
+          }
+        }
+      } catch (e) {
+        console.warn('Erro ao tentar salvar histórico do scan:', e);
+      }
+
       // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
       const MIN_CONF = 0.7;
       if (!best || confNum === null || confNum < MIN_CONF) {
