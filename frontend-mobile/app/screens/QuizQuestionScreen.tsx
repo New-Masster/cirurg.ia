@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
+import API from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
 
 const heroImg = require('../../assets/images/Frame 1171.png');
 const returnIcon = require('../../assets/images/Return.png');
@@ -10,27 +12,139 @@ const returnIcon = require('../../assets/images/Return.png');
 type RootStackParamList = {
   Quiz: undefined;
   QuizStart: undefined;
-  QuizQuestion: undefined;
-  QuizResult: { score: number; total: number; xp: number };
+  QuizQuestion: { attemptId: number; quiz: any } | undefined;
+  QuizResult: any;
 };
 
 type Props = StackScreenProps<RootStackParamList, 'QuizQuestion'>;
 
-const QuizQuestionScreen: React.FC<Props> = ({ navigation }) => {
+const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
 
+  const { attemptId, quiz } = (route?.params || {} as any);
+  const token = useAuthStore((s) => s.token);
+
+  const [localQuiz, setLocalQuiz] = useState<any | null>(quiz ?? null);
+  const [loading, setLoading] = useState(false);
+
   const [selected, setSelected] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
-  const correctIndex = 0;
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<any[]>([]); // { question_id, selected_answer_id, time_spent_ms, answered_at }
 
-  const options = ['Opção Correta', 'Opção 2', 'Opção 3', 'Opção Incorreta'];
+  // load quiz if not provided or if provided quiz is only a summary (no questions)
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      const needsFetch = !localQuiz || !Array.isArray(localQuiz.questions) || localQuiz.questions.length === 0;
+      if (!needsFetch) return;
+
+      try {
+        setLoading(true);
+        // if we have an attemptId, read it to get the quiz_id; else try to use localQuiz.id
+        let qid: number | null = null;
+        if (attemptId) {
+          const respA = await fetch(`${API}/attempts/${attemptId}`, { headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+          if (!mounted) return;
+          if (respA.ok) {
+            const a = await respA.json();
+            qid = a.quiz_id;
+          }
+        }
+        if (!qid && localQuiz && localQuiz.id) {
+          qid = localQuiz.id;
+        }
+        if (!qid) return;
+        const respQ = await fetch(`${API}/public/quizzes/${qid}`);
+        if (!mounted) return;
+        if (respQ.ok) {
+          const qdata = await respQ.json();
+          setLocalQuiz(qdata);
+        }
+      } catch (e) {
+        // ignore
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, [attemptId, localQuiz, token]);
+
+  const options = (localQuiz && localQuiz.questions && localQuiz.questions[index]) ? localQuiz.questions[index].options.map((o: any) => o.text) : [];
 
   function onSelect(i: number) {
     if (revealed) return;
     setSelected(i);
     setRevealed(true);
-    // In a real flow we'd proceed or wait for user to continue
+    // persist answer and advance
+    if (!localQuiz || !localQuiz.questions || !localQuiz.questions[index]) return;
+    const q = localQuiz.questions[index];
+    const selectedOpt = q.options[i];
+    const ans = {
+      question_id: q.id,
+      selected_answer_id: selectedOpt.id,
+      time_spent_ms: 0,
+      answered_at: new Date().toISOString()
+    };
+    const newAnswers = [...answers.filter(a => a.question_id !== q.id), ans];
+    setAnswers(newAnswers);
+
+    // save to backend
+    (async () => {
+      try {
+        const headers: any = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ answers_json: { answers: newAnswers } }) });
+      } catch (e) {
+        // silently ignore; consider notifying user later
+      }
+
+      // after a short delay navigate to next question or finish
+      setTimeout(async () => {
+        const isLast = index >= ((localQuiz.questions?.length ?? 1) - 1);
+        if (!isLast) {
+          setIndex(index + 1);
+          setSelected(null);
+          setRevealed(false);
+        } else {
+          // finish attempt
+          try {
+            const headers: any = { 'Content-Type': 'application/json' };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            const resp = await fetch(`${API}/attempts/${attemptId}/finish`, { method: 'POST', headers });
+            if (resp.ok) {
+              const report = await resp.json();
+              // navigate to result screen with report
+              navigation.replace('QuizResult', { report });
+            } else {
+              Alert.alert('Erro', 'Falha ao finalizar tentativa');
+            }
+          } catch (e) {
+            Alert.alert('Erro', 'Falha ao finalizar tentativa');
+          }
+        }
+      }, 500);
+    })();
+  }
+
+  if (loading || !localQuiz || !Array.isArray(localQuiz.questions) || localQuiz.questions.length === 0) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  const qobj = (localQuiz.questions && localQuiz.questions[index]) ? localQuiz.questions[index] : null;
+  if (!qobj) {
+    // Defensive fallback: show loader if questions not ready
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator />
+      </View>
+    );
   }
 
   return (
@@ -42,31 +156,25 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation }) => {
             <Image source={returnIcon} style={styles.backImage} />
           </TouchableOpacity>
           <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
-            <Text style={styles.title}>Titulo do Quiz</Text>
+            <Text style={styles.title}>{localQuiz.title}</Text>
           </View>
           <View style={styles.headerRightPlaceholder} />
         </View>
 
         <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[1,1]} style={styles.cardWrap}>
-          <Text style={styles.sectionLabel}>Questão</Text>
-          <Image source={heroImg} style={styles.heroImage} />
-          <Text style={styles.questionText}>
-            Pergunta: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua
-          </Text>
+          <Text style={styles.sectionLabel}>Questão {index + 1} de {localQuiz.questions.length}</Text>
+          {qobj.image ? <Image source={{ uri: qobj.image }} style={styles.heroImage} /> : <Image source={heroImg} style={styles.heroImage} />}
+          <Text style={styles.questionText}>{qobj.text}</Text>
 
           <View style={styles.optionsRow}>
-            {options.map((opt, i) => {
+            {(qobj.options || []).map((opt: any, i: number) => {
               const isSelected = selected === i;
-              const isCorrect = i === correctIndex;
               const styleArr: any[] = [styles.optionButton];
               const textStyle: any[] = [styles.optionText];
               if (revealed) {
-                if (isCorrect) {
-                  styleArr.push(styles.optionCorrect);
-                  textStyle.push(styles.optionTextWhite);
-                } else if (isSelected && !isCorrect) {
-                  styleArr.push(styles.optionIncorrect);
-                  textStyle.push(styles.optionTextWhite);
+                // we don't know correct on client; show selected as active
+                if (isSelected) {
+                  styleArr.push(styles.optionActive);
                 } else {
                   styleArr.push(styles.optionNeutral);
                 }
@@ -76,7 +184,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation }) => {
 
               return (
                 <TouchableOpacity key={i} style={styleArr} onPress={() => onSelect(i)} activeOpacity={0.9}>
-                  <Text style={textStyle}>{opt}</Text>
+                  <Text style={textStyle}>{opt.text}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -84,10 +192,23 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation }) => {
 
           <View style={styles.progressRow}>
             <View style={styles.progressBarBg}>
-              <View style={styles.progressBarFill} />
+              <View style={[styles.progressBarFill, { width: `${Math.round(((index+1)/localQuiz.questions.length)*100)}%` }]} />
             </View>
-            <TouchableOpacity style={styles.progressPill} onPress={() => navigation.navigate('QuizResult', { score: 17, total: 20, xp: 50 })}>
-              <Text style={styles.progressPillText}>17 de 20</Text>
+            <TouchableOpacity style={styles.progressPill} onPress={() => {
+              // abort confirmation
+              Alert.alert('Abortar quiz', 'Tem certeza que deseja abortar a tentativa?', [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Abortar', style: 'destructive', onPress: async () => {
+                  try {
+                    const headers: any = { 'Content-Type': 'application/json' };
+                    if (token) headers['Authorization'] = `Bearer ${token}`;
+                    await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
+                  } catch (e) {}
+                  navigation.navigate('Quiz');
+                } }
+              ]);
+            }}>
+              <Text style={styles.progressPillText}>{answers.length} / {localQuiz.questions.length}</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>

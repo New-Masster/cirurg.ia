@@ -19,7 +19,30 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
   const { score = 0, total = 1, xp = 0 } = route.params || {};
-  const percent = Math.round((score / Math.max(1, total)) * 100);
+  // support backend report param
+  const report = (route.params && (route.params as any).report) || null;
+  let percent = Math.round((score / Math.max(1, total)) * 100);
+  let correct = score;
+  let incorrect = 0;
+  let skipped = 0;
+  if (report) {
+    percent = Math.round((report.percent ?? 0) || 0);
+    correct = report.correct_count ?? (report.total_correct ?? 0);
+    incorrect = report.incorrect_count ?? 0;
+    skipped = report.skipped_count ?? 0;
+  }
+
+  // derive display values
+  const displayCorrect = correct ?? 0;
+  let displayTotal = total ?? 1;
+  if (report) {
+    const countsTotal = (report.correct_count ?? 0) + (report.incorrect_count ?? 0) + (report.skipped_count ?? 0);
+    if (countsTotal > 0) {
+      displayTotal = countsTotal;
+    } else if (Array.isArray(report.per_question) && report.per_question.length > 0) {
+      displayTotal = report.per_question.length;
+    }
+  }
 
   const radius = 96;
   const strokeWidth = 14;
@@ -79,7 +102,7 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
               </Svg>
               <View style={styles.progressInner} pointerEvents="none">
                 <Text style={styles.percentText}>{percent}%</Text>
-                <Text style={styles.smallText}>{score}/{total}</Text>
+                <Text style={styles.smallText}>{displayCorrect}/{displayTotal}</Text>
                 <Text style={styles.smallText}>Questões</Text>
               </View>
             </View>

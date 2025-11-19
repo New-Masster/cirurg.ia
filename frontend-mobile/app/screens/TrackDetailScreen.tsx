@@ -1,5 +1,7 @@
-import React from 'react';
-import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import API from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 const banner = require('../../assets/images/Frame 1171.png'); // usar mesma imagem do QuizStartScreen
@@ -9,9 +11,72 @@ const usersIcon = require('../../assets/images/users 1.png');
 const playIcon = require('../../assets/images/play button.png');
 const certIcon = require('../../assets/images/certificate.png');
 
-const TrackDetailScreen: React.FC<any> = ({ navigation }) => {
+const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
+  // Accept a `trail` object via navigation params. Use defaults when absent.
+  const initialTrail = route?.params?.trail ?? {
+    title: 'Titulo da Trilha',
+    summary: 'Resumo da trilha com informações importantes sobre o conteúdo e objetivos.',
+    category: 'Hemostasia',
+    banner: banner,
+    students: 120,
+    quizzes: [
+      { id: 'q1', title: 'Nome do Quiz', difficulty: 'Fácil', questions: 10, completed: 10 },
+      { id: 'q2', title: 'Nome do Quiz', difficulty: 'Médio', questions: 12, completed: 3 },
+      { id: 'q3', title: 'Nome do Quiz', difficulty: 'Médio', questions: 10, completed: 0 },
+      { id: 'q4', title: 'Nome do Quiz', difficulty: 'Difícil', questions: 15, completed: 0 }
+    ],
+    status: 'Finalizado'
+  };
+
+  const token = useAuthStore((s: any) => s.token);
+  const [remoteTrail, setRemoteTrail] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // If we have an id, attempt to fetch fresh trail details from the backend.
+  useEffect(() => {
+    const id = route?.params?.trail?.id ?? initialTrail.id;
+    if (!id) return;
+
+    let mounted = true;
+    const fetchTrail = async () => {
+      setLoading(true);
+      try {
+        const url = `${API}/trials/${id}`;
+        const headers: any = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const resp = await fetch(url, { method: 'GET', headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          // normalize backend fields to match UI expectations
+          const normalized = {
+            id: data.id,
+            title: data.name ?? data.title,
+            summary: data.resume ?? data.summary,
+            category: data.category,
+            banner: data.image ?? data.banner,
+            students: data.num_students ?? data.students ?? 0,
+            quizzes: (data.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
+            status: data.status ?? (data.is_active ? 'Ativa' : 'Não iniciada')
+          };
+          setRemoteTrail(normalized);
+        } else {
+          // unauthorized or not found: silently fallback to provided data
+          setRemoteTrail(null);
+        }
+      } catch (e) {
+        setRemoteTrail(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    fetchTrail();
+    return () => { mounted = false; };
+  }, [route?.params?.trail?.id, token]);
+
+  const trail = remoteTrail ?? initialTrail;
   const renderItem = (title: string, difficulty: string, questions: number, progressText: string) => (
     <View style={styles.item}>
       <View style={styles.itemLeft}>
@@ -45,40 +110,49 @@ const TrackDetailScreen: React.FC<any> = ({ navigation }) => {
 
           <View style={styles.topSection}>
             <View style={styles.titleRow}>
-              <Text style={styles.trackTitle}>Titulo da Trilha</Text>
-              <TouchableOpacity style={styles.heartInline}>
+              <Text style={styles.trackTitle}>{trail.title}</Text>
+              <TouchableOpacity style={styles.heartInline} onPress={() => {/* placeholder for favorite action */}}>
                 <Image source={heartIcon} style={styles.heartImage} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.trackSubtitle}>Conteúdo de <Text style={styles.hemoText}>Hemostasia</Text></Text>
-            <Image source={banner} style={styles.banner} />
+
+            {/* summary + category */}
+            <Text style={[styles.trackSubtitle, { marginBottom: 8 }]}>{trail.summary}</Text>
+            <Text style={styles.trackSubtitle}>Conteúdo de <Text style={styles.hemoText}>{trail.category}</Text></Text>
+
+            <Image source={typeof trail.banner === 'number' ? trail.banner : { uri: trail.banner }} style={styles.banner} />
 
             <View style={styles.statsRow}>
               <View style={styles.statRowItem}>
                 <Image source={usersIcon} style={styles.statIcon} />
-                <Text style={styles.statText}><Text style={styles.statNumber}>120</Text> Alunos</Text>
+                <Text style={styles.statText}><Text style={styles.statNumber}>{trail.students ?? 0}</Text> Alunos</Text>
               </View>
 
               <View style={styles.statRowItemCenter}>
                 <View style={styles.statRowItemCenterInner}>
                   <Image source={playIcon} style={styles.statIcon} />
-                  <Text style={styles.statText}><Text style={styles.statNumber}>10</Text> Quizzes</Text>
+                  <Text style={styles.statText}><Text style={styles.statNumber}>{trail.quizzes?.length ?? 0}</Text> Quizzes</Text>
                 </View>
                 <View style={styles.activeUnderline} />
               </View>
 
               <View style={styles.statRowItem}>
                 <Image source={certIcon} style={styles.statIcon} />
-                <Text style={styles.statText}>Finalizado</Text>
+                <Text style={styles.statText}>{trail.status ?? 'Não iniciado'}</Text>
               </View>
             </View>
           </View>
 
           <View style={styles.quizzesWrapper}>
-            {renderItem('Nome do Quiz','Fácil',10,'10 / 10')}
-            {renderItem('Nome do Quiz','Médio',12,'03 / 12')}
-            {renderItem('Nome do Quiz','Médio',10,'00 / 10')}
-            {renderItem('Nome do Quiz','Difícil',15,'00 / 15')}
+            {trail.quizzes && trail.quizzes.length > 0 ? (
+              trail.quizzes.map((q: any) => (
+                <TouchableOpacity key={q.id} onPress={() => navigation.navigate('Quiz', { quiz: q })} activeOpacity={0.8}>
+                  {renderItem(q.title, q.difficulty ?? 'Fácil', q.questions ?? 0, `${String(q.completed ?? 0).padStart(2,'0')} / ${q.questions ?? 0}`)}
+                </TouchableOpacity>
+              ))
+            ) : (
+              <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)' }}>Nenhum quiz encontrado para esta trilha.</Text>
+            )}
           </View>
         </ScrollView>
 

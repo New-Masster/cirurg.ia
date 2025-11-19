@@ -1,22 +1,55 @@
-import React from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
+import API from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
 
 const placeholderImg = require('../../assets/images/Frame 1171.png');
 const returnIcon = require('../../assets/images/Return.png');
 
 type RootStackParamList = {
   Quiz: undefined;
-  QuizStart: undefined;
+  QuizStart: { quiz?: any } | undefined;
+  QuizQuestion: undefined;
 };
 
 type Props = StackScreenProps<RootStackParamList, 'QuizStart'>;
 
-const QuizStartScreen: React.FC<Props> = ({ navigation }) => {
+const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
+  const token = useAuthStore((s) => s.token);
+
+  const passedQuiz = route?.params?.quiz;
+  const [quiz, setQuiz] = useState<any | null>(passedQuiz ?? null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      if (quiz) return;
+      // if passedQuiz absent, we expect navigation to include quiz id in params.quiz_id or similar
+      const qid = route?.params?.quiz?.id;
+      if (!qid) return;
+      setLoading(true);
+      try {
+        const resp = await fetch(`${API}/public/quizzes/${qid}`);
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          setQuiz(data);
+        }
+      } catch (e) {
+        // ignore
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false; };
+  }, []);
 
   return (
     <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[0,1]} style={{ flex: 1 }}>
@@ -27,23 +60,58 @@ const QuizStartScreen: React.FC<Props> = ({ navigation }) => {
             <Image source={returnIcon} style={styles.backImage} />
           </TouchableOpacity>
           <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
-            <Text style={styles.title}>Titulo do Quiz</Text>
+            <Text style={styles.title}>{quiz?.title ?? 'Titulo do Quiz'}</Text>
           </View>
           <View style={styles.headerRightPlaceholder} />
         </View>
 
         <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[1,1]} style={styles.cardWrap}>
-          <Text style={styles.cardTitle}>Título do Quiz</Text>
+          <Text style={styles.cardTitle}>{quiz?.title ?? 'Título do Quiz'}</Text>
           <Image source={placeholderImg} style={styles.heroImage} />
           <Text style={styles.description}>
             Breve resume sobre o quiz: Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
           </Text>
 
-          <TouchableOpacity style={styles.startButton} onPress={() => {
-            // iniciar o quiz: navegar para a tela de questões
-            navigation.navigate('QuizQuestion');
+          <TouchableOpacity style={styles.startButton} onPress={async () => {
+            // criar tentativa e navegar para a tela de questões
+            if (!token) {
+              Alert.alert('Autenticação necessária', 'Você precisa estar logado para iniciar um quiz.', [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Entrar', onPress: () => navigation.navigate('Login') }
+              ]);
+              return;
+            }
+            if (!quiz || !quiz.id) {
+              Alert.alert('Erro', 'Quiz inválido.');
+              return;
+            }
+            try {
+              setLoading(true);
+              // create attempt
+              const body = { quiz_id: quiz?.id };
+              const headers: any = { 'Content-Type': 'application/json' };
+              headers['Authorization'] = `Bearer ${token}`;
+              const resp = await fetch(`${API}/attempts`, { method: 'POST', headers, body: JSON.stringify(body) });
+              if (!resp.ok) {
+                if (resp.status === 401) {
+                  Alert.alert('Sessão expirada', 'Sua sessão expirou. Faça login novamente.', [
+                    { text: 'OK', onPress: () => navigation.navigate('Login') }
+                  ]);
+                  return;
+                }
+                Alert.alert('Erro', `Não foi possível iniciar o quiz (${resp.status})`);
+                return;
+              }
+              const data = await resp.json();
+              const attemptId = data.id;
+              navigation.navigate('QuizQuestion', { attemptId, quiz });
+            } catch (e) {
+              Alert.alert('Erro', 'Falha ao iniciar tentativa');
+            } finally {
+              setLoading(false);
+            }
           }}>
-            <Text style={styles.startButtonText}>Iniciar Quiz</Text>
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.startButtonText}>Iniciar Quiz</Text>}
           </TouchableOpacity>
         </LinearGradient>
         </ScrollView>

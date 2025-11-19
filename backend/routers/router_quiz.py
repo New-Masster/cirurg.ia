@@ -412,6 +412,159 @@ def list_public_quizzes(db: Session = Depends(get_db)):
     return out
 
 
+
+@router.get('/public/quizzes/{quiz_id}', summary='Obter detalhes públicos de um quiz (public)')
+def get_public_quiz(quiz_id: int, db: Session = Depends(get_db)):
+    """Return quiz details (questions + options) for public consumption.
+
+    Does NOT expose which option is correct.
+    """
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # only allow published quizzes (if enum exists)
+    try:
+        if quiz.status != models.QuizStatusEnum.published:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não disponível')
+    except Exception:
+        # if status comparison fails, ignore and continue
+        pass
+
+    qqs = db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz.id).order_by(models.QuizQuestion.display_order).all()
+    questions = []
+    for qq in qqs:
+        q = qq.question
+        answers = db.query(models.Answer).filter(models.Answer.question_id == q.id).order_by(models.Answer.display_order).all()
+        questions.append({
+            'id': q.id,
+            'text': q.text,
+            'image': q.photo,
+            'base_points': q.base_points,
+            'options': [ { 'id': a.id, 'text': a.text } for a in answers ]
+        })
+
+    return {
+        'id': quiz.id,
+        'title': quiz.title,
+        'resume': quiz.resume,
+        'questions': questions
+    }
+
+
+@router.post('/attempts', summary='Criar tentativa de quiz (usuário autenticado)')
+def create_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Cria uma nova tentativa para o quiz informado.
+
+    Payload: { "quiz_id": <number> }
+    """
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    quiz_id = payload.get('quiz_id')
+    try:
+        quiz_id = int(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='quiz_id inválido')
+
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # allow only published quizzes
+    try:
+        if quiz.status != models.QuizStatusEnum.published:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Quiz não publicado')
+    except Exception:
+        pass
+
+    attempt = models.QuizAttempt(user_id=db_user.id, quiz_id=quiz.id, status=models.AttemptStatusEnum.in_progress, answers_json={ 'answers': [] })
+    db.add(attempt)
+    db.commit()
+    db.refresh(attempt)
+
+    return { 'id': attempt.id, 'quiz_id': attempt.quiz_id, 'started_at': attempt.started_at.isoformat() if getattr(attempt, 'started_at', None) else None }
+
+
+@router.patch('/attempts/{attempt_id}', summary='Atualizar tentativa (salvar respostas / abortar)')
+def update_attempt(attempt_id: int, payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Atualiza uma tentativa. Pode atualizar answers_json, status e time_spent_ms.
+
+    Permissões: apenas o dono da tentativa (ou perfis managers) pode atualizar.
+    """
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    attempt = db.query(models.QuizAttempt).filter(models.QuizAttempt.id == attempt_id).first()
+    if not attempt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Tentativa não encontrada')
+
+    managers = ['super_admin', 'prof_saude', 'estagiario']
+    if attempt.user_id != db_user.id and (not current_user.role or current_user.role not in managers):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Permissão negada para atualizar esta tentativa')
+
+    # update answers_json
+    if 'answers_json' in payload:
+        aj = payload.get('answers_json')
+        # basic validation: must be dict with answers list
+        if not isinstance(aj, dict) or 'answers' not in aj or not isinstance(aj.get('answers'), list):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='answers_json inválido')
+        attempt.answers_json = aj
+
+    # update status (allow abort)
+    if 'status' in payload:
+        st = payload.get('status')
+        try:
+            if st == 'aborted':
+                attempt.status = models.AttemptStatusEnum.aborted
+            elif st == 'in_progress':
+                attempt.status = models.AttemptStatusEnum.in_progress
+            elif st == 'finished':
+                attempt.status = models.AttemptStatusEnum.finished
+        except Exception:
+            # ignore invalid values
+            pass
+
+    if 'time_spent_ms' in payload:
+        try:
+            attempt.time_spent_ms = int(payload.get('time_spent_ms'))
+        except Exception:
+            pass
+
+    db.commit()
+    db.refresh(attempt)
+    return { 'id': attempt.id, 'status': attempt.status.value if hasattr(attempt.status, 'value') else str(attempt.status), 'answers_json': attempt.answers_json }
+
+
+@router.get('/attempts/{attempt_id}', summary='Obter tentativa (owner/admin)')
+def get_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    attempt = db.query(models.QuizAttempt).filter(models.QuizAttempt.id == attempt_id).first()
+    if not attempt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Tentativa não encontrada')
+
+    managers = ['super_admin', 'prof_saude', 'estagiario']
+    if attempt.user_id != db_user.id and (not current_user.role or current_user.role not in managers):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Permissão negada para visualizar esta tentativa')
+
+    return {
+        'id': attempt.id,
+        'quiz_id': attempt.quiz_id,
+        'user_id': attempt.user_id,
+        'status': attempt.status.value if hasattr(attempt.status, 'value') else str(attempt.status),
+        'started_at': attempt.started_at.isoformat() if getattr(attempt, 'started_at', None) else None,
+        'finished_at': attempt.finished_at.isoformat() if getattr(attempt, 'finished_at', None) else None,
+        'time_spent_ms': attempt.time_spent_ms,
+        'answers_json': attempt.answers_json,
+        'report_json': attempt.report_json
+    }
+
+
 @router.get('/questions/', summary='Listar questões (admin)')
 def list_questions(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     """Retorna uma lista simples de perguntas visíveis para o gerenciador.

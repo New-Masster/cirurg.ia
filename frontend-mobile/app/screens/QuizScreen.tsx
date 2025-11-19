@@ -140,7 +140,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
       </View>
-      <TouchableOpacity style={styles.playButton} onPress={() => navigation.navigate('QuizStart')}>
+  <TouchableOpacity style={styles.playButton} onPress={() => navigation.navigate('QuizStart', { quiz: q })}>
         <Text style={styles.playButtonText}>Jogar</Text>
       </TouchableOpacity>
     </View>
@@ -168,7 +168,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
       </View>
       <TouchableOpacity
         style={[styles.viewButton, !t.is_active ? { backgroundColor: '#ccc' } : null]}
-        onPress={() => navigation.navigate('TrackDetail')}
+        onPress={() => navigation.navigate('TrackDetail', { trail: t })}
         disabled={!t.is_active}
       >
         <Text style={styles.viewButtonText}>{t.is_active ? 'Ver' : 'Indisponível'}</Text>
@@ -196,7 +196,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.category}>Categoria</Text>
               <Text style={styles.quizTitle}>Título do Quiz</Text>
 
-              <TouchableOpacity onPress={() => { navigation.navigate('QuizStart'); }}>
+              <TouchableOpacity onPress={() => { navigation.navigate('QuizStart', { quiz: quizzes && quizzes.length ? quizzes[0] : undefined }); }}>
                 <LinearGradient
                   colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
                   start={[0, 0]}
