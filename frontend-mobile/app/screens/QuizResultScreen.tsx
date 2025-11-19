@@ -110,7 +110,7 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           <TouchableOpacity style={styles.playAgainButton} onPress={() => navigation.navigate('Quiz')}>
-            <Text style={styles.playAgainText}>Jogar Novamente</Text>
+            <Text style={styles.playAgainText}>Voltar para o menu</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.reportTouch} onPress={() => navigation.navigate('QuizReportProblem')}>

@@ -32,6 +32,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const [revealed, setRevealed] = useState(false);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<any[]>([]); // { question_id, selected_answer_id, time_spent_ms, answered_at }
+  const [questionStartMs, setQuestionStartMs] = useState<number>(Date.now());
 
   // load quiz if not provided or if provided quiz is only a summary (no questions)
   useEffect(() => {
@@ -50,6 +51,26 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
           if (respA.ok) {
             const a = await respA.json();
             qid = a.quiz_id;
+            // if the attempt contains saved answers / index, restore them so the user can resume
+            try {
+              if (a.answers_json) {
+                const saved = a.answers_json as any;
+                if (Array.isArray(saved.answers) && saved.answers.length > 0) {
+                  setAnswers(saved.answers);
+                }
+                if (typeof saved.current_index === 'number') {
+                  // restore index but guard against negative
+                  setIndex(Math.max(0, saved.current_index));
+                }
+                // reset transient UI selection
+                setSelected(null);
+                setRevealed(false);
+                // set question start timestamp to now so time tracking resumes from resume moment
+                setQuestionStartMs(Date.now());
+              }
+            } catch (e) {
+              // ignore malformed saved data
+            }
           }
         }
         if (!qid && localQuiz && localQuiz.id) {
@@ -82,10 +103,11 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
     if (!localQuiz || !localQuiz.questions || !localQuiz.questions[index]) return;
     const q = localQuiz.questions[index];
     const selectedOpt = q.options[i];
+    const elapsed = Date.now() - (questionStartMs || Date.now());
     const ans = {
       question_id: q.id,
       selected_answer_id: selectedOpt.id,
-      time_spent_ms: 0,
+      time_spent_ms: elapsed,
       answered_at: new Date().toISOString()
     };
     const newAnswers = [...answers.filter(a => a.question_id !== q.id), ans];
@@ -96,7 +118,9 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
       try {
         const headers: any = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
-        await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ answers_json: { answers: newAnswers } }) });
+        // also compute total time_spent_ms as sum of per-answer times (helps sync)
+        const totalTime = newAnswers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
+        await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ answers_json: { answers: newAnswers }, time_spent_ms: totalTime }) });
       } catch (e) {
         // silently ignore; consider notifying user later
       }
@@ -128,6 +152,11 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
       }, 500);
     })();
   }
+
+  // reset questionStartMs when index changes so we measure time per question
+  useEffect(() => {
+    setQuestionStartMs(Date.now());
+  }, [index]);
 
   if (loading || !localQuiz || !Array.isArray(localQuiz.questions) || localQuiz.questions.length === 0) {
     return (
@@ -202,13 +231,62 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
                   try {
                     const headers: any = { 'Content-Type': 'application/json' };
                     if (token) headers['Authorization'] = `Bearer ${token}`;
-                    await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
+                    const payload: any = { status: 'aborted', answers_json: { answers: answers, current_index: index } };
+                    const totalMs = answers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
+                    payload.time_spent_ms = totalMs;
+                    await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify(payload) });
                   } catch (e) {}
                   navigation.navigate('Quiz');
                 } }
               ]);
             }}>
               <Text style={styles.progressPillText}>{answers.length} / {localQuiz.questions.length}</Text>
+            </TouchableOpacity>
+          </View>
+          {/* Pause / Abandon buttons */}
+          <View style={styles.controlRow}>
+            <TouchableOpacity style={styles.pauseButton} onPress={() => {
+              Alert.alert('Pausar quiz', 'Deseja pausar o quiz e voltar mais tarde?', [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Pausar', onPress: async () => {
+                  // salvar progresso atual no backend antes de sair
+                  try {
+                    const headers: any = { 'Content-Type': 'application/json' };
+                    if (token) headers['Authorization'] = `Bearer ${token}`;
+                    const payload: any = { answers_json: { answers: answers, current_index: index } };
+                    // compute total time_spent_ms from per-answer times
+                    const totalMs = answers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
+                    payload.time_spent_ms = totalMs;
+                    await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify(payload) });
+                  } catch (e) {
+                    Alert.alert('Erro', 'Não foi possível salvar o progresso. Tente novamente.');
+                    return;
+                  }
+                  navigation.navigate('Quiz');
+                } }
+              ]);
+            }}>
+              <Text style={styles.pauseButtonText}>Pausar quiz</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.abandonButton} onPress={() => {
+              Alert.alert('Abandonar quiz', 'Tem certeza que deseja abandonar a tentativa? Isso marcará a tentativa como finalizada como "aborted".', [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Abandonar', style: 'destructive', onPress: async () => {
+                  try {
+                    const headers: any = { 'Content-Type': 'application/json' };
+                    if (token) headers['Authorization'] = `Bearer ${token}`;
+                    const payload: any = { status: 'aborted', answers_json: { answers: answers, current_index: index } };
+                    const totalMs = answers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
+                    payload.time_spent_ms = totalMs;
+                    await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify(payload) });
+                  } catch (e) {
+                    // opcional: notificar erro
+                  }
+                  navigation.navigate('Quiz');
+                } }
+              ]);
+            }}>
+              <Text style={styles.abandonButtonText}>Abandonar quiz</Text>
             </TouchableOpacity>
           </View>
         </LinearGradient>
@@ -248,6 +326,11 @@ const styles = StyleSheet.create({
   progressBarFill: { width: '75%', height: 8, borderRadius: 8, backgroundColor: 'rgb(123,102,255)' },
   progressPill: { width: 80, height: 36, borderRadius: 18, backgroundColor: 'rgb(123,102,255)', justifyContent: 'center', alignItems: 'center', marginLeft: 8, shadowColor: 'rgba(0,0,0,0.12)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
   progressPillText: { color: '#fff', fontWeight: '600' },
+  controlRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
+  pauseButton: { flex: 1, marginRight: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(123,102,255,0.18)' },
+  pauseButtonText: { color: 'rgb(74,80,85)', fontWeight: '600' },
+  abandonButton: { flex: 1, marginLeft: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgb(224,39,83)', borderWidth: 0 },
+  abandonButtonText: { color: '#fff', fontWeight: '600' },
 });
 
 export default QuizQuestionScreen;

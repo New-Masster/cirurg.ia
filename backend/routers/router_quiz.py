@@ -479,12 +479,88 @@ def create_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = 
     except Exception:
         pass
 
+    # Enforce single in-progress attempt per user: if exists, return 409 with attempt info
+    existing = db.query(models.QuizAttempt).filter(models.QuizAttempt.user_id == db_user.id, models.QuizAttempt.status == models.AttemptStatusEnum.in_progress).order_by(models.QuizAttempt.started_at.desc()).first()
+    if existing:
+        # try to include quiz title when available
+        existing_quiz = db.query(models.Quiz).filter(models.Quiz.id == existing.quiz_id).first()
+        detail = {
+            'message': 'attempt_in_progress',
+            'attempt': {
+                'id': existing.id,
+                'quiz_id': existing.quiz_id,
+                'quiz_title': existing_quiz.title if existing_quiz else None,
+                'started_at': existing.started_at.isoformat() if getattr(existing, 'started_at', None) else None,
+                'answers_json': existing.answers_json
+            }
+        }
+        # 409 Conflict: client should decide to abort previous attempt or resume
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
     attempt = models.QuizAttempt(user_id=db_user.id, quiz_id=quiz.id, status=models.AttemptStatusEnum.in_progress, answers_json={ 'answers': [] })
     db.add(attempt)
     db.commit()
     db.refresh(attempt)
 
     return { 'id': attempt.id, 'quiz_id': attempt.quiz_id, 'started_at': attempt.started_at.isoformat() if getattr(attempt, 'started_at', None) else None }
+
+
+
+@router.post('/attempts/replace', summary='Abortar tentativa em progresso (se existir) e criar nova tentativa (atômico)')
+def replace_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Atomically abort any existing in-progress attempt for the user and create a new attempt.
+
+    Payload: { "quiz_id": <number> }
+    Returns the newly created attempt record (id, quiz_id, started_at).
+    """
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    quiz_id = payload.get('quiz_id')
+    try:
+        quiz_id = int(quiz_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='quiz_id inválido')
+
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # allow only published quizzes
+    try:
+        if quiz.status != models.QuizStatusEnum.published:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Quiz não publicado')
+    except Exception:
+        pass
+
+    # perform abort + create in a single transaction to avoid races
+    try:
+        with db.begin():
+            # lock any existing in-progress attempt row for update (if DB supports it)
+            try:
+                existing_q = db.query(models.QuizAttempt).with_for_update().filter(models.QuizAttempt.user_id == db_user.id, models.QuizAttempt.status == models.AttemptStatusEnum.in_progress).order_by(models.QuizAttempt.started_at.desc()).first()
+            except Exception:
+                # fallback if with_for_update unsupported in this environment
+                existing_q = db.query(models.QuizAttempt).filter(models.QuizAttempt.user_id == db_user.id, models.QuizAttempt.status == models.AttemptStatusEnum.in_progress).order_by(models.QuizAttempt.started_at.desc()).first()
+
+            if existing_q:
+                existing_q.status = models.AttemptStatusEnum.aborted
+                existing_q.finished_at = datetime.datetime.utcnow()
+                db.add(existing_q)
+
+            new_attempt = models.QuizAttempt(user_id=db_user.id, quiz_id=quiz.id, status=models.AttemptStatusEnum.in_progress, answers_json={ 'answers': [] })
+            db.add(new_attempt)
+            # flush to obtain id
+            db.flush()
+            new_id = new_attempt.id
+
+        # refresh outside transaction
+        db.refresh(new_attempt)
+        return { 'id': new_id, 'quiz_id': new_attempt.quiz_id, 'started_at': new_attempt.started_at.isoformat() if getattr(new_attempt, 'started_at', None) else None }
+    except Exception as e:
+        logger.exception('Failed to replace/create attempt atomically')
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail='Falha ao criar tentativa')
 
 
 @router.patch('/attempts/{attempt_id}', summary='Atualizar tentativa (salvar respostas / abortar)')
@@ -563,6 +639,44 @@ def get_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_c
         'answers_json': attempt.answers_json,
         'report_json': attempt.report_json
     }
+
+
+@router.get('/attempts', summary='Listar tentativas do usuário (opcional status)')
+def list_attempts(status: Optional[str] = None, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Retorna as tentativas do usuário autenticado. Opcionalmente filtra por status (in_progress, finished, aborted)."""
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    q = db.query(models.QuizAttempt).filter(models.QuizAttempt.user_id == db_user.id)
+    if status:
+        try:
+            enum_val = None
+            if status == 'in_progress':
+                enum_val = models.AttemptStatusEnum.in_progress
+            elif status == 'finished':
+                enum_val = models.AttemptStatusEnum.finished
+            elif status == 'aborted':
+                enum_val = models.AttemptStatusEnum.aborted
+            if enum_val is not None:
+                q = q.filter(models.QuizAttempt.status == enum_val)
+        except Exception:
+            pass
+
+    rows = q.order_by(models.QuizAttempt.started_at.desc()).all()
+    out = []
+    for a in rows:
+        out.append({
+            'id': a.id,
+            'quiz_id': a.quiz_id,
+            'quiz_title': a.quiz.title if getattr(a, 'quiz', None) and getattr(a.quiz, 'title', None) else None,
+            'status': a.status.value if hasattr(a.status, 'value') else str(a.status),
+            'started_at': a.started_at.isoformat() if getattr(a, 'started_at', None) else None,
+            'finished_at': a.finished_at.isoformat() if getattr(a, 'finished_at', None) else None,
+            'time_spent_ms': a.time_spent_ms,
+            'answers_json': a.answers_json,
+        })
+    return out
 
 
 @router.get('/questions/', summary='Listar questões (admin)')

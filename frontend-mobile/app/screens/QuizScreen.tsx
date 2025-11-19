@@ -35,7 +35,6 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const QuizScreen: React.FC<Props> = ({ navigation }) => {
   const [showFilter, setShowFilter] = useState(false);
   const [activeTab, setActiveTab] = useState<'quizzes' | 'tracks'>('quizzes');
-  const progress = 0.75; // 75%
   const size = 84;
   const strokeWidth = 12; 
   const radius = (size - strokeWidth) / 2;
@@ -43,13 +42,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
 
   const animated = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    Animated.timing(animated, {
-      toValue: progress,
-      duration: 700,
-      useNativeDriver: false,
-    }).start();
-  }, [animated]);
+  
 
   const strokeDashoffset = animated.interpolate({
     inputRange: [0, 1],
@@ -68,6 +61,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
   const [quizzes, setQuizzes] = useState<any[]>(sampleQuizzes);
   const [trials, setTrials] = useState<any[]>([]);
   const [trialsLoading, setTrialsLoading] = useState<boolean>(true);
+  const [inProgressAttempts, setInProgressAttempts] = useState<any[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -80,7 +74,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         if (resp.ok) {
           const data = await resp.json();
           // normalize to expected shape
-          const mapped = (data || []).map((q: any) => ({ id: q.id, title: q.title, num_questions: q.num_questions || q.questions_count || 0 }));
+          const mapped = (data || []).map((q: any) => ({ id: q.id, title: q.title, num_questions: q.num_questions || q.questions_count || 0, category: q.category || null, resume: q.resume || null }));
           setQuizzes(mapped.length ? mapped : sampleQuizzes);
         } else {
           // fallback static sample (endpoint may be admin-only)
@@ -119,6 +113,71 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
     loadTrials();
     return () => { mounted = false; };
   }, [token]);
+
+  // choose a resume attempt and its quiz info (used to render the main card)
+  const resumeAttempt = (inProgressAttempts && inProgressAttempts.length) ? inProgressAttempts[0] : null;
+  const resumeQuiz = resumeAttempt ? quizzes.find((qq: any) => qq.id === resumeAttempt.quiz_id) : (quizzes && quizzes.length ? quizzes[0] : undefined);
+
+  // load user's in-progress attempts so we can offer resume from the main card
+  useEffect(() => {
+    let mounted = true;
+    const loadAttempts = async () => {
+      if (!token) {
+        setInProgressAttempts([]);
+        return;
+      }
+      try {
+        const headers: any = { Authorization: `Bearer ${token}` };
+        const resp = await fetch(`${API}/attempts?status=in_progress`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data) && data.length) {
+            // choose the most recently-updated attempt (fallback to started_at or id)
+            const chosen = data.reduce((best: any, cur: any) => {
+              const bestTime = (best && (best.updated_at || best.started_at)) || best?.id || 0;
+              const curTime = (cur && (cur.updated_at || cur.started_at)) || cur?.id || 0;
+              return (curTime > bestTime) ? cur : best;
+            }, data[0]);
+            setInProgressAttempts([chosen]);
+          } else {
+            setInProgressAttempts([]);
+          }
+        } else {
+          setInProgressAttempts([]);
+        }
+      } catch (e) {
+        setInProgressAttempts([]);
+      }
+    };
+    loadAttempts();
+    return () => { mounted = false; };
+  }, [token, quizzes]);
+
+  // animate to current main-card progress (based on in-progress attempt for the main quiz)
+  useEffect(() => {
+    let mounted = true;
+    const mainQuiz = quizzes && quizzes.length ? quizzes[0] : undefined;
+    let toValue = 0.0;
+    try {
+      if (mainQuiz && inProgressAttempts && inProgressAttempts.length) {
+        const attemptForQuiz = inProgressAttempts.find((a: any) => a.quiz_id === mainQuiz.id);
+        if (attemptForQuiz && attemptForQuiz.answers_json && Array.isArray(attemptForQuiz.answers_json.answers) && mainQuiz.num_questions) {
+          toValue = Math.min(1, attemptForQuiz.answers_json.answers.length / Math.max(1, mainQuiz.num_questions));
+        }
+      }
+    } catch (e) {
+      toValue = 0;
+    }
+    if (mounted) {
+      Animated.timing(animated, {
+        toValue,
+        duration: 700,
+        useNativeDriver: false,
+      }).start();
+    }
+    return () => { mounted = false; };
+  }, [animated, inProgressAttempts, quizzes]);
 
   const renderQuizItem = (q: any) => (
     <View key={String(q.id)} style={styles.listItem}>
@@ -185,67 +244,98 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         <Text style={styles.subtitle}>Continue de onde parou</Text>
 
         {/* Card principal com LinearGradient como BACKGROUND */}
-        <LinearGradient
-          colors={['rgba(150,239,255,0.7)', 'rgba(95,189,255,0.7)']}
-          start={[0.5, 0]}
-          end={[0.5, 1]}
-          style={styles.card}
-        >
-          <View style={styles.cardRow}>
-            <View style={styles.cardLeft}>
-              <Text style={styles.category}>Categoria</Text>
-              <Text style={styles.quizTitle}>Título do Quiz</Text>
+        {resumeAttempt ? (
+          <LinearGradient
+            colors={['rgba(150,239,255,0.7)', 'rgba(95,189,255,0.7)']}
+            start={[0.5, 0]}
+            end={[0.5, 1]}
+            style={styles.card}
+          >
+            <View style={styles.cardRow}>
+              <View style={styles.cardLeft}>
+                <Text style={styles.category}>{resumeQuiz?.category ?? 'Categoria'}</Text>
+                <Text style={styles.quizTitle}>{resumeQuiz?.title ?? 'Título do Quiz'}</Text>
 
-              <TouchableOpacity onPress={() => { navigation.navigate('QuizStart', { quiz: quizzes && quizzes.length ? quizzes[0] : undefined }); }}>
-                <LinearGradient
-                  colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
-                  start={[0, 0]}
-                  end={[1, 1]}
-                  style={styles.continueBtn}
-                >
-                  <Text style={styles.continueText}>Continuar</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity onPress={() => {
+                  // resume the found attempt
+                  if (token && resumeAttempt && resumeQuiz) {
+                    navigation.navigate('QuizQuestion', { attemptId: resumeAttempt.id, quiz: resumeQuiz });
+                    return;
+                  }
+                }}>
+                  <LinearGradient
+                    colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
+                    start={[0, 0]}
+                    end={[1, 1]}
+                    style={styles.continueBtn}
+                  >
+                    <Text style={styles.continueText}>Continuar</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
 
-            {/* Círculo animado */}
-            <View style={styles.diagram}>
-              <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-                <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
-                  <Circle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke="rgba(255,255,255,0.35)"
-                    strokeWidth={strokeWidth}
-                    fill="none"
-                  />
-                  <AnimatedCircle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke="rgba(255,255,255,0.95)"
-                    strokeWidth={strokeWidth}
-                    strokeLinecap="round"
-                    fill="none"
-                    strokeDasharray={`${circumference} ${circumference}`}
-                    strokeDashoffset={strokeDashoffset}
-                  />
-                </G>
-              </Svg>
-              <View style={styles.percentWrap} pointerEvents="none">
-                <Text style={styles.percent}>75%</Text>
+              {/* Círculo animado */}
+              <View style={styles.diagram}>
+                <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+                  <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
+                    <Circle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      stroke="rgba(255,255,255,0.35)"
+                      strokeWidth={strokeWidth}
+                      fill="none"
+                    />
+                    <AnimatedCircle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      stroke="rgba(255,255,255,0.95)"
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray={`${circumference} ${circumference}`}
+                      strokeDashoffset={strokeDashoffset}
+                    />
+                  </G>
+                </Svg>
+                <View style={styles.percentWrap} pointerEvents="none">
+                  {(() => {
+                    if (resumeQuiz && resumeAttempt && resumeAttempt.answers_json && Array.isArray(resumeAttempt.answers_json.answers) && resumeQuiz.num_questions) {
+                      const pct = Math.round((resumeAttempt.answers_json.answers.length / Math.max(1, resumeQuiz.num_questions)) * 100);
+                      return <Text style={styles.percent}>{pct}%</Text>;
+                    }
+                    return <Text style={styles.percent}>0%</Text>;
+                  })()}
+                </View>
               </View>
             </View>
-          </View>
 
-          {/* Paginação */}
-          <View style={styles.paginationRow}>
-            <View style={[styles.pageDot, styles.pageDotActive]} />
-            <View style={styles.pageDot} />
-            <View style={styles.pageDot} />
+            {/* Paginação */}
+            <View style={styles.paginationRow}>
+              <View style={[styles.pageDot, styles.pageDotActive]} />
+              <View style={styles.pageDot} />
+              <View style={styles.pageDot} />
+            </View>
+          </LinearGradient>
+        ) : (
+          <View style={[styles.card, { alignItems: 'center', justifyContent: 'center' }]}> 
+            <Text style={{ fontSize: 16, color: 'rgb(111,121,128)', marginBottom: 8 }}>Nenhum quiz em progresso</Text>
+            <TouchableOpacity onPress={() => {
+              const mainQuiz = quizzes && quizzes.length ? quizzes[0] : undefined;
+              if (mainQuiz) navigation.navigate('QuizStart', { quiz: mainQuiz });
+            }}>
+              <LinearGradient
+                colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
+                start={[0, 0]}
+                end={[1, 1]}
+                style={styles.continueBtn}
+              >
+                <Text style={styles.continueText}>Iniciar</Text>
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
-        </LinearGradient>
+        )}
 
         {/* Seção de Busca/Filtro - Estilo copiado do InstrumentoScreen.tsx */}
         <Text style={styles.sectionTitle}>Quizzes</Text>
