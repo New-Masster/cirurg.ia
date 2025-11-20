@@ -1,5 +1,7 @@
 ﻿import React, { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Animated } from 'react-native';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Animated, Alert } from 'react-native';
+import API from '@/config/api';
+import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import Svg, { Circle } from 'react-native-svg';
@@ -19,6 +21,9 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
   const { score = 0, total = 1, xp = 0 } = route.params || {};
+  const trialAttemptId = (route.params && (route.params as any).trialAttemptId) || null;
+  const trialQuizzes = (route.params && (route.params as any).trialQuizzes) || null;
+  const token = useAuthStore((s: any) => s.token);
   // support backend report param
   const report = (route.params && (route.params as any).report) || null;
   const quiz = (route.params && (route.params as any).quiz) || null;
@@ -110,8 +115,30 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.xpPill}><Text style={styles.xpText}>+{xp} XP</Text></View>
           </View>
 
-          <TouchableOpacity style={styles.playAgainButton} onPress={() => navigation.navigate('Quiz')}>
-            <Text style={styles.playAgainText}>Voltar para o menu</Text>
+          <TouchableOpacity style={styles.playAgainButton} onPress={async () => {
+            // If this result is part of a trial attempt, go back to the TrackDetail so user can continue
+            if (trialAttemptId) {
+              try {
+                const headers: any = {};
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers });
+                if (resp.ok) {
+                  const data = await resp.json();
+                  const trialId = data.trial_id ?? data.trialId ?? null;
+                  if (trialId) {
+                    // navigate to track detail and include attempt context
+                    navigation.navigate('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                    return;
+                  }
+                }
+              } catch (e) {
+                // ignore and fallback to menu below
+              }
+              Alert.alert('Aviso', 'Não foi possível retornar à trilha. Retornando ao menu.');
+            }
+            navigation.navigate('Quiz');
+          }}>
+            <Text style={styles.playAgainText}>Voltar</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.reportTouch} onPress={() => navigation.navigate('QuizReportProblem')}>

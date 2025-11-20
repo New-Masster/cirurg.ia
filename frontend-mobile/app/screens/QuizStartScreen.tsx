@@ -11,7 +11,7 @@ const returnIcon = require('../../assets/images/Return.png');
 
 type RootStackParamList = {
   Quiz: undefined;
-  QuizStart: { quiz?: any } | undefined;
+  QuizStart: { quiz?: any, trialAttemptId?: number, trialQuizzes?: any } | undefined;
   QuizQuestion: undefined;
 };
 
@@ -23,6 +23,8 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   const token = useAuthStore((s) => s.token);
 
   const passedQuiz = route?.params?.quiz;
+  const trialAttemptId = route?.params?.trialAttemptId ?? null;
+  const trialQuizzes = route?.params?.trialQuizzes ?? null;
   const [quiz, setQuiz] = useState<any | null>(passedQuiz ?? null);
   const [loading, setLoading] = useState(false);
 
@@ -164,7 +166,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                             return;
                           }
                           const data = await resp.json();
-                          navigation.navigate('QuizQuestion', { attemptId: data.id, quiz });
+                          navigation.navigate('QuizQuestion', { attemptId: data.id, quiz, trialAttemptId, trialQuizzes });
                         } catch (e) {
                           Alert.alert('Erro', 'Falha ao iniciar tentativa');
                         }

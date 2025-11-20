@@ -27,6 +27,7 @@ import QuizQuestionScreen from './screens/QuizQuestionScreen';
 import QuizResultScreen from './screens/QuizResultScreen';
 import QuizReportProblemScreen from './screens/QuizReportProblemScreen';
 import QuizReportSentScreen from './screens/QuizReportSentScreen';
+import TrialResultScreen from './screens/TrialResultScreen';
 import TracksScreen from './screens/TracksScreen';
 import TrackDetailScreen from './screens/TrackDetailScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
@@ -60,6 +61,7 @@ type RootStackParamList = {
   QuizStart: undefined;
   QuizQuestion: undefined;
   QuizResult: undefined;
+  TrialResult: undefined;
   Tracks: undefined;
   TrackDetail: undefined;
 };
@@ -112,6 +114,7 @@ export default function AppLayout() {
             <Stack.Screen name="QuizStart" component={QuizStartScreen} />
             <Stack.Screen name="QuizQuestion" component={QuizQuestionScreen} />
             <Stack.Screen name="QuizResult" component={QuizResultScreen} />
+            <Stack.Screen name="TrialResult" component={TrialResultScreen} />
             <Stack.Screen name="QuizReportProblem" component={QuizReportProblemScreen} />
             <Stack.Screen name="QuizReportSent" component={QuizReportSentScreen} />
             <Stack.Screen name="Tracks" component={TracksScreen} />

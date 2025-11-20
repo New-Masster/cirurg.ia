@@ -276,6 +276,39 @@ class QuizAttempt(Base):
     )
 
 
+class TrialAttempt(Base):
+    __tablename__ = "trial_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    trial_id = Column(Integer, ForeignKey("trials.id", ondelete="CASCADE"), nullable=False, index=True)
+    started_at = Column(DateTime(timezone=True), server_default=func.now())
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    time_spent_ms = Column(BigInteger, nullable=True)
+    total_score = Column(Integer, nullable=True)
+    status = Column(Enum(AttemptStatusEnum, native_enum=False), nullable=False, default=AttemptStatusEnum.in_progress)
+    report_json = Column(JSONB, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    user = relationship("User", lazy="joined")
+    trial = relationship("Trial", lazy="joined")
+    trial_quiz_attempts = relationship("TrialAttemptQuiz", back_populates="trial_attempt", cascade="all, delete-orphan")
+
+
+class TrialAttemptQuiz(Base):
+    __tablename__ = "trial_attempt_quizzes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    trial_attempt_id = Column(Integer, ForeignKey("trial_attempts.id", ondelete="CASCADE"), nullable=False, index=True)
+    quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_order = Column(Integer, nullable=False, default=0)
+    report_json = Column(JSONB, nullable=True)
+    score = Column(Integer, nullable=True)
+
+    trial_attempt = relationship("TrialAttempt", back_populates="trial_quiz_attempts", lazy="joined")
+    quiz = relationship("Quiz", lazy="joined")
+
+
 class QuizAttemptAnswer(Base):
     __tablename__ = "quiz_attempt_answers"
 

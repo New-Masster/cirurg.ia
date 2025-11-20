@@ -12,7 +12,7 @@ const returnIcon = require('../../assets/images/Return.png');
 type RootStackParamList = {
   Quiz: undefined;
   QuizStart: undefined;
-  QuizQuestion: { attemptId: number; quiz: any } | undefined;
+  QuizQuestion: { attemptId: number; quiz: any; trialAttemptId?: number; trialQuizzes?: any } | undefined;
   QuizResult: any;
 };
 
@@ -22,7 +22,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
 
-  const { attemptId, quiz } = (route?.params || {} as any);
+  const { attemptId, quiz, trialAttemptId, trialQuizzes } = (route?.params || {} as any);
   const token = useAuthStore((s) => s.token);
 
   const [localQuiz, setLocalQuiz] = useState<any | null>(quiz ?? null);
@@ -133,18 +133,120 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
           setSelected(null);
           setRevealed(false);
         } else {
-          // finish attempt
+          // finish attempt for single quiz
           try {
             const headers: any = { 'Content-Type': 'application/json' };
             if (token) headers['Authorization'] = `Bearer ${token}`;
             const resp = await fetch(`${API}/attempts/${attemptId}/finish`, { method: 'POST', headers });
-            if (resp.ok) {
-              const report = await resp.json();
-              // navigate to result screen with report and the quiz snapshot so result screen can show gabarito
-              navigation.replace('QuizResult', { report, quiz: localQuiz });
-            } else {
+            if (!resp.ok) {
               Alert.alert('Erro', 'Falha ao finalizar tentativa');
+              return;
             }
+            const report = await resp.json();
+
+            // If this quiz is part of a trial attempt, persist per-quiz report and optionally finish the trial
+            if (trialAttemptId) {
+              try {
+                // save current quiz report into the trial attempt row
+                const saveHeaders: any = { 'Content-Type': 'application/json' };
+                if (token) saveHeaders['Authorization'] = `Bearer ${token}`;
+                await fetch(`${API}/trials/attempts/${trialAttemptId}/quiz/${localQuiz.id}/save`, { method: 'POST', headers: saveHeaders, body: JSON.stringify({ score: report.total_score, report_json: report }) });
+
+                // fetch trial attempt to determine order and whether this was the last quiz
+                const taResp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers: saveHeaders });
+                let taData: any = null;
+                if (taResp.ok) taData = await taResp.json();
+
+                // build per_quiz_reports from server-side rows so finish aggregation can use existing saved quizzes
+                const perReports: any[] = [];
+                if (taData && Array.isArray(taData.quizzes)) {
+                  for (const tq of taData.quizzes) {
+                    perReports.push({ quiz_id: tq.quiz_id, score: tq.score ?? (tq.report?.total_score ?? 0), report_json: tq.report ?? null });
+                  }
+                } else {
+                  // fallback: send only current
+                  perReports.push({ quiz_id: localQuiz.id, score: report.total_score, report_json: report });
+                }
+
+                // determine if current quiz is last in trialQuizzes
+                let isLastInTrial = false;
+                if (Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                  const idxInTrial = trialQuizzes.findIndex((x: any) => Number(x.id) === Number(localQuiz.id) || Number(x.quiz_id) === Number(localQuiz.id));
+                  if (idxInTrial >= 0 && idxInTrial === trialQuizzes.length - 1) {
+                    isLastInTrial = true;
+                  }
+                }
+
+                if (isLastInTrial) {
+                  // finish the trial attempt by posting all per_quiz_reports
+                  const finishResp = await fetch(`${API}/trials/attempts/${trialAttemptId}/finish`, { method: 'POST', headers: saveHeaders, body: JSON.stringify({ per_quiz_reports: perReports }) });
+                  if (finishResp.ok) {
+                    // navigate to TrialResult so user sees the aggregated result
+                    const final = await finishResp.json();
+                    const trialId = taData?.trial_id ?? null;
+                    navigation.replace('TrialResult', { trialAttemptId, trialId, trialQuizzes, trialReport: final });
+                    return;
+                  } else {
+                    // if finishing failed, still return to track detail so user can retry finishing
+                    const trialId = taData?.trial_id ?? null;
+                    navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                    return;
+                  }
+                } else {
+                  // not last: persist saved report and immediately start the next quiz in the trial
+                  try {
+                    // determine current index and next quiz id from trialQuizzes
+                    let idxInTrial = -1;
+                    if (Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                      idxInTrial = trialQuizzes.findIndex((x: any) => Number(x.id ?? x.quiz_id) === Number(localQuiz.id));
+                    }
+                    const nextIndex = (idxInTrial >= 0) ? idxInTrial + 1 : 0;
+                    const nextItem = Array.isArray(trialQuizzes) && trialQuizzes.length > nextIndex ? trialQuizzes[nextIndex] : null;
+                    const nextQuizId = nextItem ? (nextItem.id ?? nextItem.quiz_id) : null;
+
+                    if (!nextQuizId) {
+                      // fallback: go back to track detail if we cannot find next
+                      const trialId = taData?.trial_id ?? null;
+                      navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                      return;
+                    }
+
+                    // create a new single-quiz attempt for the next quiz
+                    const headersCreate: any = { 'Content-Type': 'application/json' };
+                    if (token) headersCreate['Authorization'] = `Bearer ${token}`;
+                    const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers: headersCreate, body: JSON.stringify({ quiz_id: nextQuizId }) });
+                    if (!createResp.ok) {
+                      // if failed to create attempt, return to track detail
+                      const trialId = taData?.trial_id ?? null;
+                      navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                      return;
+                    }
+                    const created = await createResp.json();
+                    // navigate to next quiz question
+                    navigation.replace('QuizQuestion', { attemptId: created.id, quiz: { id: nextQuizId }, trialAttemptId, trialQuizzes });
+                    return;
+                  } catch (e) {
+                    const trialId = taData?.trial_id ?? null;
+                    navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                    return;
+                  }
+                }
+              } catch (e) {
+                // if any of the trial calls fail, return to TrackDetail so user stays in trial flow
+                try {
+                  const trialId = null;
+                  navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                  return;
+                } catch (e2) {
+                  // as last resort, show quiz result
+                  navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
+                  return;
+                }
+              }
+            }
+
+            // not a trial: navigate to quiz result as before
+            navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
           } catch (e) {
             Alert.alert('Erro', 'Falha ao finalizar tentativa');
           }
@@ -252,6 +354,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
             </TouchableOpacity>
           </View>
           {/* Pause / Abandon buttons */}
+          {!trialAttemptId && (
           <View style={styles.controlRow}>
             <TouchableOpacity style={styles.pauseButton} onPress={() => {
               Alert.alert('Pausar quiz', 'Deseja pausar o quiz e voltar mais tarde?', [
@@ -297,6 +400,7 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
               <Text style={styles.abandonButtonText}>Abandonar quiz</Text>
             </TouchableOpacity>
           </View>
+          )}
         </LinearGradient>
         </ScrollView>
       </SafeAreaView>

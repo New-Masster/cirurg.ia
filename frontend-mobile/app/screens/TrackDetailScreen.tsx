@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import API from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
@@ -33,6 +33,9 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   const token = useAuthStore((s: any) => s.token);
   const [remoteTrail, setRemoteTrail] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
+  const trialAttemptId = route?.params?.trialAttemptId ?? null;
+  const trialQuizzes = route?.params?.trialQuizzes ?? null;
+  const [attemptData, setAttemptData] = useState<any | null>(null);
 
   // If we have an id, attempt to fetch fresh trail details from the backend.
   useEffect(() => {
@@ -75,6 +78,33 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
     fetchTrail();
     return () => { mounted = false; };
   }, [route?.params?.trail?.id, token]);
+
+  // If we have a trial attempt id, fetch attempt progress so we can display per-quiz progress
+  useEffect(() => {
+    let mounted = true;
+    const fetchAttempt = async () => {
+      if (!trialAttemptId) {
+        setAttemptData(null);
+        return;
+      }
+      try {
+        const headers: any = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          setAttemptData(data);
+        } else {
+          setAttemptData(null);
+        }
+      } catch (e) {
+        setAttemptData(null);
+      }
+    };
+    fetchAttempt();
+    return () => { mounted = false; };
+  }, [trialAttemptId, token]);
 
   const trail = remoteTrail ?? initialTrail;
   const renderItem = (title: string, difficulty: string, questions: number, progressText: string) => (
@@ -146,9 +176,23 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           <View style={styles.quizzesWrapper}>
             {trail.quizzes && trail.quizzes.length > 0 ? (
               trail.quizzes.map((q: any) => (
-                <TouchableOpacity key={q.id} onPress={() => navigation.navigate('Quiz', { quiz: q })} activeOpacity={0.8}>
-                  {renderItem(q.title, q.difficulty ?? 'Fácil', q.questions ?? 0, `${String(q.completed ?? 0).padStart(2,'0')} / ${q.questions ?? 0}`)}
-                </TouchableOpacity>
+                <View key={q.id} style={{ marginBottom: 8 }}>
+                  {/* quiz cards are NOT clickable when viewing a trail; only 'Iniciar Trilha' starts the sequence */}
+                  {renderItem(
+                    q.title,
+                    q.difficulty ?? 'Fácil',
+                    q.questions ?? 0,
+                    ((): string => {
+                      try {
+                        if (attemptData && Array.isArray(attemptData.quizzes)) {
+                          const found = attemptData.quizzes.find((tq: any) => Number(tq.quiz_id) === Number(q.id));
+                          if (found && found.report) return 'Concluído';
+                        }
+                      } catch (e) {}
+                      return `${String(0).padStart(2,'0')} / ${q.questions ?? 0}`;
+                    })()
+                  )}
+                </View>
               ))
             ) : (
               <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)' }}>Nenhum quiz encontrado para esta trilha.</Text>
@@ -157,9 +201,101 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: headerTop ? headerTop : 16 }]}> 
-          <TouchableOpacity style={styles.abandonButton} onPress={() => navigation.navigate('Quiz')}>
-            <Text style={styles.abandonText}>Abandonar Trilha</Text>
-          </TouchableOpacity>
+          {trialAttemptId ? (
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity style={[styles.abandonButton, { borderColor: '#e74c3c' }]} onPress={async () => {
+                // abort trial attempt
+                try {
+                  const headers: any = { 'Content-Type': 'application/json' };
+                  if (token) headers['Authorization'] = `Bearer ${token}`;
+                  const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
+                  if (resp.ok) {
+                    navigation.navigate('Tracks');
+                    return;
+                  }
+                  Alert.alert('Erro', 'Não foi possível abortar a trilha.');
+                } catch (e) {
+                  Alert.alert('Erro', 'Falha ao abortar a trilha.');
+                }
+              }}>
+                <Text style={[styles.abandonText, { color: '#e74c3c' }]}>Abortar Trilha</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.startButtonFooter]} onPress={async () => {
+                // continue trail: find next incomplete quiz from attemptData or start from first
+                try {
+                  const headers: any = { 'Accept': 'application/json' };
+                  if (token) headers['Authorization'] = `Bearer ${token}`;
+                  // If we have attemptData, find first quiz without report
+                  let targetQuizId: number | null = null;
+                  if (attemptData && Array.isArray(attemptData.quizzes) && attemptData.quizzes.length > 0) {
+                    const found = attemptData.quizzes.find((tq: any) => !tq.report);
+                    if (found) targetQuizId = found.quiz_id;
+                    else if (attemptData.quizzes.length > 0) targetQuizId = attemptData.quizzes[0].quiz_id;
+                  }
+                  if (!targetQuizId && Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                    targetQuizId = trialQuizzes[0].id ?? trialQuizzes[0].quiz_id;
+                  }
+                  if (!targetQuizId) {
+                    Alert.alert('Erro', 'Nenhum quiz disponível para continuar.');
+                    return;
+                  }
+                  // create a new single-quiz attempt for the target quiz
+                  const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz_id: targetQuizId }) });
+                  if (!createResp.ok) {
+                    Alert.alert('Erro', 'Não foi possível iniciar o quiz.');
+                    return;
+                  }
+                  const created = await createResp.json();
+                  // navigate directly into the question flow
+                  navigation.navigate('QuizQuestion', { attemptId: created.id, quiz: { id: targetQuizId }, trialAttemptId, trialQuizzes });
+                } catch (e) {
+                  Alert.alert('Erro', 'Falha ao continuar a trilha.');
+                }
+              }}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>Continuar Trilha</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={[styles.startButtonFooter]} onPress={async () => {
+              // start a new trial attempt and immediately start the first quiz
+              const id = trail.id ?? route?.params?.trail?.id ?? initialTrail.id;
+              if (!id) {
+                Alert.alert('Erro', 'ID da trilha inválido');
+                return;
+              }
+              try {
+                const headers: any = { 'Content-Type': 'application/json' };
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+                const resp = await fetch(`${API}/trials/${id}/start`, { method: 'POST', headers });
+                if (!resp.ok) {
+                  Alert.alert('Erro', 'Não foi possível iniciar a trilha');
+                  return;
+                }
+                const data = await resp.json();
+                const taId = data.trial_attempt_id ?? data.trialAttemptId ?? null;
+                const quizzes = data.quizzes ?? [];
+                if (!taId || !Array.isArray(quizzes) || quizzes.length === 0) {
+                  Alert.alert('Erro', 'Resposta inválida ao iniciar a trilha');
+                  return;
+                }
+                const first = quizzes[0];
+                const firstQuizId = first.id ?? first.quiz_id;
+                // create single-quiz attempt for the first quiz
+                const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz_id: firstQuizId }) });
+                if (!createResp.ok) {
+                  Alert.alert('Erro', 'Não foi possível iniciar o primeiro quiz da trilha');
+                  return;
+                }
+                const created = await createResp.json();
+                navigation.navigate('QuizQuestion', { attemptId: created.id, quiz: { id: firstQuizId }, trialAttemptId: taId, trialQuizzes: quizzes });
+              } catch (e) {
+                Alert.alert('Erro', 'Falha ao iniciar a trilha');
+              }
+            }}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>Iniciar Trilha</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </SafeAreaView>
@@ -219,6 +355,7 @@ const styles = StyleSheet.create({
   abandonButton: { marginHorizontal: 16, marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgb(231,76,60)', paddingVertical: 12, alignItems: 'center' },
   abandonText: { color: '#4A5055', fontWeight: '600', fontFamily: 'Inter', fontSize: 17, lineHeight: 21 },
   footer: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#FFFFFF', borderTopWidth: 0 },
+  startButtonFooter: { backgroundColor: 'rgb(95,189,255)', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });
 
 export default TrackDetailScreen;

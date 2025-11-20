@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback } from 'react-native';
+import { StyleSheet, Text, View, Image, ScrollView, TouchableOpacity, Animated, TextInput, Modal, TouchableWithoutFeedback, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -57,6 +57,8 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
   const token = useAuthStore((s) => s.token);
   const [trials, setTrials] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [showStartModal, setShowStartModal] = useState(false);
+  const [selectedTrail, setSelectedTrail] = useState<any | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -107,7 +109,11 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
       </View>
       <TouchableOpacity
         style={[styles.viewButton, !t.is_active ? { backgroundColor: '#ccc' } : null]}
-        onPress={() => navigation.navigate('TrackDetail')}
+        onPress={() => {
+          if (!t.is_active) return;
+          setSelectedTrail(t);
+          setShowStartModal(true);
+        }}
         disabled={!t.is_active}
       >
         <Text style={styles.viewButtonText}>{t.is_active ? 'Ver' : 'Indisponível'}</Text>
@@ -254,6 +260,48 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
               </TouchableWithoutFeedback>
             </View>
           </TouchableWithoutFeedback>
+        </BlurView>
+      </Modal>
+
+      {/* Confirmation modal to start a trail */}
+      <Modal visible={showStartModal} animationType="fade" transparent>
+        <BlurView intensity={80} tint="light" style={{ flex: 1 }}>
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+            <View style={{ width: '100%', maxWidth: 360, backgroundColor: '#fff', borderRadius: 14, padding: 20 }}>
+              <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>Deseja iniciar a Trilha</Text>
+              <Text style={{ fontSize: 16, color: 'rgb(80,80,80)', marginBottom: 18 }}>{selectedTrail?.name ?? selectedTrail?.title}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
+                <TouchableOpacity onPress={() => { setShowStartModal(false); setSelectedTrail(null); }} style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
+                  <Text style={{ color: 'rgb(80,80,80)', fontWeight: '600' }}>Cancelar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={async () => {
+                  if (!selectedTrail) return;
+                  setShowStartModal(false);
+                  try {
+                    const headers: any = { 'Content-Type': 'application/json' };
+                    if (token) headers['Authorization'] = `Bearer ${token}`;
+                    const resp = await fetch(`${API}/trials/${selectedTrail.id}/start`, { method: 'POST', headers });
+                    if (!resp.ok) {
+                      if (resp.status === 401) {
+                        Alert.alert('Sessão expirada', 'Faça login novamente.', [{ text: 'OK', onPress: () => navigation.navigate('Login') }]);
+                        return;
+                      }
+                      Alert.alert('Erro', `Não foi possível iniciar a trilha (${resp.status})`);
+                      return;
+                    }
+                    const data = await resp.json();
+                    navigation.navigate('TrackDetail', { trail: selectedTrail, trialAttemptId: data.trial_attempt_id, trialQuizzes: data.quizzes });
+                  } catch (e) {
+                    Alert.alert('Erro', 'Falha ao iniciar a trilha');
+                  } finally {
+                    setSelectedTrail(null);
+                  }
+                }} style={{ backgroundColor: 'rgb(123,102,255)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8 }}>
+                  <Text style={{ color: '#fff', fontWeight: '700' }}>Iniciar</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
         </BlurView>
       </Modal>
 
