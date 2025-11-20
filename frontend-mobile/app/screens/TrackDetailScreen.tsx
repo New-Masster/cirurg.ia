@@ -107,23 +107,57 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   }, [trialAttemptId, token]);
 
   const trail = remoteTrail ?? initialTrail;
-  const renderItem = (title: string, difficulty: string, questions: number, progressText: string) => (
-    <View style={styles.item}>
-      <View style={styles.itemLeft}>
-        <View style={styles.itemLetterBox}>
-          <Text style={styles.itemLetter}>D</Text>
+  const renderItem = (q: any) => {
+    const title = q.title;
+    const difficulty = q.difficulty ?? 'Fácil';
+    // total points fallback: prefer report.max_score, then questions (1pt each)
+    let totalPoints = q.questions ?? 0;
+    let symbol = 'X';
+    let scoreText = `0 / ${totalPoints}`;
+    try {
+      if (attemptData && Array.isArray(attemptData.quizzes)) {
+        const found = attemptData.quizzes.find((tq: any) => Number(tq.quiz_id) === Number(q.id));
+        if (found) {
+          // try to get max/total points from report if present
+          const rep = found.report || {};
+          const maxFromReport = (rep && typeof rep === 'object' && (rep.max_score != null)) ? Number(rep.max_score) : null;
+          if (maxFromReport !== null && !isNaN(maxFromReport) && maxFromReport > 0) totalPoints = maxFromReport;
+          // if quiz was graded (score present), show OK and score
+          if (found.score != null) {
+            symbol = 'OK';
+            scoreText = `${Number(found.score)} / ${totalPoints}`;
+          } else if (found.report && typeof found.report === 'object' && found.report.total_score != null) {
+            symbol = 'OK';
+            scoreText = `${Number(found.report.total_score)} / ${totalPoints}`;
+          } else {
+            // not done yet
+            symbol = 'X';
+            scoreText = `0 / ${totalPoints}`;
+          }
+        }
+      }
+    } catch (e) {
+      // fallback stays
+    }
+
+    return (
+      <View style={styles.item}>
+        <View style={styles.itemLeft}>
+          <View style={styles.itemLetterBox}>
+            <Text style={styles.itemLetter}>D</Text>
+          </View>
+          <View style={styles.itemInfo}>
+            <Text style={styles.itemTitle}>{title}</Text>
+            <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
+            <Text style={styles.itemMeta}>Questões: <Text style={styles.itemMetaValue}>{q.questions ?? 0}</Text></Text>
+          </View>
         </View>
-        <View style={styles.itemInfo}>
-          <Text style={styles.itemTitle}>{title}</Text>
-          <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
-          <Text style={styles.itemMeta}>Questões: <Text style={styles.itemMetaValue}>{questions}</Text></Text>
+        <View style={styles.itemRight}> 
+          <View style={styles.pill}><Text style={styles.pillText}>{symbol} {scoreText}</Text></View>
         </View>
       </View>
-      <View style={styles.itemRight}> 
-        <View style={styles.pill}><Text style={styles.pillText}>{progressText}</Text></View>
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -178,20 +212,7 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
               trail.quizzes.map((q: any) => (
                 <View key={q.id} style={{ marginBottom: 8 }}>
                   {/* quiz cards are NOT clickable when viewing a trail; only 'Iniciar Trilha' starts the sequence */}
-                  {renderItem(
-                    q.title,
-                    q.difficulty ?? 'Fácil',
-                    q.questions ?? 0,
-                    ((): string => {
-                      try {
-                        if (attemptData && Array.isArray(attemptData.quizzes)) {
-                          const found = attemptData.quizzes.find((tq: any) => Number(tq.quiz_id) === Number(q.id));
-                          if (found && found.report) return 'Concluído';
-                        }
-                      } catch (e) {}
-                      return `${String(0).padStart(2,'0')} / ${q.questions ?? 0}`;
-                    })()
-                  )}
+                  {renderItem(q)}
                 </View>
               ))
             ) : (
@@ -200,65 +221,140 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           </View>
         </ScrollView>
 
-        <View style={[styles.footer, { paddingBottom: headerTop ? headerTop : 16 }]}> 
-          {trialAttemptId ? (
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <TouchableOpacity style={[styles.abandonButton, { borderColor: '#e74c3c' }]} onPress={async () => {
-                // abort trial attempt
-                try {
-                  const headers: any = { 'Content-Type': 'application/json' };
-                  if (token) headers['Authorization'] = `Bearer ${token}`;
-                  const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
-                  if (resp.ok) {
-                    navigation.navigate('Tracks');
-                    return;
-                  }
-                  Alert.alert('Erro', 'Não foi possível abortar a trilha.');
-                } catch (e) {
-                  Alert.alert('Erro', 'Falha ao abortar a trilha.');
-                }
-              }}>
-                <Text style={[styles.abandonText, { color: '#e74c3c' }]}>Abortar Trilha</Text>
-              </TouchableOpacity>
+        <View style={[styles.footer, { paddingBottom: headerTop ? headerTop : 16, alignItems: 'center' }]}> 
+          <TouchableOpacity style={[styles.startButtonFooter, { alignSelf: 'center', minWidth: 220 }]} onPress={async () => {
+            // determine progress
+            const total = Array.isArray(trail.quizzes) ? trail.quizzes.length : 0;
+            let completed = 0;
+            if (attemptData && Array.isArray(attemptData.quizzes)) {
+              for (const tq of attemptData.quizzes) {
+                if (tq && (tq.score != null || (tq.report && Object.keys(tq.report).length > 0))) completed += 1;
+              }
+            }
 
-              <TouchableOpacity style={[styles.startButtonFooter]} onPress={async () => {
-                // continue trail: find next incomplete quiz from attemptData or start from first
-                try {
-                  const headers: any = { 'Accept': 'application/json' };
-                  if (token) headers['Authorization'] = `Bearer ${token}`;
-                  // If we have attemptData, find first quiz without report
-                  let targetQuizId: number | null = null;
-                  if (attemptData && Array.isArray(attemptData.quizzes) && attemptData.quizzes.length > 0) {
-                    const found = attemptData.quizzes.find((tq: any) => !tq.report);
-                    if (found) targetQuizId = found.quiz_id;
-                    else if (attemptData.quizzes.length > 0) targetQuizId = attemptData.quizzes[0].quiz_id;
+            const labelNoneDone = 'Começar Trilha';
+            const labelContinue = 'Continuar Trilha';
+            const labelFinish = 'Finalizar Trilha';
+
+            // helper to open QuizStart screen (the QuizStartScreen will create/handle attempts)
+            // optional taOverride and tqList allow passing the just-created trialAttemptId and quizzes
+            const createAndOpenQuiz = async (quizId: number | string, taOverride?: number | null, tqList?: any[] | null) => {
+              // Instead of creating the attempt here, navigate to QuizStartScreen where the user
+              // sees the start page; that screen will create/resume the attempt and navigate to questions.
+              navigation.navigate('QuizStart', { quiz: { id: quizId }, trialAttemptId: (taOverride ?? trialAttemptId), trialQuizzes: (tqList ?? trialQuizzes) });
+            };
+
+            // decide action
+            if (completed === total && total > 0 && trialAttemptId) {
+              // Finalizar trilha: ensure we have the latest trial attempt rows and assemble per_quiz_reports
+              try {
+                if (!trialAttemptId) return;
+                let taData = attemptData;
+                // if we don't have attemptData or it lacks quizzes, fetch fresh data from server
+                if (!taData || !Array.isArray(taData.quizzes) || taData.quizzes.length === 0) {
+                  try {
+                    const headersGet: any = { Accept: 'application/json' };
+                    if (token) headersGet['Authorization'] = `Bearer ${token}`;
+                    const r = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers: headersGet });
+                    if (r.ok) {
+                      taData = await r.json();
+                      setAttemptData(taData);
+                    }
+                  } catch (e) {
+                    // ignore and proceed to build best-effort perReports below
                   }
-                  if (!targetQuizId && Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
-                    targetQuizId = trialQuizzes[0].id ?? trialQuizzes[0].quiz_id;
-                  }
-                  if (!targetQuizId) {
-                    Alert.alert('Erro', 'Nenhum quiz disponível para continuar.');
-                    return;
-                  }
-                  // create a new single-quiz attempt for the target quiz
-                  const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz_id: targetQuizId }) });
-                  if (!createResp.ok) {
-                    Alert.alert('Erro', 'Não foi possível iniciar o quiz.');
-                    return;
-                  }
-                  const created = await createResp.json();
-                  // navigate directly into the question flow
-                  navigation.navigate('QuizQuestion', { attemptId: created.id, quiz: { id: targetQuizId }, trialAttemptId, trialQuizzes });
-                } catch (e) {
-                  Alert.alert('Erro', 'Falha ao continuar a trilha.');
                 }
-              }}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Continuar Trilha</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity style={[styles.startButtonFooter]} onPress={async () => {
-              // start a new trial attempt and immediately start the first quiz
+
+                const perReports: any[] = [];
+                // ensure attempt is in progress before trying to finish
+                const taStatus = taData?.status ?? null;
+                if (taStatus && taStatus !== 'in_progress') {
+                  // attempt already finished or aborted — surface helpful message and redirect appropriately
+                  if (taStatus === 'finished') {
+                    // if server already finished, show result screen if available
+                    const trialId = taData?.trial_id ?? trail.id ?? route?.params?.trail?.id ?? null;
+                    const finalReport = taData?.report ?? taData?.report_json ?? null;
+                    if (finalReport) {
+                      navigation.replace('TrialResult', { trialAttemptId, trialId, trialQuizzes, trialReport: finalReport });
+                      return;
+                    }
+                    Alert.alert('Atenção', 'Esta tentativa já foi finalizada.');
+                    navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
+                    return;
+                  }
+                  if (taStatus === 'aborted') {
+                    Alert.alert('Atenção', 'Esta tentativa foi abortada e não pode ser finalizada.');
+                    navigation.replace('Tracks');
+                    return;
+                  }
+                }
+
+                if (taData && Array.isArray(taData.quizzes) && taData.quizzes.length > 0) {
+                  for (const tq of taData.quizzes) {
+                    perReports.push({ quiz_id: tq.quiz_id, score: tq.score ?? (tq.report?.total_score ?? 0), report_json: tq.report ?? null });
+                  }
+                } else {
+                  // fallback: build perReports from trialQuizzes with zero scores to satisfy backend validation
+                  if (Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                    for (const tq of trialQuizzes) {
+                      const qid = tq.id ?? tq.quiz_id;
+                      perReports.push({ quiz_id: qid, score: 0, report_json: null });
+                    }
+                  }
+                }
+
+                // If still empty, abort with message
+                if (!Array.isArray(perReports) || perReports.length === 0) {
+                  Alert.alert('Erro', 'Não foi possível finalizar a trilha: não há dados de quizzes para enviar.');
+                  return;
+                }
+
+                const headersFinish: any = { 'Content-Type': 'application/json' };
+                if (token) headersFinish['Authorization'] = `Bearer ${token}`;
+                const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}/finish`, { method: 'POST', headers: headersFinish, body: JSON.stringify({ per_quiz_reports: perReports }) });
+                if (!resp.ok) {
+                  // try to surface server message
+                  try {
+                    const err = await resp.json();
+                    const msg = err?.detail ? (typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail)) : 'Não foi possível finalizar a trilha.';
+                    Alert.alert('Erro', msg);
+                  } catch (e) {
+                    Alert.alert('Erro', 'Não foi possível finalizar a trilha.');
+                  }
+                  return;
+                }
+                const finalReport = await resp.json();
+                const trialId = trail.id ?? route?.params?.trail?.id ?? null;
+                navigation.replace('TrialResult', { trialAttemptId, trialId, trialQuizzes, trialReport: finalReport });
+                return;
+              } catch (e) {
+                Alert.alert('Erro', 'Falha ao finalizar a trilha.');
+                return;
+              }
+            }
+
+            // If none done: start from first quiz (either via existing trialAttempt or create a trial attempt)
+            if (completed === 0) {
+              // if we have a trialAttemptId, start first incomplete quiz; else start trial
+              if (trialAttemptId) {
+                // find first incomplete
+                let targetQuizId: number | null = null;
+                if (attemptData && Array.isArray(attemptData.quizzes) && attemptData.quizzes.length > 0) {
+                  const found = attemptData.quizzes.find((tq: any) => !tq.report && tq.score == null);
+                  if (found) targetQuizId = found.quiz_id;
+                }
+                if (!targetQuizId && Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                  targetQuizId = trialQuizzes[0].id ?? trialQuizzes[0].quiz_id;
+                }
+                if (!targetQuizId) {
+                  Alert.alert('Erro', 'Nenhum quiz disponível para iniciar.');
+                  return;
+                }
+                await createAndOpenQuiz(targetQuizId);
+                return;
+              }
+
+              // no trialAttemptId: create trial attempt and start first quiz
               const id = trail.id ?? route?.params?.trail?.id ?? initialTrail.id;
               if (!id) {
                 Alert.alert('Erro', 'ID da trilha inválido');
@@ -281,21 +377,49 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
                 }
                 const first = quizzes[0];
                 const firstQuizId = first.id ?? first.quiz_id;
-                // create single-quiz attempt for the first quiz
-                const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz_id: firstQuizId }) });
-                if (!createResp.ok) {
-                  Alert.alert('Erro', 'Não foi possível iniciar o primeiro quiz da trilha');
-                  return;
-                }
-                const created = await createResp.json();
-                navigation.navigate('QuizQuestion', { attemptId: created.id, quiz: { id: firstQuizId }, trialAttemptId: taId, trialQuizzes: quizzes });
+                // create single-quiz attempt for the first quiz and pass trialAttemptId + quizzes so QuizQuestion continues the trial
+                await createAndOpenQuiz(firstQuizId, taId, quizzes);
+                return;
               } catch (e) {
                 Alert.alert('Erro', 'Falha ao iniciar a trilha');
+                return;
               }
-            }}>
-              <Text style={{ color: '#fff', fontWeight: '700' }}>Iniciar Trilha</Text>
-            </TouchableOpacity>
-          )}
+            }
+
+            // Otherwise some done but not all: continue to next incomplete
+            try {
+              // find next incomplete
+              let targetQuizId: number | null = null;
+              if (attemptData && Array.isArray(attemptData.quizzes) && attemptData.quizzes.length > 0) {
+                const found = attemptData.quizzes.find((tq: any) => !tq.report && tq.score == null);
+                if (found) targetQuizId = found.quiz_id;
+              }
+              if (!targetQuizId && Array.isArray(trialQuizzes) && trialQuizzes.length > 0) {
+                // fallback to first
+                targetQuizId = trialQuizzes[0].id ?? trialQuizzes[0].quiz_id;
+              }
+              if (!targetQuizId) {
+                Alert.alert('Erro', 'Nenhum quiz disponível para continuar.');
+                return;
+              }
+              await createAndOpenQuiz(targetQuizId);
+            } catch (e) {
+              Alert.alert('Erro', 'Falha ao continuar a trilha.');
+            }
+          }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{(() => {
+              const total = Array.isArray(trail.quizzes) ? trail.quizzes.length : 0;
+              let completed = 0;
+              if (attemptData && Array.isArray(attemptData.quizzes)) {
+                for (const tq of attemptData.quizzes) {
+                  if (tq && (tq.score != null || (tq.report && Object.keys(tq.report).length > 0))) completed += 1;
+                }
+              }
+              if (total > 0 && completed === total) return 'Finalizar Trilha';
+              if (completed === 0) return 'Começar Trilha';
+              return 'Continuar Trilha';
+            })()}</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>

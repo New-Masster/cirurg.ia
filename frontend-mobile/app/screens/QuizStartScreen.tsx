@@ -129,11 +129,17 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                   const existing = attempts[0];
                   // se a tentativa em progresso for do mesmo quiz, só retomar
                   if (existing.quiz_id === quiz.id) {
-                    navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz });
+                    navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz, trialAttemptId, trialQuizzes });
                     return;
                   }
 
-                  // caso seja de outro quiz, perguntar ao usuário o que deseja fazer
+                  // caso seja de outro quiz: se estamos dentro de uma trilha, não permitimos abandonar/alterar
+                  if (trialAttemptId) {
+                    Alert.alert('Atenção', 'Existe uma tentativa em progresso de outro quiz. Não é possível abandonar ou iniciar outra tentativa enquanto estiver dentro de uma trilha. Volte para a tela da trilha.');
+                    return;
+                  }
+
+                  // caso seja de outro quiz e não estivermos em trilha, perguntar ao usuário o que deseja fazer
                   Alert.alert(
                     'Quiz em progresso',
                     'Você já tem um quiz em progresso. Deseja retomar, abandonar e iniciar este quiz, ou cancelar?',
@@ -141,8 +147,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                       { text: 'Cancelar', style: 'cancel' },
                       { text: 'Retomar', onPress: () => {
                         // navegar para a tentativa existente
-                        // tentar carregar o quiz atualizado (passamos o quiz do card atual apenas para interface; o servidor tem o relacionamento)
-                        navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz: { id: existing.quiz_id, title: existing.quiz_title ?? 'Quiz' } });
+                        navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz: { id: existing.quiz_id, title: existing.quiz_title ?? 'Quiz' }, trialAttemptId, trialQuizzes });
                       }},
                       { text: 'Abandonar e iniciar novo', style: 'destructive', onPress: async () => {
                         try {
@@ -181,7 +186,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
               // sem tentativa em progresso -> criar normalmente
               const body = { quiz_id: quiz.id };
               const createResp = await fetch(`${API}/attempts`, { method: 'POST', headers, body: JSON.stringify(body) });
-              if (!createResp.ok) {
+                if (!createResp.ok) {
                 if (createResp.status === 401) {
                   Alert.alert('Sessão expirada', 'Sua sessão expirou. Faça login novamente.', [
                     { text: 'OK', onPress: () => navigation.navigate('Login') }
@@ -193,32 +198,37 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                   try {
                     const det = await createResp.json();
                     const existing = det && det.attempt ? det.attempt : null;
-                    if (existing) {
-                      Alert.alert(
-                        'Quiz em progresso',
-                        `Já existe uma tentativa em progresso: ${existing.quiz_title ?? 'Quiz'}.", Deseja retomar ou abandonar e iniciar novo?`,
-                        [
-                          { text: 'Cancelar', style: 'cancel' },
-                          { text: 'Retomar', onPress: () => navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz: { id: existing.quiz_id, title: existing.quiz_title } }) },
-                          { text: 'Abandonar e iniciar novo', style: 'destructive', onPress: async () => {
-                            try {
-                              await fetch(`${API}/attempts/${existing.id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
-                            } catch (e) {}
-                            try {
-                              const r2 = await fetch(`${API}/attempts`, { method: 'POST', headers, body: JSON.stringify(body) });
-                              if (r2.ok) {
-                                const d2 = await r2.json();
-                                navigation.navigate('QuizQuestion', { attemptId: d2.id, quiz });
-                                return;
-                              }
-                            } catch (e) {}
-                            Alert.alert('Erro', 'Não foi possível iniciar nova tentativa');
-                          }}
-                        ],
-                        { cancelable: true }
-                      );
-                      return;
-                    }
+                      if (existing) {
+                        // If we're inside a trial, do not offer to abandon the other attempt
+                        if (trialAttemptId && existing.quiz_id !== quiz.id) {
+                          Alert.alert('Atenção', 'Já existe uma tentativa em progresso de outro quiz. Não é possível abandonar ela enquanto estiver em uma trilha. Volte para a trilha para continuar.');
+                          return;
+                        }
+                        Alert.alert(
+                          'Quiz em progresso',
+                          `Já existe uma tentativa em progresso: ${existing.quiz_title ?? 'Quiz'}. Deseja retomar ou abandonar e iniciar novo?`,
+                          [
+                            { text: 'Cancelar', style: 'cancel' },
+                            { text: 'Retomar', onPress: () => navigation.navigate('QuizQuestion', { attemptId: existing.id, quiz: { id: existing.quiz_id, title: existing.quiz_title }, trialAttemptId, trialQuizzes }) },
+                            { text: 'Abandonar e iniciar novo', style: 'destructive', onPress: async () => {
+                              try {
+                                await fetch(`${API}/attempts/${existing.id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
+                              } catch (e) {}
+                              try {
+                                const r2 = await fetch(`${API}/attempts`, { method: 'POST', headers, body: JSON.stringify(body) });
+                                if (r2.ok) {
+                                  const d2 = await r2.json();
+                                  navigation.navigate('QuizQuestion', { attemptId: d2.id, quiz, trialAttemptId, trialQuizzes });
+                                  return;
+                                }
+                              } catch (e) {}
+                              Alert.alert('Erro', 'Não foi possível iniciar nova tentativa');
+                            }}
+                          ],
+                          { cancelable: true }
+                        );
+                        return;
+                      }
                   } catch (e) {
                     // fallthrough
                   }
@@ -227,7 +237,7 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
                 return;
               }
               const data = await createResp.json();
-              navigation.navigate('QuizQuestion', { attemptId: data.id, quiz });
+              navigation.navigate('QuizQuestion', { attemptId: data.id, quiz, trialAttemptId, trialQuizzes });
 
             } catch (e) {
               Alert.alert('Erro', 'Falha ao iniciar tentativa');

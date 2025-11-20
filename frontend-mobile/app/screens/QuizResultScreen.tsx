@@ -115,27 +115,8 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.xpPill}><Text style={styles.xpText}>+{xp} XP</Text></View>
           </View>
 
-          <TouchableOpacity style={styles.playAgainButton} onPress={async () => {
-            // If this result is part of a trial attempt, go back to the TrackDetail so user can continue
-            if (trialAttemptId) {
-              try {
-                const headers: any = {};
-                if (token) headers['Authorization'] = `Bearer ${token}`;
-                const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers });
-                if (resp.ok) {
-                  const data = await resp.json();
-                  const trialId = data.trial_id ?? data.trialId ?? null;
-                  if (trialId) {
-                    // navigate to track detail and include attempt context
-                    navigation.navigate('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
-                    return;
-                  }
-                }
-              } catch (e) {
-                // ignore and fallback to menu below
-              }
-              Alert.alert('Aviso', 'Não foi possível retornar à trilha. Retornando ao menu.');
-            }
+          <TouchableOpacity style={styles.playAgainButton} onPress={() => {
+            // After the quiz statistics screen, always return to the quiz list screen
             navigation.navigate('Quiz');
           }}>
             <Text style={styles.playAgainText}>Voltar</Text>

@@ -8,7 +8,7 @@ const TrialResultScreen: React.FC<any> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
   const trialAttemptId = route?.params?.trialAttemptId ?? null;
-  const trialId = route?.params?.trialId ?? route?.params?.trialId ?? null;
+  const trialId = route?.params?.trialId ?? null;
   const passedReport = route?.params?.trialReport ?? null;
   const token = useAuthStore((s: any) => s.token);
 
@@ -79,14 +79,10 @@ const TrialResultScreen: React.FC<any> = ({ navigation, route }) => {
         </View>
 
         <TouchableOpacity style={styles.button} onPress={() => {
-          // go back to TrackDetail so user can inspect the trail
-          if (trialId) {
-            navigation.replace('TrackDetail', { trail: { id: trialId }, trialAttemptId });
-            return;
-          }
-          navigation.navigate('Tracks');
+          // voltar para o menu de quizzes conforme solicitado
+          navigation.navigate('Quiz');
         }}>
-          <Text style={styles.buttonText}>Voltar para a Trilha</Text>
+          <Text style={styles.buttonText}>Voltar para o menu</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
