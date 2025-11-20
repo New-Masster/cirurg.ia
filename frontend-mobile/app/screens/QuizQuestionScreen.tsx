@@ -140,8 +140,8 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
             const resp = await fetch(`${API}/attempts/${attemptId}/finish`, { method: 'POST', headers });
             if (resp.ok) {
               const report = await resp.json();
-              // navigate to result screen with report
-              navigation.replace('QuizResult', { report });
+              // navigate to result screen with report and the quiz snapshot so result screen can show gabarito
+              navigation.replace('QuizResult', { report, quiz: localQuiz });
             } else {
               Alert.alert('Erro', 'Falha ao finalizar tentativa');
             }

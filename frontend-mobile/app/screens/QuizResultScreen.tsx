@@ -21,6 +21,7 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
   const { score = 0, total = 1, xp = 0 } = route.params || {};
   // support backend report param
   const report = (route.params && (route.params as any).report) || null;
+  const quiz = (route.params && (route.params as any).quiz) || null;
   let percent = Math.round((score / Math.max(1, total)) * 100);
   let correct = score;
   let incorrect = 0;
@@ -116,6 +117,41 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
           <TouchableOpacity style={styles.reportTouch} onPress={() => navigation.navigate('QuizReportProblem')}>
             <Text style={styles.reportText}>Relatar Problema</Text>
           </TouchableOpacity>
+          {/* Answer key / gabarito */}
+          {report && Array.isArray(report.per_question) && quiz && Array.isArray(quiz.questions) && (
+            <View style={[styles.cardWrap, { marginTop: 18, paddingVertical: 12 }]}>
+              <Text style={[styles.leadText, { marginBottom: 8 }]}>Gabarito</Text>
+              {report.per_question.map((pq: any, idx: number) => {
+                const qid = pq.question_id;
+                const q = quiz.questions.find((x: any) => x.id === qid) || null;
+                const opts = q ? (q.options || []) : [];
+                return (
+                  <View key={qid} style={{ marginBottom: 12, alignSelf: 'stretch' }}>
+                    <Text style={{ fontWeight: '700', marginBottom: 6 }}>{idx + 1}. {q ? q.text : `Questão ${qid}`}</Text>
+                    {(opts.length > 0 ? opts : [{ text: 'Opções não disponíveis' }]).map((o: any) => {
+                      const isCorrect = o.id === pq.correct_answer_id;
+                      const isSelected = o.id === pq.selected_answer_id;
+                      const rowStyle: any = { padding: 10, borderRadius: 8, marginBottom: 6, backgroundColor: '#fff' };
+                      const textStyle: any = { color: 'rgb(30,30,30)' };
+                      if (isCorrect) {
+                        rowStyle.backgroundColor = 'rgba(76,175,80,0.12)';
+                        textStyle.color = 'rgb(34,99,51)';
+                      }
+                      if (isSelected && !isCorrect) {
+                        rowStyle.backgroundColor = 'rgba(255,59,48,0.08)';
+                        textStyle.color = 'rgb(153,33,33)';
+                      }
+                      return (
+                        <View key={o.id || Math.random()} style={rowStyle}>
+                          <Text style={textStyle}>{o.text}{isCorrect ? '  ✅' : ''}{isSelected && !isCorrect ? '  ❌' : ''}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
