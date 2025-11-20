@@ -149,15 +149,19 @@ class TrialDetail(Trial):
 
 # --- Schemas for Quiz creation (input DTOs)
 class AnswerCreate(BaseModel):
-    text: str
+    text: Optional[str] = None
     photo: Optional[str] = None
     is_correct: Optional[bool] = False
 
 
 class QuestionCreate(BaseModel):
-    text: str
+    # Support two shapes for questions in payload:
+    #  - reference to existing question: { "question_id": 123 }
+    #  - full question creation: { text, image?, options: [...], correctIndex }
+    question_id: Optional[int] = None
+    text: Optional[str] = None
     image: Optional[str] = None
-    options: List[AnswerCreate]
+    options: Optional[List[AnswerCreate]] = None
     correctIndex: Optional[int] = 0
 
 
@@ -165,6 +169,7 @@ class QuizCreate(BaseModel):
     category: Optional[str] = None
     title: Optional[str] = 'Untitled'
     image: Optional[str] = None
+    resume: Optional[str] = None
     questions: List[QuestionCreate]
 
 

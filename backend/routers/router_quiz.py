@@ -234,7 +234,9 @@ def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.T
                 raise
 
     # 2) cria o quiz
-    quiz = models.Quiz(title=payload.title or 'Untitled', category_id=category_obj.id if category_obj else None, resume=None, created_by=(db_user.id if db_user else None))
+    # allow payload.resume (text summary) to be stored in quiz.resume
+    resume_text = payload.resume if hasattr(payload, 'resume') else (payload.get('resume') if isinstance(payload, dict) else None)
+    quiz = models.Quiz(title=payload.title or 'Untitled', category_id=category_obj.id if category_obj else None, resume=resume_text, created_by=(db_user.id if db_user else None))
     db.add(quiz)
     try:
         db.flush()  # ensure quiz.id
@@ -243,18 +245,30 @@ def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.T
         raise
 
     # 3) salva a imagem do quiz, se fornecida
-    img = payload.image
-    if img:
-        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
-        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
-        if rel:
-            quiz.resume = rel
+    # payload.image may be a data URL (new upload) or an existing path (/static/...) or full URL.
+    if 'image' in payload:
+        img = payload.get('image')
+        if not img:
+            # explicit clear
+            quiz.image = None
+        else:
+            # data URL -> save file and store generated /static/... path
+            if isinstance(img, str) and img.startswith('data:'):
+                dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
+                rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
+                if rel:
+                    quiz.image = rel
+            else:
+                # assume it's already a path or URL; store as-is
+                quiz.image = img
+        
 
     # 4) iterate questions - support reusing existing questions via 'question_id' in payload
-    # Use a transaction to ensure atomic creation
+    # Create questions/associations. We avoid starting a new Session transaction with db.begin()
+    # because the Session may already have an active transaction in some environments. Instead
+    # we perform the operations and commit at the end; errors will trigger rollback in except.
     try:
-        with db.begin():
-            for qi, q in enumerate(payload.questions or []):
+        for qi, q in enumerate(payload.questions or []):
                 # if payload provides an existing question id, attach it instead of creating a new question
                 existing_qid = getattr(q, 'question_id', None) or getattr(q, 'id', None)
                 if existing_qid:
@@ -333,6 +347,19 @@ def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.T
         logger.exception('Unexpected error while creating quiz')
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail='Unexpected error while creating quiz')
 
+    # Commit the work that created questions/associations. If an outer transaction is active,
+    # this commit will finalize the changes for this request; errors would have been caught above.
+    try:
+        db.commit()
+    except Exception:
+        # If commit fails, attempt rollback and raise 500
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.exception('Failed to commit quiz creation')
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail='Failed to create quiz')
+
     # refresh and return (created)
     try:
         db.refresh(quiz)
@@ -408,6 +435,7 @@ def list_public_quizzes(db: Session = Depends(get_db)):
             'category': q.category.name if getattr(q, 'category', None) else None,
             'num_questions': num_questions,
             'resume': q.resume if getattr(q, 'resume', None) else None,
+            'image': q.image if getattr(q, 'image', None) else None,
         })
     return out
 
@@ -448,6 +476,7 @@ def get_public_quiz(quiz_id: int, db: Session = Depends(get_db)):
         'id': quiz.id,
         'title': quiz.title,
         'resume': quiz.resume,
+        'image': quiz.image if getattr(quiz, 'image', None) else None,
         'questions': questions
     }
 
@@ -857,6 +886,41 @@ def update_question(question_id: int, payload: Dict = Body(...), current_user: s
     # resolve usuário atual
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
 
+    # --- Payload validation: ensure new questions have at least one correct alternative ---
+    for qi, q in enumerate(payload.get('questions', []) or []):
+        # if payload references an existing question id, skip validation (we're not changing its answers)
+        existing_qid = q.get('question_id') or q.get('id')
+        if existing_qid:
+            continue
+
+        opts = q.get('options', [])
+        if not isinstance(opts, list) or len(opts) == 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'Questão {qi} não possui alternativas')
+
+        # Determine if there's at least one correct answer specified.
+        has_correct = False
+        # 1) explicit correctIndex
+        if 'correctIndex' in q and q.get('correctIndex') is not None:
+            try:
+                ci = int(q.get('correctIndex'))
+                if 0 <= ci < len(opts):
+                    has_correct = True
+            except Exception:
+                pass
+
+        # 2) or any option with is_correct truthy
+        if not has_correct:
+            for opt in opts:
+                try:
+                    if isinstance(opt, dict) and bool(opt.get('is_correct')):
+                        has_correct = True
+                        break
+                except Exception:
+                    continue
+
+        if not has_correct:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'Questão {qi} não possui alternativa correta')
+
     # atualiza campos simples
     q.text = payload.get('text', q.text)
     q.base_points = int(payload.get('base_points', q.base_points)) if payload.get('base_points') is not None else q.base_points
@@ -976,6 +1040,7 @@ def get_quiz(quiz_id: int, current_user: schemas.TokenData = Depends(get_current
         'title': quiz.title,
         'category': quiz.category.name if getattr(quiz, 'category', None) else None,
         'resume': quiz.resume,
+        'image': quiz.image if getattr(quiz, 'image', None) else None,
         'status': quiz.status.value if hasattr(quiz.status, 'value') else str(quiz.status),
         'questions': questions
     }
@@ -1005,14 +1070,29 @@ def update_quiz(quiz_id: int, payload: Dict = Body(...), current_user: schemas.T
 
     quiz.title = payload.get('title') or quiz.title
     quiz.category_id = category_obj.id if category_obj else None
+    # allow updating resume text if provided
+    if 'resume' in payload:
+        try:
+            quiz.resume = payload.get('resume')
+        except Exception:
+            pass
 
     # 2) handle image
-    img = payload.get('image')
-    if img:
-        dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
-        rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
-        if rel:
-            quiz.resume = rel
+    # payload.image may be a data URL (new upload) or an existing path (/static/...) or full URL.
+    if 'image' in payload:
+        img = payload.get('image')
+        if not img:
+            # explicit clear
+            quiz.image = None
+        else:
+            if isinstance(img, str) and img.startswith('data:'):
+                dest_dir = os.path.join(os.getcwd(), 'backend', 'static', 'quizzes', str(quiz.id))
+                rel = _save_dataurl_as_file(img, dest_dir, filename_prefix='quiz')
+                if rel:
+                    quiz.image = rel
+            else:
+                # assume it's already a path or URL; store as-is
+                quiz.image = img
 
     # 3) remove associações antigas
     # Nota: não removemos as perguntas/alternativas do banco — questões podem existir sem estar em um quiz.
@@ -1063,9 +1143,49 @@ def update_quiz(quiz_id: int, payload: Dict = Body(...), current_user: schemas.T
                 question.photo = rel
 
         opts = q.get('options', [])
-        correct_idx = int(q.get('correctIndex') or 0)
+        if not isinstance(opts, list) or len(opts) == 0:
+            # invalid payload: question must have alternatives
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f'Questão {qi} não possui alternativas')
+
+        # determine correct index robustly (payload may be missing or malformed)
+        try:
+            correct_idx = int(q.get('correctIndex')) if q.get('correctIndex') is not None else 0
+        except Exception:
+            correct_idx = 0
+        if correct_idx < 0 or correct_idx >= len(opts):
+            correct_idx = 0
+
+        # Insert correct answer first to avoid DB trigger that requires a question
+        # to have at least one correct answer on each row operation. We preserve
+        # the provided display_order values so frontend ordering remains intact.
+        try:
+            # insert the correct option first (if within bounds)
+            if 0 <= correct_idx < len(opts):
+                copt = opts[correct_idx]
+                cans = models.Answer(
+                    question_id=question.id,
+                    text=copt.get('text') or '',
+                    is_correct=True,
+                    display_order=correct_idx,
+                    created_by=(db_user.id if db_user else None)
+                )
+                db.add(cans)
+                db.flush()
+        except Exception:
+            # fallback: continue inserting in original order (will raise if DB trigger rejects)
+            pass
+
+        # insert remaining options (skip the already inserted correct one)
         for oi, opt in enumerate(opts):
-            ans = models.Answer(question_id=question.id, text=opt.get('text') or '', is_correct=(oi == correct_idx), display_order=oi, created_by=(db_user.id if db_user else None))
+            if oi == correct_idx:
+                continue
+            ans = models.Answer(
+                question_id=question.id,
+                text=opt.get('text') or '',
+                is_correct=False,
+                display_order=oi,
+                created_by=(db_user.id if db_user else None)
+            )
             db.add(ans)
             db.flush()
 

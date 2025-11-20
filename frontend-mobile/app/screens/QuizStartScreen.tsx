@@ -29,10 +29,13 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      // if we don't have a quiz or the quiz lacks a resume text, fetch public quiz details
+      // Fetch public quiz details when we don't have full data locally.
+      // Previously we only fetched when resume was missing; that prevented
+      // fetching when the passed quiz had a resume but no image. Now we
+      // fetch unless we already have both resume AND image.
       const qid = route?.params?.quiz?.id;
       if (!qid) return;
-      if (quiz && quiz.resume != null) return;
+      if (quiz && quiz.resume != null && quiz.image != null) return;
       setLoading(true);
       try {
         const resp = await fetch(`${API}/public/quizzes/${qid}`);
@@ -68,9 +71,31 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[1,1]} style={styles.cardWrap}>
           <Text style={styles.cardTitle}>{quiz?.title ?? 'Título do Quiz'}</Text>
-          <Image source={placeholderImg} style={styles.heroImage} />
+          {/* show quiz cover when available. Prefer dedicated `quiz.image`, then question.photo, then legacy `quiz.resume` when it contains a path/URL */}
+          {(() => {
+            const maybeImage = quiz ? (quiz.image || quiz.photo || quiz.resume) : null;
+            let uri: string | null = null;
+            if (typeof maybeImage === 'string' && maybeImage) {
+              const v = maybeImage.trim();
+              if (v.startsWith('/static/') || v.startsWith('static/')) uri = `${API}${v}`;
+              else if (v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:')) uri = v;
+            }
+            return uri ? <Image source={{ uri }} style={styles.heroImage} /> : <Image source={placeholderImg} style={styles.heroImage} />;
+          })()}
+
           <Text style={styles.description}>
-            {quiz?.resume ?? 'Breve resumo sobre o quiz não disponível.'}
+            {(() => {
+              const r = quiz?.resume;
+              if (!r) return 'Breve resumo sobre o quiz não disponível.';
+              // If resume looks like a path/URL/data URL, we treat it as image (legacy) and don't show as text
+              if (typeof r === 'string') {
+                const s = r.trim();
+                if (s.startsWith('/static/') || s.startsWith('static/') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return '';
+                return s;
+              }
+              // fallback: show stringified value
+              return String(r);
+            })()}
           </Text>
 
           <TouchableOpacity style={styles.startButton} onPress={async () => {

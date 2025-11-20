@@ -13,6 +13,7 @@ const emptyQuestion = () => ({ id: Date.now() + Math.random(), text: '', image: 
 const QuizCreateSection = ({ onBack }) => {
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [title, setTitle] = useState('');
+  const [resume, setResume] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [image, setImage] = useState(null);
   const [questions, setQuestions] = useState([emptyQuestion()]);
@@ -68,6 +69,7 @@ const QuizCreateSection = ({ onBack }) => {
     const quiz = {
       category: category === NEW_CATEGORY_LABEL ? (newCategoryName || '') : category,
       title,
+      resume,
       image,
       questions: questions.map(q => {
         // if question references an existing question by id, send reference
@@ -89,14 +91,19 @@ const QuizCreateSection = ({ onBack }) => {
       alert(`Quiz criado com sucesso (id: ${res.data.id})`);
       // reset form
       setTitle('');
+      setResume('');
       setImage(null);
       setQuestions([emptyQuestion()]);
       setCategory((categories && categories.length>0) ? categories[0] : CATEGORIES[0]);
   setNewCategoryName('');
     } catch (err) {
       console.error('Erro ao criar quiz:', err.response ? err.response.data : err.message);
-      if (err.response && err.response.data && err.response.data.detail) alert(err.response.data.detail);
-      else alert('Falha ao criar quiz. Veja console para detalhes.');
+      const detail = err.response && err.response.data && err.response.data.detail;
+      if (detail) {
+        alert(typeof detail === 'string' ? detail : JSON.stringify(detail));
+      } else {
+        alert('Falha ao criar quiz. Veja console para detalhes.');
+      }
     }
   };
 
@@ -165,6 +172,10 @@ const QuizCreateSection = ({ onBack }) => {
               <label>Título</label>
               <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Título do quiz" required />
             </div>
+              <div style={{flex:2}}>
+                <label>Resumo (apresentado antes de iniciar)</label>
+                <textarea value={resume} onChange={e => setResume(e.target.value)} placeholder="Breve descrição do quiz, exibida na tela de início" style={{width:'85%', minHeight:80, padding:8, borderRadius:6, border:'1px solid #dfeaf6'}} />
+              </div>
             <div style={{flex:1}}>
               <label>Imagem (opcional)</label>
               <input type="file" accept="image/*" onChange={handleImageChange} />
@@ -230,12 +241,12 @@ const QuizCreateSection = ({ onBack }) => {
                 </div>
 
                 <div style={{marginTop:10}}>
-                  <textarea placeholder="Texto da questão" value={q.text} onChange={e => updateQuestion(q.id, { text: e.target.value })} style={{width:'100%', minHeight:80, padding:10, borderRadius:6, border:'1px solid #dfeaf6'}} />
+                  <textarea placeholder="Texto da questão" value={q.text} onChange={e => updateQuestion(q.id, { text: e.target.value })} style={{width:'97%', minHeight:80, padding:10, borderRadius:6, border:'1px solid #dfeaf6'}} />
                 </div>
 
                 <div style={{marginTop:10}}>
                   <label>Imagem da questão (opcional)</label>
-                  <input type="file" accept="image/*" onChange={e => handleQuestionImage(q.id, e.target.files[0])} />
+                  <input type="file" accept="image/*" style={{width: '97%'}} onChange={e => handleQuestionImage(q.id, e.target.files[0])} />
                   {q.image && <img src={resolveImageUrl(q.image)} alt="qimg" className="preview-small" />}
                 </div>
 

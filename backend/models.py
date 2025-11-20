@@ -113,6 +113,7 @@ class Quiz(Base):
     title = Column(String(255), nullable=False)
     category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
     resume = Column(Text, nullable=True)  # resumo / descrição / photoURL
+    image = Column(Text, nullable=True)
     # string-backed enum to match the migration's VARCHAR + CHECK constraints
     status = Column(Enum(QuizStatusEnum, native_enum=False), nullable=False, default=QuizStatusEnum.draft)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

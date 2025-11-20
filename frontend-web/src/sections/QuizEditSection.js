@@ -13,6 +13,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Geral');
   const [image, setImage] = useState(null);
+  const [resume, setResume] = useState('');
   const [questions, setQuestions] = useState([emptyQuestion()]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -53,7 +54,9 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       const q = res.data;
         setTitle(q.title || '');
         setCategory(q.category || 'Geral');
-        setImage(q.resume || null);
+        // quiz has separate image and resume fields
+        setImage(q.image || null);
+        setResume(q.resume || '');
         // map perguntas
         if (Array.isArray(q.questions) && q.questions.length > 0) {
           setQuestions(q.questions.map(qq => ({
@@ -123,6 +126,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
     const payload = {
       category,
       title,
+      resume,
       image,
       questions: questions.map(q => {
         // If question came from existing catalog and was NOT edited, send reference to reuse existing question
@@ -138,7 +142,12 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       if (onSaved) onSaved(res.data);
     } catch (err) {
       console.error('Erro ao atualizar quiz:', err.response ? err.response.data : err.message);
-      alert('Falha ao atualizar quiz. Veja console para detalhes.');
+      const detail = err.response && err.response.data && err.response.data.detail;
+      if (detail) {
+        alert(typeof detail === 'string' ? detail : JSON.stringify(detail));
+      } else {
+        alert('Falha ao atualizar quiz. Veja console para detalhes.');
+      }
     }
   };
 
@@ -169,6 +178,10 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
               <div style={{flex:2}}>
                 <label>Título</label>
                 <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Título do quiz" required />
+              </div>
+              <div style={{flex:2}}>
+                <label>Resumo (apresentado antes de iniciar)</label>
+                <textarea value={resume} onChange={e => setResume(e.target.value)} placeholder="Breve descrição do quiz, exibida na tela de início" style={{width:'100%', minHeight:80, padding:8, borderRadius:6, border:'1px solid #dfeaf6'}} />
               </div>
               <div style={{flex:1}}>
                 <label>Imagem (opcional)</label>

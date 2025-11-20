@@ -192,7 +192,15 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[1,1]} style={styles.cardWrap}>
           <Text style={styles.sectionLabel}>Questão {index + 1} de {localQuiz.questions.length}</Text>
-          {qobj.image ? <Image source={{ uri: qobj.image }} style={styles.heroImage} /> : <Image source={heroImg} style={styles.heroImage} />}
+          {(() => {
+            let uri: string | null = null;
+            if (qobj && qobj.image && typeof qobj.image === 'string') {
+              const v = qobj.image;
+              if (v.startsWith('/static/') || v.startsWith('static/')) uri = `${API}${v}`;
+              else if (v.startsWith('http') || v.startsWith('data:')) uri = v;
+            }
+            return uri ? <Image source={{ uri }} style={styles.heroImage} /> : <Image source={heroImg} style={styles.heroImage} />;
+          })()}
           <Text style={styles.questionText}>{qobj.text}</Text>
 
           <View style={styles.optionsRow}>
