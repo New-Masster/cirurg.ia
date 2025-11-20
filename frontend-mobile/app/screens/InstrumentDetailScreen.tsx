@@ -28,9 +28,12 @@ type Props = StackScreenProps<RootStackParamList, 'InstrumentDetail'>;
 const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
-  const paramId = (route?.params as any)?.id ?? null;
-  const paramName = (route?.params as any)?.name ?? null;
-  const paramDescription = (route?.params as any)?.description ?? null;
+  const params = (route?.params as any) || {};
+  const paramId = params.id ?? null;
+  const paramName = params.name ?? null;
+  const paramDescription = params.description ?? null;
+  const paramPhoto = params.photo ?? params.instrument_photo ?? null;
+  const paramResume = params.resume ?? params.instrument_resume ?? null;
 
   const [loading, setLoading] = useState<boolean>(false);
   const [instrument, setInstrument] = useState<any | null>(null);
@@ -85,8 +88,9 @@ const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   }, [paramId]);
 
   const name = instrument?.name ?? paramName ?? '—';
-  const description = instrument?.description ?? instrument?.resume ?? paramDescription ?? 'Descrição não disponível.';
-  const photoUri = instrument?.photo ?? null;
+  const resumo = instrument?.resume ?? instrument?.description ?? paramResume ?? paramDescription ?? 'Descrição não disponível.';
+  const longDescription = instrument?.description ?? paramDescription ?? null;
+  const photoUri = instrument?.photo ?? paramPhoto ?? null;
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -115,51 +119,41 @@ const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <Text style={styles.title}>{name}</Text>
         </View>
 
-        {/* 1. Resumo (Usa a description do banco que é o texto longo) */}
+        {/* 1. Resumo (usa o campo `resume` quando disponível, senão `description`) */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>Resumo</Text>
-          <Text style={styles.sectionText}>{instrument?.description || description}</Text>
+          <Text style={styles.sectionText}>{resumo}</Text>
         </View>
 
         {/* 2. Função Principal */}
-        {instrument?.main_functions ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Função Principal</Text>
-            <Text style={styles.sectionText}>{instrument.main_functions}</Text>
-          </View>
-        ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Função Principal</Text>
+          <Text style={styles.sectionText}>{instrument?.main_functions ?? 'Não disponível'}</Text>
+        </View>
 
         {/* 3. Tipos e Variações */}
-        {instrument?.types ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Tipos e Variações</Text>
-            <Text style={styles.sectionText}>{instrument.types}</Text>
-          </View>
-        ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Tipos e Variações</Text>
+          <Text style={styles.sectionText}>{instrument?.types ?? longDescription ?? 'Não disponível'}</Text>
+        </View>
 
         {/* 4. Aplicações Comuns */}
-        {instrument?.application ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Aplicações Comuns</Text>
-            <Text style={styles.sectionText}>{instrument.application}</Text>
-          </View>
-        ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Aplicações Comuns</Text>
+          <Text style={styles.sectionText}>{instrument?.application ?? 'Não disponível'}</Text>
+        </View>
 
         {/* 5. Lâmina e Uso */}
-        {instrument?.blade_and_usage ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Lâmina e Uso</Text>
-            <Text style={styles.sectionText}>{instrument.blade_and_usage}</Text>
-          </View>
-        ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Lâmina e Uso</Text>
+          <Text style={styles.sectionText}>{instrument?.blade_and_usage ?? 'Não disponível'}</Text>
+        </View>
 
         {/* 6. Similares (Opcional) */}
-        {instrument?.similars ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionHeader}>Instrumentos Similares</Text>
-            <Text style={styles.sectionText}>{instrument.similars}</Text>
-          </View>
-        ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionHeader}>Instrumentos Similares</Text>
+          <Text style={styles.sectionText}>{instrument?.similars ?? 'Não disponível'}</Text>
+        </View>
 
       </ScrollView>
 
