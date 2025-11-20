@@ -10,6 +10,7 @@ import enum
 import datetime
 from sqlalchemy import (
     Column, Integer, String, Enum, DateTime, ForeignKey, Boolean, Text, BigInteger,
+    Float,
     CheckConstraint, UniqueConstraint, Index, text as sa_text
 )
 from sqlalchemy import func
@@ -101,6 +102,23 @@ class Category(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     quizzes = relationship("Quiz", back_populates="category")
+
+
+# Instruments table mapping
+class Instrument(Base):
+    __tablename__ = "instruments"
+
+    id = Column(String, primary_key=True, index=True, server_default=sa_text("gen_random_uuid()"))
+    name = Column(String(255), nullable=False, unique=True)
+    photo = Column(String(1024), nullable=True)
+    description = Column(Text, nullable=True)
+    resume = Column(String(2048), nullable=True)
+    application = Column(Text, nullable=True)
+    types = Column(Text, nullable=True)
+    main_functions = Column(Text, nullable=True)
+    blade_and_usage = Column(Text, nullable=True)
+    similars = Column(String(1024), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 # -----------------------------
@@ -360,6 +378,8 @@ class Scan(Base):
     photo = Column(String(1024), nullable=False)
     was_detected = Column(Boolean, nullable=False, default=False)
     statistics = Column(JSONB, nullable=True)
+    result_label = Column(String, nullable=True)
+    result_confidence = Column(Float, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     photo_taken_at = Column(DateTime(timezone=True), nullable=True)
     requested_at = Column(DateTime(timezone=True), nullable=True)

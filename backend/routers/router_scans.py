@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 import logging
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import List
 from ..database import get_db
 from .. import models, schemas
@@ -23,25 +24,49 @@ def create_scan(data: schemas.ScanCreate, current_user: schemas.TokenData = Depe
     if not db_user:
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
 
-    # Parse optional timestamps (expect ISO 8601 strings)
+    # Parse optional timestamps: accept either datetime instances or ISO 8601 strings
     photo_taken = None
     requested = None
     try:
         if data.photo_taken_at:
-            photo_taken = datetime.fromisoformat(data.photo_taken_at.replace('Z', '+00:00'))
+            # If Pydantic already parsed to datetime, use it directly
+            if isinstance(data.photo_taken_at, datetime):
+                photo_taken = data.photo_taken_at
+            else:
+                # handle string forms like '2025-11-20T10:00:00Z'
+                photo_taken = datetime.fromisoformat(str(data.photo_taken_at).replace('Z', '+00:00'))
     except Exception:
         photo_taken = None
     try:
         if data.requested_at:
-            requested = datetime.fromisoformat(data.requested_at.replace('Z', '+00:00'))
+            if isinstance(data.requested_at, datetime):
+                requested = data.requested_at
+            else:
+                requested = datetime.fromisoformat(str(data.requested_at).replace('Z', '+00:00'))
     except Exception:
         requested = None
 
     try:
+        # Extract best label/confidence from incoming statistics if present
+        best_label = None
+        best_conf = None
+        try:
+            stats_in = data.statistics or {}
+            if isinstance(stats_in, dict):
+                best_label = stats_in.get('best_label')
+                best_conf = stats_in.get('best_confidence')
+        except Exception:
+            best_label = None
+            best_conf = None
+
+        # Allow clients to omit `photo` (legacy clients). Store empty string when not provided
+        # to avoid violating NOT NULL DB constraints while keeping the API permissive.
         scan = models.Scan(
-            photo=data.photo,
+            photo=(data.photo or ""),
             was_detected=data.was_detected,
             statistics=data.statistics,
+            result_label=best_label,
+            result_confidence=float(best_conf) if isinstance(best_conf, (int, float)) else None,
             user_id=db_user.id,
             photo_taken_at=photo_taken,
             requested_at=requested,
@@ -50,7 +75,20 @@ def create_scan(data: schemas.ScanCreate, current_user: schemas.TokenData = Depe
         db.commit()
         db.refresh(scan)
         logger.info(f"scan created id={scan.id} user_id={db_user.id}")
-        return scan
+        # Build response dict and extract convenience fields from statistics
+        out = schemas.ScanOut.from_orm(scan).dict()
+        try:
+            stats = scan.statistics or {}
+            best_label = stats.get('best_label') if isinstance(stats, dict) else None
+            best_conf = stats.get('best_confidence') if isinstance(stats, dict) else None
+            if best_label:
+                out['result_label'] = best_label
+            if isinstance(best_conf, (int, float)):
+                out['result_confidence'] = float(best_conf)
+                out['result_confidence_percent'] = f"{best_conf * 100:.1f}%"
+        except Exception:
+            pass
+        return out
     except Exception:
         logger.exception("Erro ao inserir scan no DB")
         try:
@@ -73,7 +111,50 @@ def list_scans(current_user: schemas.TokenData = Depends(get_current_user), db: 
 
     try:
         items = db.query(models.Scan).filter(models.Scan.user_id == db_user.id).order_by(models.Scan.created_at.desc()).all()
-        return items
+        out_list = []
+        for scan in items:
+            try:
+                item = schemas.ScanOut.from_orm(scan).dict()
+                stats = scan.statistics or {}
+                best_label = stats.get('best_label') if isinstance(stats, dict) else None
+                best_conf = stats.get('best_confidence') if isinstance(stats, dict) else None
+                if best_label:
+                    item['result_label'] = best_label
+                if isinstance(best_conf, (int, float)):
+                    item['result_confidence'] = float(best_conf)
+                    item['result_confidence_percent'] = f"{best_conf * 100:.1f}%"
+
+                # Lookup instrument by name (case-insensitive) and include brief info
+                try:
+                    if item.get('result_label'):
+                        # Normalize label and try exact (case-insensitive) match first,
+                        # then fall back to partial ilike match.
+                        lbl = str(item['result_label']).strip()
+                        if lbl:
+                            try:
+                                # exact case-insensitive match
+                                inst = db.query(models.Instrument).filter(func.lower(models.Instrument.name) == lbl.lower()).first()
+                                if not inst:
+                                    pattern = f"%{lbl}%"
+                                    inst = db.query(models.Instrument).filter(models.Instrument.name.ilike(pattern)).first()
+                                if inst:
+                                    item['instrument_id'] = inst.id
+                                    item['instrument_name'] = inst.name
+                                    item['instrument_resume'] = inst.resume or inst.description
+                                    item['instrument_photo'] = inst.photo
+                                    logger.debug(f"Matched instrument for label '{lbl}' -> {inst.name} (id={inst.id})")
+                                else:
+                                    logger.debug(f"No instrument match for label '{lbl}'")
+                            except Exception:
+                                logger.exception('Erro ao buscar instrumento por label')
+                except Exception:
+                    # ignore instrument lookup errors
+                    pass
+            except Exception:
+                # fallback: skip enrichment
+                item = schemas.ScanOut.from_orm(scan).dict()
+            out_list.append(item)
+        return out_list
     except Exception:
         logger.exception("Erro ao listar scans do usuário")
         raise HTTPException(status_code=500, detail="Erro ao listar scans")

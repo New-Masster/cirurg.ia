@@ -1,16 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  StyleSheet, 
-  Text, 
-  View, 
-  TouchableOpacity, 
-  StatusBar as RNStatusBar, 
-  ScrollView, 
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  StatusBar as RNStatusBar,
+  ScrollView,
   Image,
   TextInput,
   Dimensions,
   Platform,
-  Modal
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -47,12 +47,16 @@ type RootStackParamList = {
   Login: undefined;
   Home: undefined;
   Instruments: undefined;
+  InstrumentDetail: { id?: string; name?: string; description?: string } | undefined;
+  InstrumentNotFound: { imageUri?: string } | undefined;
   Settings: undefined;
   ChangePassword: undefined;
   CameraSearch: undefined;
   Quiz: undefined;
   // Adicione outras telas autenticadas aqui
 };
+
+// (rota de detalhe já incluída em `RootStackParamList` acima)
 
 type HomeScreenProps = StackScreenProps<RootStackParamList, 'Home'>;
 
@@ -90,11 +94,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const openReportForQuiz = (quizId: string | number) => {
     const arr = attemptsByQuiz[String(quizId)] || [];
     if (arr.length === 0) {
-      // no finished attempts for this quiz
       openReport(null);
       return;
     }
-    // pick the latest finished attempt by finished_at (descending)
     arr.sort((a: any, b: any) => {
       const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
       const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
@@ -129,6 +131,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [overallPercent, setOverallPercent] = useState<number | null>(null);
   const [overallAvgTimeMs, setOverallAvgTimeMs] = useState<number | null>(null);
 
+  // histórico de buscas (scans)
+  const [scans, setScans] = useState<Array<any>>([]);
+  const [scansLoading, setScansLoading] = useState<boolean>(false);
+  const [scansError, setScansError] = useState<string | null>(null);
+
   // Fetch finished attempts and aggregate per quiz: average percent and average time
   useEffect(() => {
     let mounted = true;
@@ -143,8 +150,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           return;
         }
         const items = await resp.json();
-        // items: array of attempts with quiz_id, quiz_title, report_json, time_spent_ms
-        // Prepare per-quiz attempts map and aggregate per quiz
         const map: Record<string, { quiz_id: number; quiz_title: string; attempts: number; avg_percent: number; avg_time_ms: number }>= {};
         const attemptsMap: Record<string, any[]> = {};
         let total_correct = 0;
@@ -155,7 +160,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           const qid = String(a.quiz_id);
           attemptsMap[qid] = attemptsMap[qid] || [];
           attemptsMap[qid].push(a);
-          // accumulate global stats
           const r = a.report_json || {};
           const correct = (r.correct_count != null) ? Number(r.correct_count) : (r.percent != null && r.max_score != null ? Math.round((Number(r.percent)/100) * Number(r.max_score)) : null);
           const incorrect = (r.incorrect_count != null) ? Number(r.incorrect_count) : null;
@@ -171,7 +175,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             total_time_ms += time_ms;
             time_count += 1;
           }
-          // end global accumulators
           const percent = a.report_json && a.report_json.percent != null ? Number(a.report_json.percent) : (a.total_score && a.max_score ? (a.total_score / a.max_score * 100) : null);
           const time_ms_for_avg = a.time_spent_ms != null ? Number(a.time_spent_ms) : (a.report_json && a.report_json.time_total_ms != null ? Number(a.report_json.time_total_ms) : null);
           if (!map[qid]) {
@@ -190,7 +193,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         for (const k of Object.keys(map)) {
           const v = map[k];
           const attempts = v.attempts || 1;
-          // derive question count from latest attempt's report if possible
           let questions: number | null = null;
           const arr = attemptsMap[k] || [];
           if (arr.length > 0) {
@@ -213,7 +215,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             difficulty: 'Fácil',
           });
         }
-        // compute global aggregates
         const overallP = (total_questions > 0) ? Math.round((total_correct / total_questions) * 10000) / 100 : null;
         const overallTime = (time_count > 0) ? Math.round(total_time_ms / time_count) : null;
         if (mounted) {
@@ -230,17 +231,67 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     return () => { mounted = false };
   }, []);
 
+  // Carrega scans ao ativar a aba de histórico
+  useEffect(() => {
+    let mounted = true;
+    const loadScans = async () => {
+      setScansLoading(true);
+      let abortController: AbortController | null = null;
+      let timeoutId: any = null;
+      // clear previous error
+      try {
+        setScansError && setScansError(null);
+      } catch (_) {}
+      try {
+        const token = (useAuthStore.getState() as any).token;
+        const headers: any = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        // use AbortController to avoid hangs in mobile network
+        abortController = new AbortController();
+        const signal = abortController.signal;
+        // timeout after 8 seconds
+        timeoutId = setTimeout(() => {
+          try {
+            abortController && abortController.abort();
+          } catch (_) {}
+        }, 8000);
+
+        const resp = await fetch(`${API}/scans/`, { headers, signal });
+        if (!resp.ok) {
+          console.warn('Failed to load scans', resp.status);
+          if (mounted) setScans([]);
+          return;
+        }
+        const items = await resp.json();
+        if (mounted) setScans(items || []);
+      } catch (e) {
+        console.error('Error loading scans', e);
+        if (mounted) {
+          setScans([]);
+          // store a short message for the UI if desired
+          try { setScansError && setScansError('Falha ao carregar histórico'); } catch (_) {}
+        }
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (mounted) setScansLoading(false);
+        // cleanup abort controller reference
+        abortController = null;
+      }
+    };
+    if (activeTab === 'historico') loadScans();
+    return () => { mounted = false };
+  }, [activeTab]);
+
   const handleLogout = async () => {
     await setToken(null);
     try {
-      // clear persisted user as well
       if (setUser) await setUser(null);
       console.log('Token de usuário removido. Realizando logout.');
     } catch (e) {
-      console.error("Failed to clear user data", e);
+      console.error('Failed to clear user data', e);
     }
   };
-
   return (
     <SafeAreaView style={styles.container}>
       <RNStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
@@ -405,48 +456,69 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <>
               
               <View style={styles.historyContainer}>
-                <TouchableOpacity style={styles.historyCard}>
-                  <View style={styles.historyContent}>
-                    <Image source={tesouraMetImg} style={styles.historyIcon} resizeMode="contain" />
-                    <View style={styles.historyTextContainer}>
-                      <Text style={styles.historyTitle}>Tesoura Metzenbaum</Text>
-                      <Text style={styles.historySubtitle}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-                    </View>
+                {scansLoading ? (
+                  <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                    <Text style={{ color: 'rgb(111,121,128)' }}>Carregando histórico...</Text>
                   </View>
-                  <View style={styles.historyDivider} />
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.historyCard}>
-                  <View style={styles.historyContent}>
-                    <Image source={crileImg} style={styles.historyIcon} resizeMode="contain" />
-                    <View style={styles.historyTextContainer}>
-                      <Text style={styles.historyTitle}>Pinça Crile</Text>
-                      <Text style={styles.historySubtitle}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
-                    </View>
+                ) : scansError ? (
+                  <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                    <Text style={{ color: 'rgb(111,121,128)' }}>{scansError}</Text>
                   </View>
-                  <View style={styles.historyDivider} />
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.historyCard}>
-                  <View style={styles.historyContent}>
-                    <Image source={backhausImg} style={styles.historyIcon} resizeMode="contain" />
-                    <View style={styles.historyTextContainer}>
-                      <Text style={styles.historyTitle}>Pinça Backhaus</Text>
-                      <Text style={styles.historySubtitle}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
-                    </View>
+                ) : scans.length === 0 ? (
+                  <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                    <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum histórico de busca ainda.</Text>
                   </View>
-                  <View style={styles.historyDivider} />
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.historyCard}>
-                  <View style={styles.historyContent}>
-                    <Image source={anatomicaImg} style={styles.historyIcon} resizeMode="contain" />
-                    <View style={styles.historyTextContainer}>
-                      <Text style={styles.historyTitle}>Pinça anatômica</Text>
-                      <Text style={styles.historySubtitle}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
+                ) : (
+                  scans.map((it: any) => {
+                    const title = it.instrument_name || it.result_label || '—';
+                    const subtitle = it.instrument_resume || (it.result_label ? `Resultado: ${it.result_label} (${Math.round((it.result_confidence || 0) * 100)}%)` : 'Descrição não disponível');
+                    const getScanImage = (row: any) => {
+                      if (row.instrument_photo) return { uri: row.instrument_photo };
+                      const label = (row.instrument_name || row.result_label || '').toLowerCase();
+                      if (label.includes('metzenbaum') || label.includes('tesoura')) return tesouraMetImg;
+                      if (label.includes('crile')) return crileImg;
+                      if (label.includes('backhaus')) return backhausImg;
+                      if (label.includes('anatômica') || label.includes('anatomica')) return anatomicaImg;
+                      return tesouraMetImg;
+                    };
+                    return (
+                      <TouchableOpacity
+                        key={String(it.id)}
+                        style={styles.historyCard}
+                        onPress={() => {
+                          // Se tivermos um instrument_id, navegar e permitir que a tela detalhe busque do backend
+                          if (it.instrument_id) {
+                            navigation.navigate('InstrumentDetail', {
+                              id: String(it.instrument_id),
+                              name: it.instrument_name || undefined,
+                              description: it.instrument_resume || undefined,
+                            });
+                            return;
+                          }
+                          // Se não houver id mas houver nome, passar nome/descrição
+                          if (it.instrument_name) {
+                            navigation.navigate('InstrumentDetail', {
+                              name: it.instrument_name,
+                              description: it.instrument_resume || it.instrument_description || undefined,
+                            });
+                            return;
+                          }
+                          // Senão, mostrar a tela de "não encontrado" (padrão)
+                          navigation.navigate('InstrumentNotFound', { imageUri: it.photo || undefined });
+                        }}
+                      >
+                        <View style={styles.historyContent}>
+                          <Image source={getScanImage(it)} style={styles.historyIcon} resizeMode="contain" />
+                          <View style={styles.historyTextContainer}>
+                            <Text style={styles.historyTitle}>{title}</Text>
+                            <Text style={styles.historySubtitle}>{subtitle}</Text>
+                          </View>
+                        </View>
+                        <View style={styles.historyDivider} />
+                      </TouchableOpacity>
+                    );
+                  })
+                )}
               </View>
             </>
           )}

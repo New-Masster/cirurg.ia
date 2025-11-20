@@ -136,11 +136,22 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
       const confNum = typeof data?.best_confidence === 'number' ? data.best_confidence : null; // 0..1
       const conf = confNum !== null ? (confNum * 100).toFixed(1) + '%' : 'N/A';
 
-      // Tenta salvar o histórico do scan na API (`/scans/`) se houver token
+      // Observação: salvamos o histórico apenas se a confiança mínima for atingida.
+
+      // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
+      const MIN_CONF = 0.7;
+      if (!best || confNum === null || confNum < MIN_CONF) {
+        // garante que o estado de uploading seja limpo antes de navegar
+        setUploading(false);
+        navigation.navigate('InstrumentNotFound', { imageUri });
+        return;
+      }
+
+      // Somente salva scans com confiança mínima
       try {
         if (token) {
           const savePayload = {
-            photo: imageUri, // caminho/URI local (não envia base64 para não estourar coluna)
+            photo: imageUri,
             was_detected: !!best,
             statistics: data,
             photo_taken_at: new Date().toISOString(),
@@ -164,15 +175,6 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         }
       } catch (e) {
         console.warn('Erro ao tentar salvar histórico do scan:', e);
-      }
-
-      // Se não foi identificado ou confiança abaixo de 70%, navega para InstrumentNotFound
-      const MIN_CONF = 0.7;
-      if (!best || confNum === null || confNum < MIN_CONF) {
-        // garante que o estado de uploading seja limpo antes de navegar
-        setUploading(false);
-        navigation.navigate('InstrumentNotFound', { imageUri });
-        return;
       }
 
       Alert.alert('Resultado da Análise', `Instrumento: ${best}\nConfiança: ${conf}`, [

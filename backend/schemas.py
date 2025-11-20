@@ -2,6 +2,8 @@ from pydantic import BaseModel
 from .models import RoleEnum
 from typing import Optional
 from typing import List
+from uuid import UUID
+import datetime
 
 # --- Modelos de Entrada e Saída (Pydantic Schemas) ---
 
@@ -41,6 +43,11 @@ class User(UserBase):
     # dados de um objeto do SQLAlchemy (ORM).
     class Config:
         orm_mode = True
+        # pydantic v2 renamed `orm_mode` to `from_attributes`; include both for compat
+        try:
+            from_attributes = True
+        except Exception:
+            pass
 
 # Schema de entrada para a requisição de login.
 # Define os campos esperados (email e senha) para autenticação.
@@ -66,6 +73,10 @@ class UserPublic(BaseModel):
 
     class Config:
         orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
 
 
 class TokenWithUser(BaseModel):
@@ -129,6 +140,10 @@ class Trial(BaseModel):
 
     class Config:
         orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
 
 
 
@@ -141,6 +156,10 @@ class QuizListItem(BaseModel):
 
     class Config:
         orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
 
 
 class TrialDetail(Trial):
@@ -173,26 +192,62 @@ class QuizCreate(BaseModel):
     questions: List[QuestionCreate]
 
 
+# Instrument schema
+class InstrumentOut(BaseModel):
+    id: Optional[UUID] = None
+    name: Optional[str] = None
+    photo: Optional[str] = None
+    resume: Optional[str] = None
+    description: Optional[str] = None
+    main_functions: Optional[str] = None
+    application: Optional[str] = None
+    types: Optional[str] = None
+    blade_and_usage: Optional[str] = None
+    similars: Optional[str] = None
+    created_at: Optional[datetime.datetime] = None
+
+    class Config:
+        orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
+
+
 # -----------------------------
 # Scan schemas (camera search history)
 # -----------------------------
 class ScanCreate(BaseModel):
-    photo: str
+    photo: Optional[str] = None
     was_detected: bool
     statistics: Optional[dict] = None
-    photo_taken_at: Optional[str] = None
-    requested_at: Optional[str] = None
+    # allow clients to send ISO datetime strings; pydantic will parse into datetime
+    photo_taken_at: Optional[datetime.datetime] = None
+    requested_at: Optional[datetime.datetime] = None
 
 
 class ScanOut(BaseModel):
-    id: str
-    photo: str
+    id: UUID
+    photo: Optional[str] = None
     was_detected: bool
     statistics: Optional[dict] = None
     user_id: Optional[int] = None
-    photo_taken_at: Optional[str] = None
-    requested_at: Optional[str] = None
-    created_at: Optional[str] = None
+    photo_taken_at: Optional[datetime.datetime] = None
+    requested_at: Optional[datetime.datetime] = None
+    created_at: Optional[datetime.datetime] = None
+    # Convenience fields extracted from `statistics` for easier consumption by clients
+    result_label: Optional[str] = None
+    result_confidence: Optional[float] = None
+    result_confidence_percent: Optional[str] = None
+    # Instrument quick-lookup fields (joined from instruments table)
+    instrument_id: Optional[UUID] = None
+    instrument_name: Optional[str] = None
+    instrument_resume: Optional[str] = None
+    instrument_photo: Optional[str] = None
 
     class Config:
         orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass

@@ -1,7 +1,8 @@
-import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image, ScrollView, Dimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, Image, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
+import API from '@/config/api';
 
 // Assets
 const returnIcon = require('../../assets/images/Return.png');
@@ -19,7 +20,7 @@ type RootStackParamList = {
   Instruments: undefined;
   Quiz: undefined;
   Settings: undefined;
-  InstrumentDetail: { name?: string; description?: string } | undefined;
+  InstrumentDetail: { id?: string; name?: string; description?: string } | undefined;
 };
 
 type Props = StackScreenProps<RootStackParamList, 'InstrumentDetail'>;
@@ -27,15 +28,69 @@ type Props = StackScreenProps<RootStackParamList, 'InstrumentDetail'>;
 const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const insets = useSafeAreaInsets();
   const headerTop = Math.max(8, insets.top + 6);
-  const name = route?.params?.name ?? 'Tesoura Metzenbaum';
-  const description =
-    route?.params?.description ??
-    'A Tesoura Metzenbaum é um dos instrumentos de diérese (corte) mais cruciais e utilizados em qualquer procedimento cirúrgico. Ela é a "tesoura delicada" da caixa, projetada especificamente para manipular e cortar tecidos finos e profundos com o mínimo de trauma.';
+  const paramId = (route?.params as any)?.id ?? null;
+  const paramName = (route?.params as any)?.name ?? null;
+  const paramDescription = (route?.params as any)?.description ?? null;
 
+  const [loading, setLoading] = useState<boolean>(false);
+  const [instrument, setInstrument] = useState<any | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      // If we have an id, try fetching by id. If it fails (404), and we have a name,
+      // fall back to searching by name. If we don't have id but have name, search by name.
+      if (!paramId && !paramName) return;
+      setLoading(true);
+      try {
+        let data: any = null;
+        if (paramId) {
+          const resp = await fetch(`${API}/instruments/${paramId}`);
+          if (resp.ok) {
+            data = await resp.json();
+          } else {
+            // if not found and we have a name, try by-name fallback
+            if (resp.status === 404 && paramName) {
+              const byNameResp = await fetch(`${API}/instruments/by-name/${encodeURIComponent(paramName)}`);
+              if (byNameResp.ok) data = await byNameResp.json();
+            }
+          }
+        } else if (paramName) {
+          const byNameResp = await fetch(`${API}/instruments/by-name/${encodeURIComponent(paramName)}`);
+          if (byNameResp.ok) data = await byNameResp.json();
+        }
+
+        if (!data && paramName && !paramId) {
+          // As a last attempt, try by-name with a relaxed encoding
+          try {
+            const byNameResp2 = await fetch(`${API}/instruments/by-name/${encodeURIComponent(paramName)}`);
+            if (byNameResp2.ok) data = await byNameResp2.json();
+          } catch (_) {}
+        }
+
+        if (mounted) {
+          if (data) setInstrument(data);
+          else setError('Instrumento não encontrado');
+        }
+      } catch (e: any) {
+        console.warn('Failed to load instrument', e);
+        if (mounted) setError(e.message || 'Erro ao carregar instrumento');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false };
+  }, [paramId]);
+
+  const name = instrument?.name ?? paramName ?? '—';
+  const description = instrument?.description ?? instrument?.resume ?? paramDescription ?? 'Descrição não disponível.';
+  const photoUri = instrument?.photo ?? null;
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Header with return arrow and centered title (same layout as EditProfileScreen) */}
+        {/* Header with return arrow */}
         <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
           <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
             <Image source={returnIcon} style={styles.backImage} />
@@ -46,75 +101,69 @@ const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
           <View style={styles.headerRightPlaceholder} />
         </View>
 
-  {/* Large image / hero area (uses asset Tesoura Metzenbaum.png) */}
-  <Image source={tesouraImg} style={styles.heroImage} />
+        {/* Hero Image */}
+        {loading ? (
+          <View style={[styles.heroImage, { alignItems: 'center', justifyContent: 'center' }]}>
+            <ActivityIndicator size="large" color="#6B46C1" />
+          </View>
+        ) : (
+          <Image source={photoUri ? { uri: photoUri } : tesouraImg} style={styles.heroImage} />
+        )}
 
-        {/* Title & chip */}
+        {/* Title */}
         <View style={styles.titleRow}>
           <Text style={styles.title}>{name}</Text>
         </View>
 
+        {/* 1. Resumo (Usa a description do banco que é o texto longo) */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>Resumo</Text>
-          <Text style={styles.sectionText}>{description}</Text>
+          <Text style={styles.sectionText}>{instrument?.description || description}</Text>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Função Principal e Aplicações</Text>
-          <Text style={styles.sectionText}>
-            Sua principal função é a dissecção e o corte de tecidos delicados, moles e profundos. Ela permite ao
-            cirurgião separar planos teciduais (dissecção romba) ou cortar com precisão estruturas como vasos,
-            peritônio, intestino ou aponeuroses finas.
-          </Text>
-        </View>
-        {/* Additional content from Figma design */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Tipos e variações</Text>
-          <Text style={styles.sectionText}>
-            A Metzenbaum está disponível em uma ampla gama de tamanhos (ex: 12cm, 15cm, 18cm, até 30cm), o que a torna
-            versátil para cirurgias superficiais e também para as de grande porte que exigem grande profundidade.
-          </Text>
-        </View>
+        {/* 2. Função Principal */}
+        {instrument?.main_functions ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Função Principal</Text>
+            <Text style={styles.sectionText}>{instrument.main_functions}</Text>
+          </View>
+        ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Aplicações comuns</Text>
-          <Text style={styles.sectionText}>
-            Cirurgia geral (em cavidades profundas).
-            {'\n'}Cirurgia plástica.
-            {'\n'}Cirurgia ginecológica e urológica.
-            {'\n'}Qualquer procedimento que exija precisão e dissecção atraumática.
-          </Text>
-        </View>
+        {/* 3. Tipos e Variações */}
+        {instrument?.types ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Tipos e Variações</Text>
+            <Text style={styles.sectionText}>{instrument.types}</Text>
+          </View>
+        ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Lâmina e uso</Text>
-          <Text style={styles.sectionText}>
-            Lâmina: As pontas e a lâmina são arqueadas.
-            {'\n'}Uso: É a mais utilizada, pois o formato curvo acompanha a anatomia dos tecidos, sendo ideal para cortes em
-            áreas de difícil acesso e para facilitar a dissecção e o corte de estruturas em profundidade.
-          </Text>
-        </View>
+        {/* 4. Aplicações Comuns */}
+        {instrument?.application ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Aplicações Comuns</Text>
+            <Text style={styles.sectionText}>{instrument.application}</Text>
+          </View>
+        ) : null}
 
-        <View style={styles.section}>
-          <Text style={styles.subHeader}>Tesoura Metzenbaum Curva (Mais Comum)</Text>
-          <Text style={styles.sectionText}>
-            A versão curva é a mais comum — indicada para dissecção e cortes que exigem delicadeza e precisão em áreas de difícil acesso.
-          </Text>
+        {/* 5. Lâmina e Uso */}
+        {instrument?.blade_and_usage ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Lâmina e Uso</Text>
+            <Text style={styles.sectionText}>{instrument.blade_and_usage}</Text>
+          </View>
+        ) : null}
 
-          <Text style={styles.subHeader}>Tesoura Metzenbaum Reta</Text>
-          <Text style={styles.sectionText}>
-            A versão reta costuma ser utilizada para cortes mais superficiais e longos, ou para cortar fios de sutura em campos
-            cirúrgicos profundos.
-          </Text>
+        {/* 6. Similares (Opcional) */}
+        {instrument?.similars ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionHeader}>Instrumentos Similares</Text>
+            <Text style={styles.sectionText}>{instrument.similars}</Text>
+          </View>
+        ) : null}
 
-          <Text style={styles.subHeader}>Variações de Tamanho</Text>
-          <Text style={styles.sectionText}>
-            Disponível em diferentes comprimentos (12cm–30cm), escolhida conforme a necessidade do procedimento e profundidade.
-          </Text>
-        </View>
       </ScrollView>
 
-      {/* Bottom Navigation - Home selected as requested */}
+      {/* Bottom Navigation */}
       <View style={styles.bottomNav}>
         <TouchableOpacity style={styles.navItem} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Home' }] })}>
           <Image source={navCasaSelectedIcon} style={styles.navIcon} />
@@ -180,6 +229,9 @@ const styles = StyleSheet.create({
   sectionHeader: { fontSize: 16, fontWeight: '600', color: 'rgb(74,80,85)', fontFamily: 'Poppins', marginBottom: 8 },
   sectionText: { fontSize: 14, color: 'rgb(111,121,128)', fontFamily: 'Poppins', lineHeight: 20 },
   subHeader: { fontSize: 14, fontWeight: '700', color: 'rgb(111,121,128)', fontFamily: 'Poppins', marginTop: 8, marginBottom: 6 },
+  metaSection: { marginTop: 12 },
+  metaLabel: { fontSize: 14, fontWeight: '600', color: 'rgb(74,80,85)', marginTop: 8 },
+  metaValue: { fontSize: 14, color: 'rgb(111,121,128)', marginBottom: 6 },
   bottomNav: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgb(255,255,255)', paddingHorizontal: 24, borderTopColor: 'rgb(95,189,255)', marginTop: 'auto', gap: 46 },
   navItem: { padding: 8 },
   navIcon: { width: 40, height: 40, resizeMode: 'contain' },

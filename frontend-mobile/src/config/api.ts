@@ -5,11 +5,13 @@ import { Platform } from 'react-native';
 
 // DEFAULT_API_URL: edite este valor no código para apontar para seu backend local
 // quando estiver testando com Expo em dispositivo físico. Por exemplo:
-//  - http://192.168.0.21:8000
+//  - http://192.168.1.46:8000
 //  - http://10.0.2.2:8000 (android emulator)
 // Ajuste rápido: apontar para o IP do seu PC na rede local (substitua se necessário)
 // Usamos a porta 8000 (backend em desenvolvimento rodando em uvicorn --port 8000)
-const DEFAULT_API_URL = 'http://192.168.0.21:8000';
+// Atualizado para o backend no IP da rede local usado no repositório.
+// Se o seu backend estiver em outro host, substitua aqui ou use `API.set(url)` em runtime.
+const DEFAULT_API_URL = 'http://192.168.1.46:8000';
 
 // Por padrão usamos o valor definido acima. Se você quiser usar o comportamento
 // anterior (10.0.2.2 para Android / localhost para iOS), substitua DEFAULT_API_URL
