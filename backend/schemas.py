@@ -7,6 +7,24 @@ import datetime
 
 # --- Modelos de Entrada e Saída (Pydantic Schemas) ---
 
+# Schema para expor estatísticas do usuário
+class UserStatistics(BaseModel):
+    user_id: Optional[int] = None
+    time_active_ms: Optional[int] = None
+    questions_answered: Optional[int] = None
+    cumulative_points: Optional[float] = None
+    quizzes_answered: Optional[int] = None
+    trials_answered: Optional[int] = None
+    updated_at: Optional[datetime.datetime] = None
+
+    class Config:
+        orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
+
+
 # Schema base para a representação de um usuário.
 # Define os campos comuns a serem usados em outros schemas.
 class UserBase(BaseModel):
@@ -17,6 +35,8 @@ class UserBase(BaseModel):
     avatar: Optional[str] = None
     created_by: Optional[str] = None
     is_active: Optional[bool] = True
+    # Estatísticas opcionais do usuário
+    statistics: Optional["UserStatistics"] = None
 
 # Schema usado para criar um novo usuário.
 # Herda do UserBase e adiciona o campo de senha.
@@ -70,6 +90,7 @@ class UserPublic(BaseModel):
     name: str
     role: Optional[str] = None
     avatar: Optional[str] = None
+    statistics: Optional["UserStatistics"] = None
 
     class Config:
         orm_mode = True

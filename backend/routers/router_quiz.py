@@ -403,6 +403,99 @@ def list_quizzes(current_user: schemas.TokenData = Depends(get_current_active_us
     return out
 
 
+@router.get('/admin/quizzes/{quiz_id}/stats', summary='Estatísticas do quiz (admin)')
+def quiz_stats(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Calcula estatísticas agregadas para um quiz:
+      - lista de tentativas (últimas)
+      - estatísticas por questão (tentativas, acertos, erros, %acerto)
+      - questões mais acertadas / mais erradas
+    """
+    quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
+    if not quiz:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
+
+    # Obter tentativas relacionadas ao quiz (inclui finished/aborted/in_progress)
+    attempts = db.query(models.QuizAttempt).filter(models.QuizAttempt.quiz_id == quiz_id).order_by(models.QuizAttempt.started_at.desc()).all()
+    attempts_out = []
+    total_scores = []
+    total_percents = []
+    total_time = []
+    for a in attempts:
+        attempts_out.append({
+            'id': a.id,
+            'user_id': a.user_id,
+            'user_name': a.user.name if getattr(a, 'user', None) and getattr(a.user, 'name', None) else None,
+            'status': a.status.value if hasattr(a.status, 'value') else str(a.status),
+            'started_at': a.started_at.isoformat() if getattr(a, 'started_at', None) else None,
+            'finished_at': a.finished_at.isoformat() if getattr(a, 'finished_at', None) else None,
+            'time_spent_ms': a.time_spent_ms,
+            'total_score': a.total_score,
+            'report_json': a.report_json
+        })
+        if getattr(a, 'total_score', None) is not None:
+            total_scores.append(a.total_score)
+        if getattr(a, 'report_json', None) and isinstance(a.report_json, dict) and a.report_json.get('percent') is not None:
+            try:
+                total_percents.append(float(a.report_json.get('percent')))
+            except Exception:
+                pass
+        if getattr(a, 'time_spent_ms', None) is not None:
+            total_time.append(a.time_spent_ms)
+
+    # Agregação por questão usando QuizAttemptAnswer
+    answers_rows = db.query(models.QuizAttemptAnswer).filter(models.QuizAttemptAnswer.quiz_id == quiz_id).all()
+    per_q = {}
+    q_texts = {}
+    # load question texts from quiz_questions
+    qqs = db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == quiz_id).order_by(models.QuizQuestion.display_order).all()
+    for qq in qqs:
+        q = qq.question
+        q_texts[q.id] = q.text if getattr(q, 'text', None) else None
+        per_q[q.id] = { 'question_id': q.id, 'text': q_texts[q.id], 'total_attempts': 0, 'correct_count': 0, 'incorrect_count': 0, 'avg_time_ms': None }
+
+    # accumulate
+    time_acc = {}
+    for ar in answers_rows:
+        qid = ar.question_id
+        if qid not in per_q:
+            # question may be orphaned; ensure it's present
+            per_q[qid] = { 'question_id': qid, 'text': None, 'total_attempts': 0, 'correct_count': 0, 'incorrect_count': 0, 'avg_time_ms': None }
+        per_q[qid]['total_attempts'] += 1
+        if ar.is_correct:
+            per_q[qid]['correct_count'] += 1
+        else:
+            per_q[qid]['incorrect_count'] += 1
+        if getattr(ar, 'time_spent_ms', None) is not None:
+            time_acc.setdefault(qid, []).append(ar.time_spent_ms)
+
+    # finalize avg times and correct pct
+    per_question_out = []
+    for qid, v in per_q.items():
+        times = time_acc.get(qid, [])
+        v['avg_time_ms'] = int(sum(times)/len(times)) if len(times) > 0 else None
+        v['correct_pct'] = (v['correct_count'] / v['total_attempts'] * 100) if v['total_attempts'] > 0 else None
+        per_question_out.append(v)
+
+    # determine top correct / incorrect
+    top_correct = sorted([p for p in per_question_out if p['total_attempts']>0], key=lambda x: (x['correct_pct'] if x['correct_pct'] is not None else 0), reverse=True)[:10]
+    top_incorrect = sorted([p for p in per_question_out if p['total_attempts']>0], key=lambda x: (x['incorrect_count']), reverse=True)[:10]
+
+    stats = {
+        'quiz_id': quiz.id,
+        'title': quiz.title,
+        'attempts_count': len(attempts),
+        'avg_score': (sum(total_scores)/len(total_scores)) if len(total_scores)>0 else None,
+        'avg_percent': (sum(total_percents)/len(total_percents)) if len(total_percents)>0 else None,
+        'avg_time_ms': (int(sum(total_time)/len(total_time)) if len(total_time)>0 else None),
+        'attempts': attempts_out,
+        'per_question': per_question_out,
+        'top_correct_questions': top_correct,
+        'top_incorrect_questions': top_incorrect
+    }
+
+    return stats
+
+
 @router.get('/categories/', summary='Listar categorias')
 def list_categories(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     """Retorna lista de categorias cadastradas (apenas nomes)."""
@@ -657,16 +750,59 @@ def get_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_c
     if attempt.user_id != db_user.id and (not current_user.role or current_user.role not in managers):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Permissão negada para visualizar esta tentativa')
 
+    # Enrich report_json.per_question with question text and answer texts when available
+    report_out = attempt.report_json if getattr(attempt, 'report_json', None) is not None else None
+    if isinstance(report_out, dict) and isinstance(report_out.get('per_question'), list):
+        per_q = report_out.get('per_question')
+        qids = [p.get('question_id') for p in per_q if p.get('question_id') is not None]
+        answer_ids = set()
+        for p in per_q:
+            if p.get('selected_answer_id') is not None:
+                answer_ids.add(p.get('selected_answer_id'))
+            if p.get('correct_answer_id') is not None:
+                answer_ids.add(p.get('correct_answer_id'))
+
+        # Query questions and answers in batch
+        questions = {}
+        if qids:
+            qrows = db.query(models.Question).filter(models.Question.id.in_(qids)).all()
+            for q in qrows:
+                questions[q.id] = q.text
+
+        answers = {}
+        if answer_ids:
+            arows = db.query(models.Answer).filter(models.Answer.id.in_(list(answer_ids))).all()
+            for a in arows:
+                answers[a.id] = a.text
+
+        # Build enriched per_question
+        enriched = []
+        for p in per_q:
+            qid = p.get('question_id')
+            sel_id = p.get('selected_answer_id')
+            corr_id = p.get('correct_answer_id')
+            enriched.append({
+                **p,
+                'question_text': questions.get(qid),
+                'selected_answer_text': answers.get(sel_id) if sel_id is not None else None,
+                'correct_answer_text': answers.get(corr_id) if corr_id is not None else None,
+            })
+
+        # replace per_question in a shallow copy
+        report_out = dict(report_out)
+        report_out['per_question'] = enriched
+
     return {
         'id': attempt.id,
         'quiz_id': attempt.quiz_id,
         'user_id': attempt.user_id,
+        'user_name': attempt.user.name if getattr(attempt, 'user', None) and getattr(attempt.user, 'name', None) else None,
         'status': attempt.status.value if hasattr(attempt.status, 'value') else str(attempt.status),
         'started_at': attempt.started_at.isoformat() if getattr(attempt, 'started_at', None) else None,
         'finished_at': attempt.finished_at.isoformat() if getattr(attempt, 'finished_at', None) else None,
         'time_spent_ms': attempt.time_spent_ms,
         'answers_json': attempt.answers_json,
-        'report_json': attempt.report_json
+        'report_json': report_out
     }
 
 

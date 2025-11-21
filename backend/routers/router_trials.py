@@ -255,6 +255,129 @@ def get_trial_detail(trial_id: int, current_user: schemas.TokenData = Depends(ge
     return result
 
 
+@router.get('/admin/trials/{trial_id}/stats', summary='Estatísticas da trilha (admin)')
+def trial_stats(trial_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
+    """Agrega estatísticas para uma trilha:
+      - lista de tentativas
+      - estatísticas por questão (aggregando todos os reports por-quiz)
+      - top questões mais acertadas / mais erradas
+    """
+    trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+
+    # obter tentativas relacionadas à trilha
+    attempts = db.query(models.TrialAttempt).filter(models.TrialAttempt.trial_id == trial_id).order_by(models.TrialAttempt.started_at.desc()).all()
+    attempts_out = []
+    total_scores = []
+    total_percents = []
+    total_time = []
+    for a in attempts:
+        attempts_out.append({
+            'id': a.id,
+            'user_id': a.user_id,
+            'user_name': a.user.name if getattr(a, 'user', None) and getattr(a.user, 'name', None) else None,
+            'status': a.status.value if hasattr(a.status, 'value') else str(a.status),
+            'started_at': a.started_at.isoformat() if getattr(a, 'started_at', None) else None,
+            'finished_at': a.finished_at.isoformat() if getattr(a, 'finished_at', None) else None,
+            'time_spent_ms': a.time_spent_ms,
+            'total_score': a.total_score,
+            'report_json': a.report_json
+        })
+        if getattr(a, 'total_score', None) is not None:
+            total_scores.append(a.total_score)
+        if getattr(a, 'report_json', None) and isinstance(a.report_json, dict) and a.report_json.get('percent') is not None:
+            try:
+                total_percents.append(float(a.report_json.get('percent')))
+            except Exception:
+                pass
+        if getattr(a, 'time_spent_ms', None) is not None:
+            total_time.append(a.time_spent_ms)
+
+    # Agregação por questão: percorre todos os TrialAttemptQuiz.report_json.per_question
+    # coletando stats por question_id
+    per_q = {}
+    time_acc = {}
+    # collect all TrialAttemptQuiz rows for these attempts
+    attempt_ids = [a.id for a in attempts]
+    if attempt_ids:
+        taq_rows = db.query(models.TrialAttemptQuiz).filter(models.TrialAttemptQuiz.trial_attempt_id.in_(attempt_ids)).all()
+    else:
+        taq_rows = []
+
+    for taq in taq_rows:
+        r = taq.report_json
+        if not r or not isinstance(r, dict):
+            continue
+        per_quiz = r.get('per_question') or r.get('per_question', [])
+        # support older payloads where key may be 'per_question' under different naming
+        if not isinstance(per_quiz, list):
+            continue
+        for p in per_quiz:
+            try:
+                qid = p.get('question_id')
+            except Exception:
+                qid = None
+            if not qid:
+                continue
+            if qid not in per_q:
+                # record quiz association (first seen) so UI can show which quiz the question belongs to
+                per_q[qid] = { 'question_id': qid, 'text': None, 'quiz_id': taq.quiz_id if getattr(taq, 'quiz_id', None) is not None else None, 'quiz_title': None, 'total_attempts': 0, 'correct_count': 0, 'incorrect_count': 0, 'avg_time_ms': None }
+            per_q[qid]['total_attempts'] += 1
+            if p.get('is_correct'):
+                per_q[qid]['correct_count'] += 1
+            else:
+                # if explicit selected_answer_id exists and is_correct is False, count as incorrect
+                if p.get('selected_answer_id') is not None:
+                    per_q[qid]['incorrect_count'] += 1
+            if p.get('time_spent_ms') is not None:
+                time_acc.setdefault(qid, []).append(p.get('time_spent_ms'))
+
+    # resolve question texts and quiz titles in batch
+    qids = list(per_q.keys())
+    if qids:
+        qrows = db.query(models.Question).filter(models.Question.id.in_(qids)).all()
+        for q in qrows:
+            if q.id in per_q:
+                per_q[q.id]['text'] = q.text if getattr(q, 'text', None) else None
+
+    # resolve quiz titles for quiz_ids we recorded
+    quiz_ids = list({v.get('quiz_id') for v in per_q.values() if v.get('quiz_id') is not None})
+    if quiz_ids:
+        qz_rows = db.query(models.Quiz).filter(models.Quiz.id.in_(quiz_ids)).all()
+        quiz_by_id = {qz.id: qz.title for qz in qz_rows}
+        for v in per_q.values():
+            qid_quiz = v.get('quiz_id')
+            if qid_quiz is not None:
+                v['quiz_title'] = quiz_by_id.get(qid_quiz)
+
+    per_question_out = []
+    for qid, v in per_q.items():
+        times = time_acc.get(qid, [])
+        v['avg_time_ms'] = int(sum(times)/len(times)) if len(times) > 0 else None
+        v['correct_pct'] = (v['correct_count'] / v['total_attempts'] * 100) if v['total_attempts'] > 0 else None
+        per_question_out.append(v)
+
+    top_correct = sorted([p for p in per_question_out if p['total_attempts']>0], key=lambda x: (x['correct_pct'] if x['correct_pct'] is not None else 0), reverse=True)[:3]
+    top_incorrect = sorted([p for p in per_question_out if p['total_attempts']>0], key=lambda x: (x['incorrect_count']), reverse=True)[:3]
+
+    stats = {
+        'trial_id': trial.id,
+        'title': trial.name,
+        'name': trial.name,
+        'attempts_count': len(attempts),
+        'avg_score': (sum(total_scores)/len(total_scores)) if len(total_scores)>0 else None,
+        'avg_percent': (sum(total_percents)/len(total_percents)) if len(total_percents)>0 else None,
+        'avg_time_ms': (int(sum(total_time)/len(total_time)) if len(total_time)>0 else None),
+        'attempts': attempts_out,
+        'per_question': per_question_out,
+        'top_correct_questions': top_correct,
+        'top_incorrect_questions': top_incorrect
+    }
+
+    return stats
+
+
 @router.post('/trials/{trial_id}/start', summary='Iniciar tentativa de trilha (usuário autenticado)')
 def start_trial(trial_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     """Cria uma tentativa atômica de trilha e retorna o id da tentativa e a lista ordenada de quizzes."""
@@ -298,8 +421,88 @@ def get_trial_attempt(attempt_id: int, current_user: schemas.TokenData = Depends
 
     # return attempt with per-quiz rows
     items = db.query(models.TrialAttemptQuiz).filter(models.TrialAttemptQuiz.trial_attempt_id == ta.id).order_by(models.TrialAttemptQuiz.display_order).all()
-    quizzes = [ { 'quiz_id': i.quiz_id, 'order': i.display_order, 'score': i.score, 'report': i.report_json } for i in items ]
-    return { 'id': ta.id, 'trial_id': ta.trial_id, 'status': ta.status.value if hasattr(ta.status, 'value') else str(ta.status), 'started_at': ta.started_at.isoformat() if ta.started_at else None, 'finished_at': ta.finished_at.isoformat() if ta.finished_at else None, 'total_score': ta.total_score, 'quizzes': quizzes, 'report': ta.report_json }
+    # resolve quiz titles in batch for nicer UI display
+    quiz_ids = [i.quiz_id for i in items if getattr(i, 'quiz_id', None) is not None]
+    quiz_by_id = {}
+    if quiz_ids:
+        qrows = db.query(models.Quiz).filter(models.Quiz.id.in_(quiz_ids)).all()
+        quiz_by_id = {q.id: q.title for q in qrows}
+
+    quizzes = []
+    for i in items:
+        qid = i.quiz_id
+        quizzes.append({
+            'quiz_id': qid,
+            'title': quiz_by_id.get(qid) if qid is not None else None,
+            'order': i.display_order,
+            'score': i.score,
+            'report': i.report_json
+        })
+    # Enrich per-question entries inside each quiz report with question/answer texts
+    # Collect all question_ids and answer_ids across quizzes
+    qids_all = set()
+    answer_ids_all = set()
+    for q in quizzes:
+        rep = q.get('report') or {}
+        per_q = rep.get('per_question') if isinstance(rep, dict) else None
+        if isinstance(per_q, list):
+            for p in per_q:
+                try:
+                    pqid = p.get('question_id')
+                except Exception:
+                    pqid = None
+                if pqid:
+                    qids_all.add(pqid)
+                sel = p.get('selected_answer_id') if isinstance(p, dict) else None
+                corr = p.get('correct_answer_id') if isinstance(p, dict) else None
+                if sel is not None:
+                    answer_ids_all.add(sel)
+                if corr is not None:
+                    answer_ids_all.add(corr)
+
+    # Query questions and answers in batch
+    questions_map = {}
+    if qids_all:
+        qrows = db.query(models.Question).filter(models.Question.id.in_(list(qids_all))).all()
+        for qq in qrows:
+            questions_map[qq.id] = qq.text
+
+    answers_map = {}
+    if answer_ids_all:
+        arows = db.query(models.Answer).filter(models.Answer.id.in_(list(answer_ids_all))).all()
+        for aa in arows:
+            answers_map[aa.id] = aa.text
+
+    # Apply enrichment
+    for q in quizzes:
+        rep = q.get('report') or {}
+        if isinstance(rep, dict) and isinstance(rep.get('per_question'), list):
+            enriched = []
+            for p in rep.get('per_question'):
+                qid_p = p.get('question_id')
+                sel_id = p.get('selected_answer_id')
+                corr_id = p.get('correct_answer_id')
+                enriched.append({
+                    **p,
+                    'question_text': questions_map.get(qid_p),
+                    'selected_answer_text': answers_map.get(sel_id) if sel_id is not None else None,
+                    'correct_answer_text': answers_map.get(corr_id) if corr_id is not None else None,
+                })
+            # replace report.per_question with enriched version
+            rep2 = dict(rep)
+            rep2['per_question'] = enriched
+            q['report'] = rep2
+
+    return {
+        'id': ta.id,
+        'trial_id': ta.trial_id,
+        'status': ta.status.value if hasattr(ta.status, 'value') else str(ta.status),
+        'started_at': ta.started_at.isoformat() if ta.started_at else None,
+        'finished_at': ta.finished_at.isoformat() if ta.finished_at else None,
+        'total_score': ta.total_score,
+        'quizzes': quizzes,
+        'report': ta.report_json
+    }
 
 
 @router.post('/trials/attempts/{attempt_id}/finish', summary='Finalizar tentativa de trilha (recebe per-quiz reports)')

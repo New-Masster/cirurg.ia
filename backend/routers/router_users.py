@@ -30,7 +30,8 @@ def read_users_me(current_user: schemas.TokenData = Depends(get_current_user), d
         "avatar": db_user.avatar,
         "matricula": db_user.matricula,
         "created_by": db_user.created_by,
-        "is_active": getattr(db_user, 'is_active', True)
+        "is_active": getattr(db_user, 'is_active', True),
+        "statistics": db_user.statistics
     }
 
 
@@ -77,7 +78,8 @@ def update_users_me(
         "avatar": db_user.avatar,
         "matricula": db_user.matricula,
         "created_by": db_user.created_by,
-        "is_active": getattr(db_user, 'is_active', True)
+        "is_active": getattr(db_user, 'is_active', True),
+        "statistics": db_user.statistics
     }
 
 
@@ -166,6 +168,19 @@ def register_user_by_admin(
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+    # Cria automaticamente a linha de estatísticas para o novo usuário (se ainda não existir)
+    try:
+        # Usa o modelo UserStatistics definido em models.py
+        if not getattr(new_user, 'statistics', None):
+            stats = models.UserStatistics(user_id=new_user.id)
+            db.add(stats)
+            db.commit()
+            # refresh para popular o relationship 'statistics' no objeto new_user
+            db.refresh(new_user)
+    except Exception:
+        # Não falhar o cadastro por conta de problemas secundários com estatísticas.
+        db.rollback()
+
     return new_user
 
 # ----------------------------------------------------

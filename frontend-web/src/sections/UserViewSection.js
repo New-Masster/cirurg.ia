@@ -90,6 +90,25 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
   const isSuperAdmin = user.role === 'super_admin';
   const isInactive = (user.is_active === false || user.is_active === 'false');
 
+  // Formata tempo ativo (ms) para hh:mm:ss
+  const formatMsToHMS = (ms) => {
+    if (!ms && ms !== 0) return '—';
+    const totalSec = Math.floor(Number(ms) / 1000);
+    const hours = Math.floor(totalSec / 3600);
+    const minutes = Math.floor((totalSec % 3600) / 60);
+    const seconds = totalSec % 60;
+    if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+    if (minutes > 0) return `${minutes}m ${seconds}s`;
+    return `${seconds}s`;
+  };
+
+  const stats = user.statistics || {};
+  const timeActive = formatMsToHMS(stats.time_active_ms);
+  const questionsAnswered = stats.questions_answered ?? '—';
+  const cumulativePoints = stats.cumulative_points ?? '—';
+  const quizzesAnswered = stats.quizzes_answered ?? '—';
+  const trialsAnswered = stats.trials_answered ?? '—';
+
   return (
     <div className="users-content-wrapper">
       <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
@@ -124,16 +143,34 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
             <div className="user-view-label">Nível do Usuário</div>
             <div className="user-view-value">{translateRole(user.role)}</div>
           </div>
-          <div className="user-view-row">
-            <div className="user-view-label">Outra Informação</div>
-            <div className="user-view-value">—</div>
-          </div>
           {user.created_by && (
             <div className="user-view-row">
               <div className="user-view-label">Cadastrado por</div>
               <div className="user-view-value">{user.created_by}</div>
             </div>
           )}
+
+          {/* Estatísticas do usuário (provenientes de user.statistics) */}
+          <div className="user-view-row">
+            <div className="user-view-label">Tempo ativo</div>
+            <div className="user-view-value">{timeActive}</div>
+          </div>
+          <div className="user-view-row">
+            <div className="user-view-label">Perguntas respondidas</div>
+            <div className="user-view-value">{questionsAnswered}</div>
+          </div>
+          <div className="user-view-row">
+            <div className="user-view-label">Pontos acumulados</div>
+            <div className="user-view-value">{cumulativePoints}</div>
+          </div>
+          <div className="user-view-row">
+            <div className="user-view-label">Quizzes respondidos</div>
+            <div className="user-view-value">{quizzesAnswered}</div>
+          </div>
+          <div className="user-view-row">
+            <div className="user-view-label">Trilhas respondidas</div>
+            <div className="user-view-value">{trialsAnswered}</div>
+          </div>
         </div>
 
         <div className="user-view-actions">

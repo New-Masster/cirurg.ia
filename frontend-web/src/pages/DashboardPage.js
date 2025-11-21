@@ -8,6 +8,8 @@ import InstrumentCreateSection from '../sections/InstrumentCreateSection';
 import InstrumentEditSection from '../sections/InstrumentEditSection';
 import QuizCreateSection from '../sections/QuizCreateSection';
 import QuizzesSection from '../sections/QuizzesSection';
+import QuizStatsSection from '../sections/QuizStatsSection';
+import TrialStatsSection from '../sections/TrialStatsSection';
 import QuestionsSection from '../sections/QuestionsSection';
 import QuizEditSection from '../sections/QuizEditSection';
 import TrialsSection from '../sections/TrialsSection';
@@ -219,6 +221,16 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     changeSection('edit-quiz');
   }
 
+  const goToQuizStats = (quiz) => {
+    setSelectedQuiz({ ...quiz, id: Number(quiz.id) });
+    changeSection('quiz-stats');
+  }
+
+  const goToTrialStats = (trial) => {
+    setSelectedQuiz({ ...trial, id: Number(trial.id) });
+    changeSection('trial-stats');
+  }
+
   // changeSection triggers an exit animation before switching
   const changeSection = (newSection) => {
     if (newSection === activeSection) return;
@@ -332,7 +344,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
 
       case 'quizzes':
         return (
-          <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} />
+          <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} onViewStats={goToQuizStats} />
+        );
+
+      case 'quiz-stats':
+        return (
+          <QuizStatsSection quizId={selectedQuiz ? selectedQuiz.id : null} onBack={() => changeSection('quizzes')} />
         );
 
       case 'instruments':
@@ -352,7 +369,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
 
       case 'trials':
         return (
-          <TrialsSection onCreate={() => changeSection('create-trial')} onBack={goToUserList} onView={(t) => { setSelectedQuiz(t); changeSection('view-trial'); }} />
+          <TrialsSection onCreate={() => changeSection('create-trial')} onBack={goToUserList} onView={(t) => { setSelectedQuiz(t); changeSection('view-trial'); }} onViewStats={goToTrialStats} />
+        );
+
+      case 'trial-stats':
+        return (
+          <TrialStatsSection trialId={selectedQuiz ? selectedQuiz.id : null} onBack={() => changeSection('trials')} />
         );
 
       case 'create-trial':

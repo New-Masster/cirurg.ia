@@ -4,7 +4,7 @@ import { FiEdit, FiLink, FiCheckCircle, FiXCircle } from 'react-icons/fi';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
 
-const TrialsSection = ({ onCreate, onBack, onView }) => {
+const TrialsSection = ({ onCreate, onBack, onView, onViewStats }) => {
   const [trials, setTrials] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -120,6 +120,9 @@ const TrialsSection = ({ onCreate, onBack, onView }) => {
                       <button className="btn-icon" title="Detalhes" onClick={() => onView && onView(t)}>
                       <FiLink size={16} />
                     </button>
+                      <button className="btn-icon btn-details" title="Estatísticas" onClick={() => onViewStats && onViewStats(t)} style={{marginLeft:8}}>
+                        Estatísticas
+                      </button>
                       {t.status !== 'published' && (
                         <button className="btn-icon" title="Publicar" onClick={() => handlePublish(t)} style={{marginLeft:8}}>Publicar</button>
                       )}

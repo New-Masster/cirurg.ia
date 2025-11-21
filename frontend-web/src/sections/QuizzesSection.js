@@ -3,11 +3,16 @@ import { FiEdit, FiTrash2 } from 'react-icons/fi';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
+// modal removed; stats open in full page
+import AttemptDetailModal from '../components/AttemptDetailModal';
 
-const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
+const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // modal-based stats were removed in favor of a full-page view
+  const [selectedAttemptId, setSelectedAttemptId] = useState(null);
+  const [attemptDetailOpen, setAttemptDetailOpen] = useState(false);
 
   // fetch function que pode ser chamada novamente após exclusões/ações
   const fetchQuizzes = async () => {
@@ -26,6 +31,13 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
   };
 
   useEffect(() => { fetchQuizzes(); }, []);
+
+  // helper formatting moved to the stats page; none needed here
+
+  const handleDetails = (quiz) => {
+    if (typeof onViewStats === 'function') return onViewStats(quiz);
+    console.warn('onViewStats handler not provided; cannot open quiz stats page for', quiz && quiz.id);
+  };
 
   const handleDelete = async (quiz) => {
     if (!quiz || !quiz.id) return;
@@ -116,6 +128,9 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
                         <button className="btn-icon" title="Editar" onClick={() => onEdit && onEdit({ ...q, id: Number(q.id) })}>
                       <FiEdit size={16} />
                     </button>
+                        <button className="btn-icon btn-details" title="Detalhes" onClick={() => handleDetails(q)} style={{marginLeft:8}}>
+                          Detalhes
+                        </button>
                         {q.status !== 'published' && (
                           <button className="btn-icon btn-publish" title="Publicar" onClick={() => handlePublish(q)} style={{marginLeft:8}}>
                             Publicar
@@ -136,6 +151,10 @@ const QuizzesSection = ({ onCreate, onBack, onEdit }) => {
           </table>
         )}
       </div>
+
+      {/* stats modal removed; stats are served on the QuizStatsSection full page */}
+      {/* Attempt detail modal */}
+      <AttemptDetailModal attemptId={selectedAttemptId} isOpen={attemptDetailOpen} onClose={() => { setAttemptDetailOpen(false); setSelectedAttemptId(null); }} />
     </div>
   );
 };
