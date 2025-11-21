@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
 import resolveImageUrl from '../utils/resolveImageUrl';
+import UploadCard from '../components/UploadCard';
 
 const emptyOption = () => ({ id: Date.now() + Math.random(), text: '' });
 const emptyQuestion = () => ({ id: Date.now() + Math.random(), text: '', image: null, options: [emptyOption(), emptyOption()], correctIndex: 0 });
@@ -185,8 +186,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
               </div>
               <div style={{flex:1}}>
                 <label>Imagem (opcional)</label>
-                <input type="file" accept="image/*" onChange={handleImageChange} />
-                {image && <img src={resolveImageUrl(image)} alt="preview" className="preview-small" />}
+                <UploadCard id="quiz-edit-image-input" preview={image} onFileChange={f => { if (!f) return; const reader = new FileReader(); reader.onload = () => setImage(reader.result); reader.readAsDataURL(f); }} onClear={() => setImage(null)} size="small" />
               </div>
             </div>
 
@@ -258,8 +258,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
 
                   <div style={{marginTop:10}}>
                     <label>Imagem da questão (opcional)</label>
-                    <input type="file" accept="image/*" onChange={e => handleQuestionImage(q.id, e.target.files[0])} />
-                    {q.image && <img src={resolveImageUrl(q.image)} alt="qimg" className="preview-small" />}
+                    <UploadCard id={`qeditimg-${q.id}`} preview={q.image} onFileChange={file => handleQuestionImage(q.id, file)} onClear={() => updateQuestion(q.id, { image: null })} size="small" />
                   </div>
 
                   <div style={{marginTop:12}}>

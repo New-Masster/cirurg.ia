@@ -1,0 +1,10 @@
+.upload-card { display:inline-flex; align-items:center; justify-content:center; }
+.upload-card--small { width:56px; height:56px; }
+.upload-card--medium { width:120px; height:120px; }
+.upload-card--large { width:180px; height:180px; }
+
+.upload-card__button { width:100%; height:100%; border-radius:10px; border:1px dashed rgba(6,54,86,0.08); background:var(--bg-page); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:6px; }
+.upload-card__button img { width:28px; height:28px; opacity:0.9; }
+
+.upload-card__preview { width:100%; height:100%; border-radius:10px; overflow:hidden; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.upload-card__preview img { width:100%; height:100%; object-fit:cover; }

@@ -4,6 +4,7 @@ import PasswordConfirmModal from '../components/PasswordConfirmModal';
 import { FiChevronLeft, FiEdit, FiTrash2 } from 'react-icons/fi';
 import './UsersSection.css';
 import { API_BASE_URL } from '../config';
+import resolveImageUrl from '../utils/resolveImageUrl';
 
 const translateRole = (role) => {
   switch (role) {
@@ -120,7 +121,7 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
 
       <div className="user-view-card">
         <div className="user-view-header">
-          <img src={user.avatar || '/logo192.png'} alt="avatar" className="user-view-avatar" />
+          <img src={resolveImageUrl(user.avatar) || '/logo192.png'} alt="avatar" className="user-view-avatar" />
           <div>
             <div style={{display:'flex', alignItems:'center'}}>
               <div className="user-view-name">{user.name} {isInactive && <span style={{color:'red', marginLeft:8}}>[INATIVO]</span>}</div>

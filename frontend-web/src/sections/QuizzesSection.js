@@ -5,6 +5,9 @@ import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
 // modal removed; stats open in full page
 import AttemptDetailModal from '../components/AttemptDetailModal';
+import publicarIcon from '../assets/icons/publicar.svg';
+import arquivarIcon from '../assets/icons/arquivar.svg';
+import detalhesIcon from '../assets/icons/detalhes.svg';
 
 const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
   const [quizzes, setQuizzes] = useState([]);
@@ -128,17 +131,17 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
                         <button className="btn-icon" title="Editar" onClick={() => onEdit && onEdit({ ...q, id: Number(q.id) })}>
                       <FiEdit size={16} />
                     </button>
-                        <button className="btn-icon btn-details" title="Detalhes" onClick={() => handleDetails(q)} style={{marginLeft:8}}>
-                          Detalhes
+                        <button className="btn-icon btn-details" title="Detalhes" aria-label="Detalhes" onClick={() => handleDetails(q)} style={{marginLeft:8}}>
+                          <img src={detalhesIcon} alt="Detalhes" title="Detalhes" style={{width:18, height:18}} />
                         </button>
                         {q.status !== 'published' && (
-                          <button className="btn-icon btn-publish" title="Publicar" onClick={() => handlePublish(q)} style={{marginLeft:8}}>
-                            Publicar
+                          <button className="btn-icon btn-publish" title="Publicar" aria-label="Publicar" onClick={() => handlePublish(q)} style={{marginLeft:8}}>
+                            <img src={publicarIcon} alt="Publicar" title="Publicar" style={{width:18, height:18}} />
                           </button>
                         )}
                         {q.status === 'published' && (
-                          <button className="btn-icon btn-archive" title="Arquivar" onClick={() => handleArchive(q)} style={{marginLeft:8}}>
-                            Arquivar
+                          <button className="btn-icon btn-archive" title="Arquivar" aria-label="Arquivar" onClick={() => handleArchive(q)} style={{marginLeft:8}}>
+                            <img src={arquivarIcon} alt="Arquivar" title="Arquivar" style={{width:18, height:18}} />
                           </button>
                         )}
                         <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>

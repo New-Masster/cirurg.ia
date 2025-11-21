@@ -3,7 +3,7 @@ import Modal from '../components/Modal';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import './LoginPage.css';
-import estetoscopio from '../assets/estetoscopio.png';
+import cirurgia from '../assets/cirurgia.svg';
 import { API_BASE_URL } from '../config';
 
 import { FiMail, FiLock, FiEye, FiInfo } from 'react-icons/fi';
@@ -83,10 +83,10 @@ const LoginPage = ({ onLoginSuccess }) => {
     <div className="login-container">
       {/* PAINEL ESQUERDO: ILUSTRAÇÃO */}
       <div className="login-left-panel">
-        <img 
-          src={estetoscopio} 
-          alt="Ilustração de estetoscópio" 
-          className="login-illustration" 
+        <img
+          src={cirurgia}
+          alt="Ilustração de cirurgia"
+          className="login-illustration"
         />
       </div>
 

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './UsersSection.css';
+import UploadCard from '../components/UploadCard';
 
   const UserSettingsSection = ({ onBack, onAvatarUpdated }) => {
   const [loading, setLoading] = useState(true);
@@ -45,6 +46,12 @@ import './UsersSection.css';
 
   const handleAvatarSelect = (e) => {
     const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+    setError(null); setSuccess(null);
+  };
+  const handleAvatarFile = (file) => {
     if (!file) return;
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
@@ -114,14 +121,7 @@ import './UsersSection.css';
             <div className="form-group">
               <label>Foto de Perfil</label>
               <div style={{display: 'flex', alignItems: 'center', gap: '12px'}}>
-                <div style={{width:64, height:64, borderRadius:8, overflow:'hidden', background:'#f3f4f6'}}>
-                  {avatarPreview ? (
-                    <img src={avatarPreview} alt="preview" style={{width:'100%', height:'100%', objectFit:'cover'}} />
-                  ) : (
-                    <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100%',color:'#9aa4ad'}}>Sem foto</div>
-                  )}
-                </div>
-                <input type="file" accept="image/*" onChange={handleAvatarSelect} />
+                <UploadCard id="user-avatar-input" preview={avatarPreview} onFileChange={handleAvatarFile} onClear={() => { setAvatarFile(null); setAvatarPreview(null); }} size="small" />
               </div>
             </div>
 

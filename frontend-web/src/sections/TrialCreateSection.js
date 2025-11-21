@@ -3,6 +3,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import resolveImageUrl from '../utils/resolveImageUrl';
 import './QuizCreateSection.css';
+import UploadCard from '../components/UploadCard';
 
 const TrialCreateSection = ({ onBack, onCreated, onCreateQuiz }) => {
   const [name, setName] = useState('');
@@ -95,8 +96,7 @@ const TrialCreateSection = ({ onBack, onCreated, onCreateQuiz }) => {
             <label>Categoria</label>
             <input value={category} onChange={e => setCategory(e.target.value)} />
             <label style={{marginTop:8}}>Imagem (opcional)</label>
-            <input type="file" accept="image/*" onChange={handleImageChange} />
-            {image && <img src={resolveImageUrl(image)} alt="preview" className="preview-small" />}
+            <UploadCard id="trial-image-input" preview={image} onFileChange={f => { if (!f) return; const reader = new FileReader(); reader.onload = () => setImage(reader.result); reader.readAsDataURL(f); }} onClear={() => setImage(null)} size="small" />
           </div>
         </div>
 

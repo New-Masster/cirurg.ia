@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
+import UploadCard from '../components/UploadCard';
 import resolveImageUrl from '../utils/resolveImageUrl';
 
 const CATEGORIES = ['Medicina', 'Odontologia', 'Enfermagem', 'Geral'];
@@ -178,8 +179,7 @@ const QuizCreateSection = ({ onBack }) => {
               </div>
             <div style={{flex:1}}>
               <label>Imagem (opcional)</label>
-              <input type="file" accept="image/*" onChange={handleImageChange} />
-              {image && <img src={resolveImageUrl(image)} alt="preview" className="preview-small" />}
+                <UploadCard id="quiz-image-input" preview={image} onFileChange={f => { if (!f) return; const reader = new FileReader(); reader.onload = () => setImage(reader.result); reader.readAsDataURL(f); }} onClear={() => setImage(null)} size="small" />
             </div>
           </div>
 
@@ -246,8 +246,7 @@ const QuizCreateSection = ({ onBack }) => {
 
                 <div style={{marginTop:10}}>
                   <label>Imagem da questão (opcional)</label>
-                  <input type="file" accept="image/*" style={{width: '97%'}} onChange={e => handleQuestionImage(q.id, e.target.files[0])} />
-                  {q.image && <img src={resolveImageUrl(q.image)} alt="qimg" className="preview-small" />}
+                  <UploadCard id={`qimg-${q.id}`} preview={q.image} onFileChange={file => handleQuestionImage(q.id, file)} onClear={() => updateQuestion(q.id, { image: null })} size="small" />
                 </div>
 
                 <div style={{marginTop:12}}>
@@ -275,7 +274,7 @@ const QuizCreateSection = ({ onBack }) => {
           </div>
 
           <div className="form-actions" style={{marginTop:18, display:'flex', justifyContent:'flex-end', gap:12}}>
-            <button type="submit" className="btn-primary">Salvar Quiz (frontend apenas)</button>
+            <button type="submit" className="btn-primary">Salvar quiz</button>
           </div>
         </form>
       </div>

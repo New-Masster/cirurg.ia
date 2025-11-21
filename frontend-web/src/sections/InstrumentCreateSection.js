@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
+import './InstrumentCreateSection.css';
+import UploadCard from '../components/UploadCard';
 
 const emptyForm = {
   name: '',
@@ -19,6 +21,7 @@ const InstrumentCreateSection = ({ onBack }) => {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
 
   const token = () => localStorage.getItem('userToken');
 
@@ -57,7 +60,7 @@ const InstrumentCreateSection = ({ onBack }) => {
         </div>
       </div>
 
-      <div style={{ padding: 12 }}>
+  <form className="registration-form-quiz instrument-form" onSubmit={e => { e.preventDefault(); handleSave(); }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <label>
             Nome<br/>
@@ -69,10 +72,14 @@ const InstrumentCreateSection = ({ onBack }) => {
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
             Foto (URL ou arquivo)<br/>
-            <input type="file" accept="image/*" onChange={e => setPhotoFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
-            <div style={{ marginTop: 6 }}>
-              <small>ou coloque URL abaixo</small>
-              <input placeholder="URL da foto (opcional)" value={form.photo} onChange={e => setForm(f => ({ ...f, photo: e.target.value }))} />
+            <div style={{display:'flex', alignItems:'center', gap:12}}>
+              <UploadCard id="instrument-photo-input-create" preview={photoPreview || form.photo} onFileChange={file => { setPhotoFile(file); setPhotoPreview(file ? URL.createObjectURL(file) : null); }} onClear={() => { setPhotoFile(null); setPhotoPreview(null); setForm(f => ({ ...f, photo: '' })); }} size="medium" />
+              <div style={{ flex: 1 }}>
+                <div style={{ marginTop: 6 }}>
+                  <small>ou coloque URL abaixo</small>
+                  <input placeholder="URL da foto (opcional)" value={form.photo} onChange={e => setForm(f => ({ ...f, photo: e.target.value }))} />
+                </div>
+              </div>
             </div>
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
@@ -83,13 +90,13 @@ const InstrumentCreateSection = ({ onBack }) => {
             Descrição completa<br/>
             <textarea rows={4} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           </label>
-          <label>
+          <label style={{ gridColumn: '1 / -1' }}>
             Funções principais<br/>
-            <input value={form.main_functions} onChange={e => setForm(f => ({ ...f, main_functions: e.target.value }))} />
+            <textarea rows={2} value={form.main_functions} onChange={e => setForm(f => ({ ...f, main_functions: e.target.value }))} />
           </label>
-          <label>
+          <label style={{ gridColumn: '1 / -1' }}>
             Aplicação<br/>
-            <input value={form.application} onChange={e => setForm(f => ({ ...f, application: e.target.value }))} />
+            <textarea rows={2} value={form.application} onChange={e => setForm(f => ({ ...f, application: e.target.value }))} />
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
             Lâmina e Uso<br/>
@@ -100,12 +107,11 @@ const InstrumentCreateSection = ({ onBack }) => {
             <input value={form.similars} onChange={e => setForm(f => ({ ...f, similars: e.target.value }))} />
           </label>
         </div>
-
-        <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button className="btn" onClick={onBack} disabled={saving}>Cancelar</button>
-          <button className="btn primary" onClick={handleSave} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
+        <div className="form-actions">
+          <button type="button" className="btn-secondary" onClick={onBack} disabled={saving}>Cancelar</button>
+          <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
         </div>
-      </div>
+      </form>
     </div>
   );
 };

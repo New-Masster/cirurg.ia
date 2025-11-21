@@ -3,6 +3,7 @@ import Modal from './Modal';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import resolveImageUrl from '../utils/resolveImageUrl';
+import UploadCard from '../components/UploadCard';
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -51,11 +52,11 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
     return () => { mounted = false; };
   }, [questionId, open]);
 
-  const onSelectPhoto = async (ev) => {
-    const f = ev.target.files && ev.target.files[0];
-    if (!f) return;
-    setPhotoFile(f);
-    const url = URL.createObjectURL(f);
+  const onSelectPhoto = async (f) => {
+    const file = f;
+    if (!file) return;
+    setPhotoFile(file);
+    const url = URL.createObjectURL(file);
     setPhotoUrl(url);
   };
 
@@ -141,10 +142,7 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
         <div>
           <label>Imagem (opcional)</label>
           <div style={{display:'flex',gap:12,alignItems:'center'}}>
-            <div style={{width:84,height:84,borderRadius:8,overflow:'hidden',background:'#fff',border:'1px solid #eee'}}>
-              {photoUrl ? <img src={resolveImageUrl(photoUrl)} alt="preview" style={{width:'100%',height:'100%',objectFit:'cover'}} /> : <div style={{padding:8}}>Sem imagem</div>}
-            </div>
-            <input type="file" accept="image/*" onChange={onSelectPhoto} />
+            <UploadCard id="question-modal-image-input" preview={photoUrl} onFileChange={onSelectPhoto} onClear={() => { setPhotoFile(null); setPhotoUrl(null); }} size="medium" />
           </div>
         </div>
 

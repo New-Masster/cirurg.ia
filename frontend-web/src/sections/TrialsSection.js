@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { FiEdit, FiLink, FiCheckCircle, FiXCircle } from 'react-icons/fi';
+import publicarIcon from '../assets/icons/publicar.svg';
+import arquivarIcon from '../assets/icons/arquivar.svg';
+import detalhesIcon from '../assets/icons/detalhes.svg';
+import estatisticasIcon from '../assets/icons/estatisticas.svg';
+import ativarIcon from '../assets/icons/ativar.svg';
+import desativarIcon from '../assets/icons/desativar.svg';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
 
@@ -112,25 +118,38 @@ const TrialsSection = ({ onCreate, onBack, onView, onViewStats }) => {
                     <td>{t.num_quizzes || t.num_quizzes === 0 ? t.num_quizzes : '—'}</td>
                     <td className="active-cell">
                     <button className="icon-button" onClick={() => handleActivate(t)} title={t.is_active ? 'Ativa — clicar para desativar' : 'Inativa — clicar para ativar'} disabled={loadingTrialIds.has(t.id)}>
-                      {loadingTrialIds.has(t.id) ? <span className="spinner" /> : (t.is_active ? <FiCheckCircle size={18} color="#2ea44f" /> : <FiXCircle size={18} color="#6c757d" />)}
+                      {loadingTrialIds.has(t.id) ? (
+                        <span className="spinner" />
+                      ) : (
+                        <img
+                          src={t.is_active ? ativarIcon : desativarIcon}
+                          alt={t.is_active ? 'Ativa' : 'Inativa'}
+                          title={t.is_active ? 'Ativa' : 'Inativa'}
+                          style={{ width: 18, height: 18 }}
+                        />
+                      )}
                     </button>
                   </td>
                     <td>{t.status || '—'}</td>
                   <td>
-                      <button className="btn-icon" title="Detalhes" onClick={() => onView && onView(t)}>
-                      <FiLink size={16} />
-                    </button>
-                      <button className="btn-icon btn-details" title="Estatísticas" onClick={() => onViewStats && onViewStats(t)} style={{marginLeft:8}}>
-                        Estatísticas
+                      <button className="btn-icon" title="Detalhes" aria-label="Detalhes" onClick={() => onView && onView(t)}>
+                        <img src={detalhesIcon} alt="Detalhes" title="Detalhes" style={{width:18, height:18}} />
+                      </button>
+                      <button className="btn-icon btn-details" title="Estatísticas" aria-label="Estatísticas" onClick={() => onViewStats && onViewStats(t)} style={{marginLeft:8}}>
+                        <img src={estatisticasIcon} alt="Estatísticas" title="Estatísticas" style={{width:18, height:18}} />
                       </button>
                       {t.status !== 'published' && (
-                        <button className="btn-icon" title="Publicar" onClick={() => handlePublish(t)} style={{marginLeft:8}}>Publicar</button>
+                        <button className="btn-icon" title="Publicar" aria-label="Publicar" onClick={() => handlePublish(t)} style={{marginLeft:8}}>
+                          <img src={publicarIcon} alt="Publicar" title="Publicar" style={{width:18, height:18}} />
+                        </button>
                       )}
                       {t.status === 'published' && (
-                        <button className="btn-icon" title="Arquivar" onClick={() => handleArchive(t)} style={{marginLeft:8}}>Arquivar</button>
+                        <button className="btn-icon" title="Arquivar" aria-label="Arquivar" onClick={() => handleArchive(t)} style={{marginLeft:8}}>
+                          <img src={arquivarIcon} alt="Arquivar" title="Arquivar" style={{width:18, height:18}} />
+                        </button>
                       )}
-                      <button className="btn-icon action-spacing" title="Ativar/Desativar" onClick={() => handleActivate(t)}>
-                        <FiEdit size={16} />
+                      <button className="btn-icon action-spacing" title={t.is_active ? 'Desativar' : 'Ativar'} aria-label={t.is_active ? 'Desativar' : 'Ativar'} onClick={() => handleActivate(t)} style={{marginLeft:8}}>
+                        <img src={t.is_active ? desativarIcon : ativarIcon} alt={t.is_active ? 'Desativar' : 'Ativar'} title={t.is_active ? 'Desativar' : 'Ativar'} style={{width:18, height:18}} />
                       </button>
                   </td>
                 </tr>

@@ -1,0 +1,86 @@
+:root{
+  --instrument-preview-size: 180px;
+}
+
+/* Scope styles to this section only */
+.instrument-form {
+  padding: 14px 8px 20px 8px;
+}
+
+/* Use the existing registration form inputs but add specific tweaks */
+.instrument-form label {
+  display: block;
+  font-weight: 700;
+  color: var(--color-primary-500, #0b66a3);
+  margin-bottom: 6px;
+}
+
+.instrument-form input[type="file"] {
+  padding: 6px 4px;
+}
+
+.instrument-form .preview-small,
+.instrument-form .preview-medium {
+  width: var(--instrument-preview-size);
+  height: var(--instrument-preview-size);
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(6,54,86,0.06);
+  border: 1px solid rgba(6,54,86,0.06);
+}
+
+/* Make the grid a little roomier and responsive */
+.instrument-form > div[style] {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .instrument-form > div[style] { grid-template-columns: 1fr; }
+  .instrument-form .preview-small, .instrument-form .preview-medium { width: 100%; max-width: 320px; height: auto; }
+}
+
+/* Tweak textarea visual to match other forms but slightly larger for instrument details */
+.instrument-form textarea {
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #dfeaf6;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(83,152,197,0.03);
+}
+
+/* Align action buttons to the right and keep consistent spacing */
+.instrument-form .form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+/* Make the file + URL area visually separated */
+.instrument-form .file-area {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.instrument-form .file-area .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Light card style for the entire section body (non-destructive) */
+.instrument-form {
+  background: var(--bg-page, #ffffff);
+  border-radius: 12px;
+}
+
+/* Small utility to ensure full-width labels inside grid cells when requested */
+.instrument-form label[style] {
+  width: 100%;
+}

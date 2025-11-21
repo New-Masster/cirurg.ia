@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
+import UploadCard from '../components/UploadCard';
 
 const InstrumentEditSection = ({ instrumentId, onBack }) => {
   const [form, setForm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
 
   const token = () => localStorage.getItem('userToken');
 
@@ -81,10 +83,14 @@ const InstrumentEditSection = ({ instrumentId, onBack }) => {
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
             Foto (URL ou arquivo)<br/>
-            <input type="file" accept="image/*" onChange={e => setPhotoFile(e.target.files && e.target.files[0] ? e.target.files[0] : null)} />
-            <div style={{ marginTop: 6 }}>
-              <small>ou coloque URL abaixo</small>
-              <input placeholder="URL da foto (opcional)" value={form.photo || ''} onChange={e => setForm(f => ({ ...f, photo: e.target.value }))} />
+            <div style={{display:'flex', alignItems:'center', gap:12}}>
+              <UploadCard id="instrument-photo-input-edit" preview={photoPreview || form.photo} onFileChange={file => { setPhotoFile(file); setPhotoPreview(file ? URL.createObjectURL(file) : null); }} onClear={() => { setPhotoFile(null); setPhotoPreview(null); setForm(f => ({ ...f, photo: '' })); }} size="medium" />
+              <div style={{ flex: 1 }}>
+                <div style={{ marginTop: 6 }}>
+                  <small>ou coloque URL abaixo</small>
+                  <input placeholder="URL da foto (opcional)" value={form.photo || ''} onChange={e => setForm(f => ({ ...f, photo: e.target.value }))} />
+                </div>
+              </div>
             </div>
           </label>
           <label style={{ gridColumn: '1 / -1' }}>
