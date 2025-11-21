@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query, Depends, Response, Request
+from fastapi import APIRouter, HTTPException, Query, Depends, Response, Request, UploadFile, File, Form, status
 from fastapi.responses import RedirectResponse
 import logging
 from sqlalchemy.orm import Session
@@ -24,6 +24,174 @@ def _detect_image_mime(data: bytes) -> str:
 router = APIRouter(tags=["Instruments"])
 
 
+@router.post("/instruments", response_model=schemas.InstrumentOut, status_code=status.HTTP_201_CREATED)
+@router.post("/instruments/", response_model=schemas.InstrumentOut, status_code=status.HTTP_201_CREATED)
+async def create_instrument(
+    name: str = Form(...),
+    types: Optional[str] = Form(None),
+    resume: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    application: Optional[str] = Form(None),
+    main_functions: Optional[str] = Form(None),
+    blade_and_usage: Optional[str] = Form(None),
+    similars: Optional[str] = Form(None),
+    photo_file: Optional[UploadFile] = File(None),
+    photo: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    """Cria um novo instrumento. Aceita `photo_file` (upload multipart) ou `photo` como string/URL/path.
+
+    Se `photo_file` for enviado, o backend grava como Large Object no Postgres e armazena o OID no campo `photo`.
+    """
+    try:
+        inst = models.Instrument()
+        inst.name = name
+        inst.types = types
+        inst.resume = resume
+        inst.description = description
+        inst.application = application
+        inst.main_functions = main_functions
+        inst.blade_and_usage = blade_and_usage
+        inst.similars = similars
+
+        # handle uploaded file (Large Object)
+        if photo_file is not None:
+            contents = await photo_file.read()
+            conn = engine.raw_connection()
+            try:
+                lo = conn.lobject(0, mode='wb')
+                lo.write(contents)
+                oid = lo.oid
+                lo.close()
+                conn.commit()
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            inst.photo = str(oid)
+        elif photo:
+            inst.photo = photo
+
+        db.add(inst)
+        db.commit()
+        db.refresh(inst)
+
+        # normalize photo URL for response
+        try:
+            base = str(request.base_url).rstrip('/') if request is not None else ''
+            if inst.photo and str(inst.photo).isdigit():
+                inst.photo = f"{base}/instruments/{inst.id}/photo"
+            elif inst.photo and not (str(inst.photo).startswith('http://') or str(inst.photo).startswith('https://')):
+                inst.photo = f"{base}/{str(inst.photo).lstrip('/')}"
+        except Exception:
+            pass
+
+        return inst
+    except Exception:
+        logging.exception('Erro ao criar instrumento')
+        raise HTTPException(status_code=500, detail='Erro ao criar instrumento')
+
+
+@router.put('/instruments/{instrument_id}', response_model=schemas.InstrumentOut)
+@router.put('/instruments/{instrument_id}/', response_model=schemas.InstrumentOut)
+async def update_instrument(
+    instrument_id: str,
+    name: Optional[str] = Form(None),
+    types: Optional[str] = Form(None),
+    resume: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    application: Optional[str] = Form(None),
+    main_functions: Optional[str] = Form(None),
+    blade_and_usage: Optional[str] = Form(None),
+    similars: Optional[str] = Form(None),
+    photo_file: Optional[UploadFile] = File(None),
+    photo: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    try:
+        inst = db.query(models.Instrument).filter(models.Instrument.id == instrument_id).first()
+        if not inst:
+            raise HTTPException(status_code=404, detail='Instrumento não encontrado')
+
+        # update provided fields
+        if name is not None:
+            inst.name = name
+        if types is not None:
+            inst.types = types
+        if resume is not None:
+            inst.resume = resume
+        if description is not None:
+            inst.description = description
+        if application is not None:
+            inst.application = application
+        if main_functions is not None:
+            inst.main_functions = main_functions
+        if blade_and_usage is not None:
+            inst.blade_and_usage = blade_and_usage
+        if similars is not None:
+            inst.similars = similars
+
+        if photo_file is not None:
+            contents = await photo_file.read()
+            conn = engine.raw_connection()
+            try:
+                lo = conn.lobject(0, mode='wb')
+                lo.write(contents)
+                oid = lo.oid
+                lo.close()
+                conn.commit()
+            finally:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+            inst.photo = str(oid)
+        elif photo is not None:
+            inst.photo = photo
+
+        db.add(inst)
+        db.commit()
+        db.refresh(inst)
+
+        # normalize response photo
+        try:
+            base = str(request.base_url).rstrip('/') if request is not None else ''
+            if inst.photo and str(inst.photo).isdigit():
+                inst.photo = f"{base}/instruments/{inst.id}/photo"
+            elif inst.photo and not (str(inst.photo).startswith('http://') or str(inst.photo).startswith('https://')):
+                inst.photo = f"{base}/{str(inst.photo).lstrip('/')}"
+        except Exception:
+            pass
+
+        return inst
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception('Erro ao atualizar instrumento')
+        raise HTTPException(status_code=500, detail='Erro ao atualizar instrumento')
+
+
+@router.delete('/instruments/{instrument_id}', status_code=status.HTTP_204_NO_CONTENT)
+@router.delete('/instruments/{instrument_id}/', status_code=status.HTTP_204_NO_CONTENT)
+def delete_instrument(instrument_id: str, db: Session = Depends(get_db)):
+    try:
+        inst = db.query(models.Instrument).filter(models.Instrument.id == instrument_id).first()
+        if not inst:
+            raise HTTPException(status_code=404, detail='Instrumento não encontrado')
+        db.delete(inst)
+        db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception('Erro ao excluir instrumento')
+        raise HTTPException(status_code=500, detail='Erro ao excluir instrumento')
+
+
+@router.get("/instruments", response_model=List[schemas.InstrumentWithHistory])
 @router.get("/instruments/", response_model=List[schemas.InstrumentWithHistory])
 def list_instruments(limit_scans: int = 3, db: Session = Depends(get_db), request: Request = None):
     """Lista instrumentos e inclui `recent_scans` (últimos `limit_scans`) relacionados.
@@ -100,6 +268,7 @@ def list_instruments(limit_scans: int = 3, db: Session = Depends(get_db), reques
 
 
 @router.get("/instruments/by-name/{name}", response_model=schemas.InstrumentOut)
+@router.get("/instruments/by-name/{name}/", response_model=schemas.InstrumentOut)
 def get_instrument_by_name(name: str, db: Session = Depends(get_db), request: Request = None):
     # Busca instrumento por nome (case-insensitive, substring)
     try:
@@ -132,6 +301,7 @@ def get_instrument_by_name(name: str, db: Session = Depends(get_db), request: Re
 
 
 @router.get("/instruments/{instrument_id}", response_model=schemas.InstrumentOut)
+@router.get("/instruments/{instrument_id}/", response_model=schemas.InstrumentOut)
 def get_instrument_by_id(instrument_id: str, db: Session = Depends(get_db), request: Request = None):
     """Busca instrumento por ID (UUID/string)."""
     try:

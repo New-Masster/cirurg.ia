@@ -3,6 +3,9 @@ import axios from 'axios';
 import { FiUsers, FiUserCheck, FiBookOpen, FiSettings } from 'react-icons/fi';
 import NotificationsDropdown from '../components/NotificationsDropdown';
 import NotificationsPage from './NotificationsPage';
+import InstrumentsSection from '../sections/InstrumentsSection';
+import InstrumentCreateSection from '../sections/InstrumentCreateSection';
+import InstrumentEditSection from '../sections/InstrumentEditSection';
 import QuizCreateSection from '../sections/QuizCreateSection';
 import QuizzesSection from '../sections/QuizzesSection';
 import QuestionsSection from '../sections/QuestionsSection';
@@ -275,9 +278,9 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
                       ))}
                       <tr>
                         <td colSpan="3" style={{textAlign: 'center', paddingTop: '15px'}}>
-                            <a href="#" onClick={(e) => { e.preventDefault(); goToUserList(); }}>
+                            <button className="btn-link" onClick={goToUserList}>
                                 Ver Lista Completa ({allUsers.length} total)
-                            </a>
+                            </button>
                         </td>
                       </tr>
                     </tbody>
@@ -330,6 +333,21 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       case 'quizzes':
         return (
           <QuizzesSection onCreate={() => changeSection('create-quiz')} onBack={goToUserList} onEdit={goToEditQuiz} />
+        );
+
+      case 'instruments':
+        return (
+          <InstrumentsSection onBack={goToUserList} onCreate={() => changeSection('create-instrument')} onEdit={(inst) => { setSelectedQuiz(inst); changeSection('edit-instrument'); }} />
+        );
+
+      case 'create-instrument':
+        return (
+          <InstrumentCreateSection onBack={() => changeSection('instruments')} />
+        );
+
+      case 'edit-instrument':
+        return (
+          <InstrumentEditSection instrumentId={selectedQuiz ? selectedQuiz.id : null} onBack={() => changeSection('instruments')} />
         );
 
       case 'trials':
@@ -404,6 +422,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
               onClick={() => changeSection('notifications')}
             >
               <span>Solicitações</span>
+            </li>
+            <li 
+              className={activeSection === 'instruments' ? 'active' : ''}
+              onClick={() => changeSection('instruments')}
+            >
+              <span>Instrumentos</span>
             </li>
             <li 
               className={activeSection === 'quizzes' ? 'active' : ''}
