@@ -18,6 +18,7 @@ END$$;
 -- Instruments table
 CREATE TABLE IF NOT EXISTS instruments (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    RBid integer UNIQUE,
     name varchar(255) NOT NULL,
     photo varchar(1024),
     description text,
