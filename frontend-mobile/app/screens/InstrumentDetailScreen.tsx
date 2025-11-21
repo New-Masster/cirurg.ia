@@ -36,7 +36,20 @@ const InstrumentDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const paramResume = params.resume ?? params.instrument_resume ?? null;
 
   const [loading, setLoading] = useState<boolean>(false);
-  const [instrument, setInstrument] = useState<any | null>(null);
+  // Initialize instrument state from navigation params so the screen shows text/image immediately
+  const initialInstrument = Object.keys(params).length > 0 ? {
+    id: paramId,
+    name: paramName,
+    description: paramDescription,
+    photo: paramPhoto,
+    resume: paramResume,
+    main_functions: params.main_functions ?? undefined,
+    types: params.types ?? undefined,
+    application: params.application ?? undefined,
+    blade_and_usage: params.blade_and_usage ?? undefined,
+    similars: params.similars ?? undefined,
+  } : null;
+  const [instrument, setInstrument] = useState<any | null>(initialInstrument);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

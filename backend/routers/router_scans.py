@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 import logging
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -99,7 +99,7 @@ def create_scan(data: schemas.ScanCreate, current_user: schemas.TokenData = Depe
 
 
 @router.get("/scans/", response_model=List[schemas.ScanOut], summary="Listar scans do usuário autenticado")
-def list_scans(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_scans(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None):
     logger.info(f"list_scans called by {getattr(current_user,'email',None)}")
     try:
         db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
@@ -141,7 +141,25 @@ def list_scans(current_user: schemas.TokenData = Depends(get_current_user), db: 
                                     item['instrument_id'] = inst.id
                                     item['instrument_name'] = inst.name
                                     item['instrument_resume'] = inst.resume or inst.description
-                                    item['instrument_photo'] = inst.photo
+                                    # Build an absolute URL to serve the photo. If the DB stores an OID (numeric),
+                                    # our `/instruments/{id}/photo` endpoint will stream the large object.
+                                    try:
+                                        photo_val = inst.photo
+                                        if photo_val is None:
+                                            item['instrument_photo'] = None
+                                        else:
+                                            pv = str(photo_val)
+                                            # if numeric, point to our photo endpoint which reads LO
+                                            if pv.isdigit():
+                                                base = str(request.base_url).rstrip('/') if request is not None else ''
+                                                item['instrument_photo'] = f"{base}/instruments/{inst.id}/photo"
+                                            elif pv.startswith('http://') or pv.startswith('https://'):
+                                                item['instrument_photo'] = pv
+                                            else:
+                                                base = str(request.base_url).rstrip('/') if request is not None else ''
+                                                item['instrument_photo'] = f"{base}/{pv.lstrip('/')}"
+                                    except Exception:
+                                        item['instrument_photo'] = None
                                     logger.debug(f"Matched instrument for label '{lbl}' -> {inst.name} (id={inst.id})")
                                 else:
                                     logger.debug(f"No instrument match for label '{lbl}'")

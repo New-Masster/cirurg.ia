@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -11,8 +11,10 @@ import {
   Dimensions,
   Platform,
   TouchableWithoutFeedback,
- Modal } from 'react-native';
+  Modal,
+  ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import API from '@/config/api';
 
 import { BlurView } from 'expo-blur';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -58,6 +60,9 @@ type InstrumentsScreenProps = StackScreenProps<RootStackParamList, 'Instruments'
 const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => {
   const setToken = useAuthStore((state: AuthState) => state.setToken);
   const [showFilter, setShowFilter] = useState(false);
+  const [instruments, setInstruments] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
   const setUser = useAuthStore((s: any) => s.setUser);
   const handleLogout = async () => {
@@ -69,6 +74,27 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
       console.error("Failed to clear user data", e);
     }
   };
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const resp = await fetch(`${API}/instruments`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (mounted) setInstruments(Array.isArray(data) ? data : []);
+      } catch (e: any) {
+        console.warn('Failed to load instruments', e);
+        if (mounted) setError(e.message || 'Erro ao carregar instrumentos');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => { mounted = false };
+  }, []);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -103,94 +129,85 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
           </View>
         </View>
 
-        {/* Lista de Instrumentos */}
+        {/* Lista de Instrumentos (carregada da API) */}
         <View style={styles.instrumentsContainer}>
-          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentDetail', { name: 'Tesoura Metzenbaum' })}>
-            <View style={styles.instrumentContent}>
-                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
+          {loading ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#5FBDFF" />
             </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
+          ) : error ? (
+            <View style={{ paddingVertical: 20 }}>
+              <Text style={{ color: '#B00020', textAlign: 'center' }}>{error}</Text>
+            </View>
+          ) : (
+            instruments.map((inst) => {
+              const id = inst.id ?? inst.instrument_id ?? inst._id ?? null;
+              const title = inst.name ?? inst.title ?? 'Instrumento';
+              const resume = inst.resume ?? inst.instrument_resume ?? inst.description ?? '';
+              // photo may be absolute URL or an API photo endpoint; prefer the instrument.photo field
+              const photoUri = inst.photo ?? inst.instrument_photo ?? (id ? `${API}/instruments/${id}/photo` : null);
+              const recent = Array.isArray(inst.recent_scans) ? inst.recent_scans : [];
 
-          <TouchableOpacity style={styles.instrumentCard} onPress={() => navigation.navigate('InstrumentNotFound')}>
-            <View style={styles.instrumentContent}>
-                <Image source={tesouraMetzenbaumImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Tesoura Metzenbaum</Text>
-                <Text style={styles.instrumentDescription}>Tesoura mais delicada, usada para dissecção e corte de tecidos moles e delicados.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
+              return (
+                <TouchableOpacity
+                  key={id ?? title}
+                  style={styles.instrumentCard}
+                  onPress={() => {
+                    // Mirror HomeScreen behavior for history items:
+                    // - if we have an id, navigate with id (detail screen will fetch fresh data)
+                    // - else if we have a name, navigate by name + description
+                    // - otherwise show InstrumentNotFound with the image
+                    // collect extra fields to pass to detail so it can render immediately
+                    const paramsToPass: any = {
+                      id: id ? String(id) : undefined,
+                      name: title || undefined,
+                      description: resume || undefined,
+                      resume: inst.resume ?? inst.instrument_resume ?? inst.description ?? undefined,
+                      photo: photoUri ?? undefined,
+                      main_functions: inst.main_functions ?? undefined,
+                      types: inst.types ?? undefined,
+                      application: inst.application ?? undefined,
+                      blade_and_usage: inst.blade_and_usage ?? undefined,
+                      similars: inst.similars ?? undefined,
+                    };
 
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-                <Image source={pinçaCrileImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça Crile</Text>
-                <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
+                    if (id) {
+                      navigation.navigate('InstrumentDetail', paramsToPass);
+                      return;
+                    }
+                    if (title) {
+                      navigation.navigate('InstrumentDetail', paramsToPass);
+                      return;
+                    }
+                    navigation.navigate('InstrumentNotFound', { imageUri: photoUri ?? undefined });
+                  }}
+                >
+                  <View style={styles.instrumentContent}>
+                    <Image source={photoUri ? { uri: photoUri } : tesouraMetzenbaumImg} style={styles.instrumentImage} />
+                    <View style={styles.instrumentInfo}>
+                      <Text style={styles.instrumentTitle}>{title}</Text>
+                      <Text numberOfLines={2} style={styles.instrumentDescription}>{resume}</Text>
+                    </View>
+                  </View>
 
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-              <Image source={pinçaCrileImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça Crile</Text>
-                <Text style={styles.instrumentDescription}>Pinça de tamanho médio, usada para pinçar vasos de médio calibre. Possui ranhuras em toda a sua extensão.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
+                  {/* Recent scans thumbnails */}
+                  {recent.length > 0 && (
+                    <View style={styles.thumbnailsRow}>
+                      {recent.slice(0,3).map((scan: any) => (
+                        <Image
+                          key={scan.id ?? scan.scan_id ?? scan.created_at}
+                          source={scan.instrument_photo ? { uri: scan.instrument_photo } : (scan.photo ? { uri: scan.photo } : tesouraMetzenbaumImg)}
+                          style={styles.thumbnailImage}
+                        />
+                      ))}
+                    </View>
+                  )}
 
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-                <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
-                <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-              <Image source={pinçaBackhausImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça Backhaus</Text>
-                <Text style={styles.instrumentDescription}>Pinça linha usada para fixar campos cirúrgicos estéreis. Também chamada de pinça de campo.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-                <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
-                <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
-              </View>
-            </View>
-            <View style={styles.instrumentDivider} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.instrumentCard}>
-            <View style={styles.instrumentContent}>
-              <Image source={pinçaAnatomicaImg} style={styles.instrumentImage} />
-              <View style={styles.instrumentInfo}>
-                <Text style={styles.instrumentTitle}>Pinça anatômica</Text>
-                <Text style={styles.instrumentDescription}>Usada para manusear tecidos delicados sem traumatismo, auxiliar na exposição e na sutura. Não tem dentes.</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
+                  <View style={styles.instrumentDivider} />
+                </TouchableOpacity>
+              );
+            })
+          )}
         </View>
 
         {/* Botão temporário de logout - removeremos depois */}
@@ -379,6 +396,19 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgb(60, 60, 67)',
     width: '100%',
     opacity: 0.1,
+  },
+  thumbnailsRow: {
+    flexDirection: 'row',
+    marginTop: 8,
+    paddingHorizontal: 0,
+    gap: 8,
+  },
+  thumbnailImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
   },
   bottomNav: {
     flexDirection: 'row',

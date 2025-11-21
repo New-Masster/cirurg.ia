@@ -260,7 +260,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         const resp = await fetch(`${API}/scans/`, { headers, signal });
         if (!resp.ok) {
           console.warn('Failed to load scans', resp.status);
-          if (mounted) setScans([]);
+          if (mounted) {
+            try { setScansError && setScansError('Falha ao carregar histórico'); } catch (_) {}
+          }
           return;
         }
         const items = await resp.json();
@@ -268,8 +270,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       } catch (e) {
         console.error('Error loading scans', e);
         if (mounted) {
-          setScans([]);
-          // store a short message for the UI if desired
+          // Preserve previous scans on transient errors; just record an error message
           try { setScansError && setScansError('Falha ao carregar histórico'); } catch (_) {}
         }
       } finally {
@@ -486,25 +487,30 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                         key={String(it.id)}
                         style={styles.historyCard}
                         onPress={() => {
-                          // Se tivermos um instrument_id, navegar e permitir que a tela detalhe busque do backend
+                          // Build params similarly to InstrumentsScreen so InstrumentDetail
+                          // can render passed fields immediately while optionally fetching by id.
+                          const paramsToPass: any = {
+                            id: it.instrument_id ? String(it.instrument_id) : undefined,
+                            name: it.instrument_name ?? it.result_label ?? undefined,
+                            description: it.instrument_resume ?? it.instrument_description ?? undefined,
+                            resume: it.instrument_resume ?? undefined,
+                            photo: it.instrument_photo ?? it.photo ?? undefined,
+                            main_functions: it.main_functions ?? undefined,
+                            types: it.types ?? undefined,
+                            application: it.application ?? undefined,
+                            blade_and_usage: it.blade_and_usage ?? undefined,
+                            similars: it.similars ?? undefined,
+                          };
+
                           if (it.instrument_id) {
-                            navigation.navigate('InstrumentDetail', {
-                              id: String(it.instrument_id),
-                              name: it.instrument_name || undefined,
-                              description: it.instrument_resume || undefined,
-                            });
+                            navigation.navigate('InstrumentDetail', paramsToPass);
                             return;
                           }
-                          // Se não houver id mas houver nome, passar nome/descrição
                           if (it.instrument_name) {
-                            navigation.navigate('InstrumentDetail', {
-                              name: it.instrument_name,
-                              description: it.instrument_resume || it.instrument_description || undefined,
-                            });
+                            navigation.navigate('InstrumentDetail', paramsToPass);
                             return;
                           }
-                          // Senão, mostrar a tela de "não encontrado" (padrão)
-                          navigation.navigate('InstrumentNotFound', { imageUri: it.photo || undefined });
+                          navigation.navigate('InstrumentNotFound', { imageUri: paramsToPass.photo ?? undefined });
                         }}
                       >
                         <View style={styles.historyContent}>

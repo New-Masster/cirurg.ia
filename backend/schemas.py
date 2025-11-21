@@ -251,3 +251,31 @@ class ScanOut(BaseModel):
             from_attributes = True
         except Exception:
             pass
+
+
+# Brief scan used inside instrument listing to reduce payload
+class ScanBrief(BaseModel):
+    id: UUID
+    photo: Optional[str] = None
+    result_label: Optional[str] = None
+    result_confidence: Optional[float] = None
+    created_at: Optional[datetime.datetime] = None
+    instrument_photo: Optional[str] = None
+
+    class Config:
+        orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
+
+
+class InstrumentWithHistory(InstrumentOut):
+    recent_scans: Optional[List[ScanBrief]] = None
+
+    class Config:
+        orm_mode = True
+        try:
+            from_attributes = True
+        except Exception:
+            pass
