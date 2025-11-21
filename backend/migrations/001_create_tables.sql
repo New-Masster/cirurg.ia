@@ -166,6 +166,17 @@ CREATE TABLE IF NOT EXISTS notifications (
     payload TEXT
 );
 
+-- 11) User statistics (one row per user)
+CREATE TABLE IF NOT EXISTS user_statistics (
+    user_id INTEGER PRIMARY KEY,
+    time_active_ms BIGINT NOT NULL DEFAULT 0,
+    questions_answered INTEGER NOT NULL DEFAULT 0,
+    cumulative_points NUMERIC NOT NULL DEFAULT 0,
+    quizzes_answered INTEGER NOT NULL DEFAULT 0,
+    trials_answered INTEGER NOT NULL DEFAULT 0,
+    updated_at timestamptz DEFAULT now()
+);
+
 -- Add foreign keys and constraints idempotently
 DO $$
 BEGIN
@@ -238,6 +249,9 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uq_trial_display_order') THEN
         ALTER TABLE trial_quizzes ADD CONSTRAINT uq_trial_display_order UNIQUE (trial_id, display_order);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_user_statistics_user') THEN
+        ALTER TABLE user_statistics ADD CONSTRAINT fk_user_statistics_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
     END IF;
 END$$;
 

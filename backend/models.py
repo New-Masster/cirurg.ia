@@ -10,7 +10,7 @@ import enum
 import datetime
 from sqlalchemy import (
     Column, Integer, String, Enum, DateTime, ForeignKey, Boolean, Text, BigInteger,
-    Float,
+    Float, Numeric,
     CheckConstraint, UniqueConstraint, Index, text as sa_text
 )
 from sqlalchemy import func
@@ -71,6 +71,8 @@ class User(Base):
     questions_created = relationship("Question", back_populates="creator", foreign_keys="Question.created_by")
     answers_created = relationship("Answer", back_populates="creator", foreign_keys="Answer.created_by")
     attempts = relationship("QuizAttempt", back_populates="user", foreign_keys="QuizAttempt.user_id")
+    # one-to-one statistics row per user
+    statistics = relationship("UserStatistics", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
 
 class Notification(Base):
@@ -86,6 +88,22 @@ class Notification(Base):
     completed_by = Column(String, nullable=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
     payload = Column(Text, nullable=True)
+
+
+class UserStatistics(Base):
+    __tablename__ = "user_statistics"
+
+    # one-to-one row per user (user.id is Integer in current schema)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # accumulated active time in milliseconds
+    time_active_ms = Column(BigInteger, nullable=False, default=0)
+    questions_answered = Column(Integer, nullable=False, default=0)
+    cumulative_points = Column(Numeric, nullable=False, default=0)
+    quizzes_answered = Column(Integer, nullable=False, default=0)
+    trials_answered = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", back_populates="statistics", lazy="joined")
 
 
 # -----------------------------

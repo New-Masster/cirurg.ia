@@ -8,6 +8,8 @@ import {
   Dimensions,
   Alert,
   Image,
+  Modal,
+  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -38,6 +40,9 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
   const cameraRef = useRef<CameraView>(null);
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const token = useAuthStore((s) => s.token);
+  // Modal for showing successful inference result
+  const [resultModalVisible, setResultModalVisible] = useState<boolean>(false);
+  const [resultData, setResultData] = useState<any | null>(null);
 
   const takePicture = async () => {
     if (!cameraReady) {
@@ -177,9 +182,16 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         console.warn('Erro ao tentar salvar histórico do scan:', e);
       }
 
-      Alert.alert('Resultado da Análise', `Instrumento: ${best}\nConfiança: ${conf}`, [
-        { text: 'OK', onPress: () => navigation.navigate('Home') },
-      ]);
+      // Show result modal instead of system alert
+      const classId = data?.class_id ?? data?.best_class_id ?? null;
+      setResultData({
+        best_label: best,
+        best_confidence: confNum,
+        class_id: classId,
+        statistics: data,
+        imageUri,
+      });
+      setResultModalVisible(true);
     } catch (error: any) {
       console.error('Erro ao enviar imagem para inferência:', error);
       const message = error?.message || 'Falha ao comunicar com o servidor.';
@@ -257,6 +269,58 @@ const CameraSearchScreen: React.FC<CameraSearchScreenProps> = ({ navigation }) =
         <View style={styles.imagePreviewContainer}>
           <Image source={{ uri: imageUri }} style={styles.imagePreview} />
         </View>
+
+        {/* Resultado da análise (modal) */}
+        <Modal
+          visible={resultModalVisible}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setResultModalVisible(false)}
+        >
+          <Pressable style={styles.modalOverlay} onPress={() => setResultModalVisible(false)}>
+            <View />
+          </Pressable>
+          <View style={styles.modalContainer}>
+            <Text style={styles.modalTitle}>Resultado da Análise</Text>
+            <Text style={styles.modalLabel}>Instrumento</Text>
+            <Text style={styles.modalText}>{resultData?.best_label ?? '—'}</Text>
+            <Text style={[styles.modalLabel, { marginTop: 12 }]}>Confiança</Text>
+            <Text style={styles.modalText}>{typeof resultData?.best_confidence === 'number' ? (resultData.best_confidence * 100).toFixed(1) + '%' : 'N/A'}</Text>
+            {resultData?.imageUri ? (
+              <Image source={{ uri: resultData.imageUri }} style={styles.modalImage} />
+            ) : null}
+
+            <View style={styles.modalButtonsRow}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonSecondary]}
+                onPress={() => {
+                  setResultModalVisible(false);
+                  setResultData(null);
+                  retakePicture();
+                }}
+              >
+                <Text style={styles.modalButtonText}>Nova análise</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonPrimary]}
+                onPress={() => {
+                  // Navigate to details screen. Pass RB id as `id` and also name so details can show immediately.
+                  const classId = resultData?.class_id ?? null;
+                  setResultModalVisible(false);
+                  navigation.navigate('InstrumentDetail', {
+                    id: classId ?? undefined,
+                    name: resultData?.best_label ?? undefined,
+                    photo: resultData?.imageUri ?? undefined,
+                    rb_id: classId ?? undefined,
+                  } as any);
+                }}
+              >
+                <Text style={[styles.modalButtonText, { color: 'white' }]}>Mais detalhes</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
         {/* Botões de ação */}
         <View style={styles.actionButtonsContainer}>
@@ -638,6 +702,35 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: 'Poppins',
   },
+  // Modal styles for inference result
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContainer: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    top: '25%',
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 18,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: 'rgb(34,34,34)', marginBottom: 6 },
+  modalLabel: { fontSize: 12, color: 'rgb(100,100,100)', fontWeight: '600' },
+  modalText: { fontSize: 16, color: 'rgb(34,34,34)', marginTop: 4, textAlign: 'center' },
+  modalImage: { width: 180, height: 120, borderRadius: 8, marginTop: 12, resizeMode: 'cover' },
+  modalButtonsRow: { flexDirection: 'row', marginTop: 16, gap: 12 },
+  modalButton: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, minWidth: 120, alignItems: 'center' },
+  modalButtonPrimary: { backgroundColor: 'rgb(95,189,255)' },
+  modalButtonSecondary: { backgroundColor: 'rgba(0,0,0,0.06)' },
+  modalButtonText: { color: 'rgb(34,34,34)', fontWeight: '700' },
 });
 
 export default CameraSearchScreen;
