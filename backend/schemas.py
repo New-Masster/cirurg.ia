@@ -17,12 +17,7 @@ class UserStatistics(BaseModel):
     trials_answered: Optional[int] = None
     updated_at: Optional[datetime.datetime] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 # Schema base para a representação de um usuário.
@@ -61,13 +56,7 @@ class User(UserBase):
 
     # Configuração necessária para que o Pydantic possa ler
     # dados de um objeto do SQLAlchemy (ORM).
-    class Config:
-        orm_mode = True
-        # pydantic v2 renamed `orm_mode` to `from_attributes`; include both for compat
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 # Schema de entrada para a requisição de login.
 # Define os campos esperados (email e senha) para autenticação.
@@ -92,12 +81,7 @@ class UserPublic(BaseModel):
     avatar: Optional[str] = None
     statistics: Optional["UserStatistics"] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 class TokenWithUser(BaseModel):
@@ -159,12 +143,7 @@ class Trial(BaseModel):
     created_at: Optional[str] = None
     quizzes: Optional[List[int]] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 
@@ -175,12 +154,7 @@ class QuizListItem(BaseModel):
     category: Optional[str] = None
     num_questions: Optional[int] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 class TrialDetail(Trial):
@@ -227,12 +201,7 @@ class InstrumentOut(BaseModel):
     similars: Optional[str] = None
     created_at: Optional[datetime.datetime] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 # -----------------------------
@@ -266,12 +235,7 @@ class ScanOut(BaseModel):
     instrument_resume: Optional[str] = None
     instrument_photo: Optional[str] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 # Brief scan used inside instrument listing to reduce payload
@@ -283,20 +247,9 @@ class ScanBrief(BaseModel):
     created_at: Optional[datetime.datetime] = None
     instrument_photo: Optional[str] = None
 
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}
 
 
 class InstrumentWithHistory(InstrumentOut):
     recent_scans: Optional[List[ScanBrief]] = None
-
-    class Config:
-        orm_mode = True
-        try:
-            from_attributes = True
-        except Exception:
-            pass
+    model_config = {"from_attributes": True}

@@ -5,11 +5,12 @@ import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 const banner = require('../../assets/images/Frame 1171.png'); // usar mesma imagem do QuizStartScreen
+const logoPlaceholder = require('../../assets/images/Logo.png');
 const returnIcon = require('../../assets/images/Return.png');
 const heartIcon = require('../../assets/images/Badges Favorite Search.png');
-const usersIcon = require('../../assets/images/users 1.png');
+// usersIcon removed per UI request
 const playIcon = require('../../assets/images/play button.png');
-const certIcon = require('../../assets/images/certificate.png');
+// certIcon removed per UI request
 
 const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   const insets = useSafeAreaInsets();
@@ -54,12 +55,29 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
         if (resp.ok) {
           const data = await resp.json();
           // normalize backend fields to match UI expectations
+          const rawBanner = data.image ?? data.banner ?? null;
+          const resolvedBanner = (() => {
+            if (!rawBanner) return null;
+            if (typeof rawBanner === 'number') return rawBanner; // local asset
+            if (typeof rawBanner === 'string') {
+              if (rawBanner.startsWith('http') || rawBanner.startsWith('data:')) return rawBanner;
+              // prefix with API host if backend returns a relative path like '/static/...'
+              try {
+                const host = API.toString ? API.toString() : String(API);
+                return host.replace(/\/$/, '') + (rawBanner.startsWith('/') ? rawBanner : '/' + rawBanner);
+              } catch (e) {
+                return rawBanner;
+              }
+            }
+            return null;
+          })();
+
           const normalized = {
             id: data.id,
             title: data.name ?? data.title,
             summary: data.resume ?? data.summary,
             category: data.category,
-            banner: data.image ?? data.banner,
+            banner: resolvedBanner,
             students: data.num_students ?? data.students ?? 0,
             quizzes: (data.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
             status: data.status ?? (data.is_active ? 'Ativa' : 'Não iniciada')
@@ -75,12 +93,28 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
             if (!mounted) return;
             if (pubResp.ok) {
               const pdata = await pubResp.json();
+              const rawBanner = pdata.image ?? pdata.banner ?? null;
+              const resolvedBanner = (() => {
+                if (!rawBanner) return null;
+                if (typeof rawBanner === 'number') return rawBanner;
+                if (typeof rawBanner === 'string') {
+                  if (rawBanner.startsWith('http') || rawBanner.startsWith('data:')) return rawBanner;
+                  try {
+                    const host = API.toString ? API.toString() : String(API);
+                    return host.replace(/\/$/, '') + (rawBanner.startsWith('/') ? rawBanner : '/' + rawBanner);
+                  } catch (e) {
+                    return rawBanner;
+                  }
+                }
+                return null;
+              })();
+
               const normalized = {
                 id: pdata.id,
                 title: pdata.name ?? pdata.title,
                 summary: pdata.resume ?? pdata.summary,
                 category: pdata.category,
-                banner: pdata.image ?? pdata.banner,
+                banner: resolvedBanner,
                 students: pdata.num_students ?? pdata.students ?? 0,
                 quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
                 status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
@@ -209,25 +243,25 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
             <Text style={[styles.trackSubtitle, { marginBottom: 8 }]}>{trail.summary}</Text>
             <Text style={styles.trackSubtitle}>Conteúdo de <Text style={styles.hemoText}>{trail.category}</Text></Text>
 
-            <Image source={typeof trail.banner === 'number' ? trail.banner : { uri: trail.banner }} style={styles.banner} />
-
-            <View style={styles.statsRow}>
-              <View style={styles.statRowItem}>
-                <Image source={usersIcon} style={styles.statIcon} />
-                <Text style={styles.statText}><Text style={styles.statNumber}>{trail.students ?? 0}</Text> Alunos</Text>
+            {trail.banner ? (
+              typeof trail.banner === 'number' ? (
+                <Image source={trail.banner} style={styles.banner} />
+              ) : (
+                <Image source={{ uri: trail.banner }} style={styles.banner} />
+              )
+            ) : (
+              <View style={[styles.bannerContainer, styles.bannerPlaceholder]}>
+                <Image source={logoPlaceholder} style={styles.placeholderLogo} resizeMode="contain" />
               </View>
+            )}
 
+            <View style={[styles.statsRow, { justifyContent: 'center' }]}>
               <View style={styles.statRowItemCenter}>
                 <View style={styles.statRowItemCenterInner}>
                   <Image source={playIcon} style={styles.statIcon} />
                   <Text style={styles.statText}><Text style={styles.statNumber}>{trail.quizzes?.length ?? 0}</Text> Quizzes</Text>
                 </View>
                 <View style={styles.activeUnderline} />
-              </View>
-
-              <View style={styles.statRowItem}>
-                <Image source={certIcon} style={styles.statIcon} />
-                <Text style={styles.statText}>{trail.status ?? 'Não iniciado'}</Text>
               </View>
             </View>
           </View>
@@ -479,7 +513,10 @@ const styles = StyleSheet.create({
   trackTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
   trackSubtitle: { color: 'rgb(88, 100, 112)', marginBottom: 12 },
   hemoText: { fontWeight: '700', fontSize: 14, lineHeight: 24, color: '#7B66FF' },
+  bannerContainer: { width: '100%', height: 140, borderRadius: 12, overflow: 'hidden', backgroundColor: '#ccc' },
   banner: { width: '100%', height: 140, borderRadius: 12, resizeMode: 'cover', backgroundColor: '#ccc' },
+  bannerPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgb(244,241,255)' },
+  placeholderLogo: { width: 140, height: 140 },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 8 },
   statRowItem: { flexDirection: 'row', alignItems: 'center' },
   statIcon: { width: 18, height: 18, tintColor: 'rgb(95,189,255)', resizeMode: 'contain' },
