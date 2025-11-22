@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Modal from './Modal';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
-import resolveImageUrl from '../utils/resolveImageUrl';
+// resolveImageUrl not used here
 import UploadCard from '../components/UploadCard';
 
 function fileToDataUrl(file) {

@@ -3,7 +3,6 @@ import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
 import UploadCard from '../components/UploadCard';
-import resolveImageUrl from '../utils/resolveImageUrl';
 
 const CATEGORIES = ['Medicina', 'Odontologia', 'Enfermagem', 'Geral'];
 const NEW_CATEGORY_LABEL = 'Nova categoria';
@@ -19,7 +18,6 @@ const QuizCreateSection = ({ onBack }) => {
   const [image, setImage] = useState(null);
   const [questions, setQuestions] = useState([emptyQuestion()]);
   const [categories, setCategories] = useState(CATEGORIES);
-  const [loadingCategories, setLoadingCategories] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -45,13 +43,7 @@ const QuizCreateSection = ({ onBack }) => {
     return () => { mounted = false; clearTimeout(tid); };
   }, [searchQuery]);
 
-  const handleImageChange = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => setImage(reader.result);
-    reader.readAsDataURL(f);
-  };
+  
 
   const addQuestion = () => setQuestions(qs => [...qs, emptyQuestion()]);
   const removeQuestion = (id) => setQuestions(qs => qs.filter(q => q.id !== id));
@@ -111,7 +103,6 @@ const QuizCreateSection = ({ onBack }) => {
   useEffect(() => {
     let mounted = true;
     const fetchCategories = async () => {
-      setLoadingCategories(true);
       try {
         const token = localStorage.getItem('userToken');
         const res = await axios.get(`${API_BASE_URL}/categories/`, { headers: { Authorization: `Bearer ${token}` } });
@@ -127,7 +118,7 @@ const QuizCreateSection = ({ onBack }) => {
         console.error('Erro ao buscar categorias:', err.response ? err.response.data : err.message);
         setCategories(CATEGORIES);
       } finally {
-        if (mounted) setLoadingCategories(false);
+        // previously we toggled loading state here; removed unused loading state
       }
     };
     fetchCategories();

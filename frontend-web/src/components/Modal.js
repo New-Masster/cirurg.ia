@@ -29,7 +29,7 @@ const Modal = ({ isOpen, open, onClose, children, title }) => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prev;
     };
-  }, [visible]);
+  }, [visible, onClose]);
 
   if (!visible) return null;
 

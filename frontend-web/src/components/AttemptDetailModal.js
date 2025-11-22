@@ -28,7 +28,7 @@ const AttemptDetailModal = ({ attemptId, isOpen, onClose, isTrial }) => {
       }
     };
     fetchAttempt();
-  }, [attemptId, isOpen]);
+  }, [attemptId, isOpen, isTrial]);
 
   return (
     <Modal isOpen={Boolean(isOpen)} onClose={onClose} title={`Tentativa ${attemptId}`}>

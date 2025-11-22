@@ -60,13 +60,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.sectionBlock}>
-          <Text style={styles.sectionHeader}>Preferências</Text>
-          <TouchableOpacity style={styles.listItem}>
-            <Text style={styles.listItemText}>Áreas de interesse</Text>
-            <Text style={styles.listItemChevron}>›</Text>
-          </TouchableOpacity>
-        </View>
+        
 
         <View style={styles.sectionBlock}>
           <Text style={styles.sectionHeader}>Segurança e privacidade</Text>

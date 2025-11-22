@@ -210,13 +210,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
           )}
         </View>
 
-        {/* Botão temporário de logout - removeremos depois */}
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-        >
-          <Text style={styles.logoutButtonText}>Sair (Temporário)</Text>
-        </TouchableOpacity>
+        
       </ScrollView>
 
       {/* Bottom Navigation */}
@@ -240,6 +234,15 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
           </TouchableWithoutFeedback>
         </BlurView>
       </Modal>
+        <View style={styles.bottomActions}>
+          <TouchableOpacity
+            style={styles.logoutButton}
+            onPress={handleLogout}
+          >
+            <Text style={styles.logoutButtonText}>Sair</Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.bottomNav}>
         <TouchableOpacity 
           style={styles.navItem}
@@ -419,6 +422,13 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgb(95, 189, 255)',
     marginTop: 'auto',
     gap: 46,
+  },
+
+  bottomActions: {
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'ios' ? 12 : 8,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
   },
   navItem: {
     padding: 8,

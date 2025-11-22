@@ -43,6 +43,45 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
     if (!id) return;
 
     let mounted = true;
+
+    // If caller passed trialQuizzes (from starting a trial), show placeholders immediately
+    const paramQuizzesInit = route?.params?.trialQuizzes ?? null;
+    if (paramQuizzesInit && Array.isArray(paramQuizzesInit) && paramQuizzesInit.length > 0) {
+      const navTrail = route?.params?.trail ?? {};
+      const placeholders = paramQuizzesInit.map((tq: any) => {
+        const qid = tq.id ?? tq.quiz_id ?? null;
+        return { id: qid, title: `Quiz ${qid}`, difficulty: 'Fácil', questions: tq.num_questions ?? 0, completed: 0 };
+      }).filter((x: any) => x != null);
+      const prefilled = {
+        id: id,
+        title: navTrail.name ?? navTrail.title ?? initialTrail.title,
+        summary: navTrail.resume ?? navTrail.summary ?? initialTrail.summary,
+        category: navTrail.category ?? initialTrail.category,
+        banner: navTrail.image ?? navTrail.banner ?? initialTrail.banner,
+        students: navTrail.num_students ?? navTrail.students ?? 0,
+        quizzes: placeholders,
+        status: navTrail.status ?? initialTrail.status
+      };
+      setRemoteTrail(prefilled);
+      // enrich placeholders in background
+      (async () => {
+        try {
+          const enriched = await Promise.all(placeholders.map(async (p: any) => {
+            if (!p.id) return p;
+            try {
+              const r = await fetch(`${API}/public/quizzes/${p.id}`);
+              if (r.ok) {
+                const jd = await r.json();
+                return { id: jd.id, title: jd.title, difficulty: 'Fácil', questions: Array.isArray(jd.questions) ? jd.questions.length : (jd.num_questions ?? 0), completed: 0 };
+              }
+            } catch (e) { /* ignore */ }
+            return p;
+          }));
+          if (mounted) setRemoteTrail((prev: any) => ({ ...(prev || {}), quizzes: enriched }));
+        } catch (e) { /* ignore */ }
+      })();
+    }
+
     const fetchTrail = async () => {
       setLoading(true);
       try {
@@ -66,31 +105,8 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           };
           setRemoteTrail(normalized);
         } else {
-          // If admin route failed (for example 401/403), try the public endpoint as a fallback
-          try {
-            const pubUrl = `${API}/public/trials/${id}`;
-            const pubResp = await fetch(pubUrl, { method: 'GET', headers: { 'Accept': 'application/json' } });
-            if (!mounted) return;
-            if (pubResp.ok) {
-              const pdata = await pubResp.json();
-              const normalized = {
-                id: pdata.id,
-                title: pdata.name ?? pdata.title,
-                summary: pdata.resume ?? pdata.summary,
-                category: pdata.category,
-                banner: pdata.image ?? pdata.banner,
-                students: pdata.num_students ?? pdata.students ?? 0,
-                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
-                status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
-              };
-              setRemoteTrail(normalized);
-            } else {
-              // fallback to provided data
-              setRemoteTrail(null);
-            }
-          } catch (e) {
-            setRemoteTrail(null);
-          }
+          // unauthorized or not found: silently fallback to provided data
+          setRemoteTrail(null);
         }
       } catch (e) {
         setRemoteTrail(null);
