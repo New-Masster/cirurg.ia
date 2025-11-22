@@ -6,7 +6,16 @@ from fastapi import FastAPI
 from .database import engine
 from . import models
 # Importa os roteadores do novo diretório `routers`
-from .routers import router_auth, router_users, router_notifications, router_quiz, router_trials, router_infer, router_scans, router_instruments
+from .routers import (
+    router_auth,
+    router_users,
+    router_notifications,
+    router_quiz,
+    router_trials,
+    router_infer,
+    router_scans,
+    router_instruments,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
