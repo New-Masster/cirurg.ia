@@ -35,6 +35,9 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const QuizScreen: React.FC<Props> = ({ navigation }) => {
   const [showFilter, setShowFilter] = useState(false);
   const [activeTab, setActiveTab] = useState<'quizzes' | 'tracks'>('quizzes');
+  const [searchText, setSearchText] = useState<string>('');
+  const [filteredQuizzes, setFilteredQuizzes] = useState<any[]>([]);
+  const [filteredTrials, setFilteredTrials] = useState<any[]>([]);
   const size = 84;
   const strokeWidth = 12; 
   const radius = (size - strokeWidth) / 2;
@@ -89,6 +92,49 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
     load();
     return () => { mounted = false; };
   }, [token]);
+
+  // limpar filtros quando o campo de busca fica vazio
+  useEffect(() => {
+    if ((searchText || '').trim() === '') {
+      setFilteredQuizzes([]);
+      setFilteredTrials([]);
+    }
+  }, [searchText]);
+
+  const handleSearch = () => {
+    const q = (searchText || '').trim().toLowerCase();
+    if (!q) {
+      setFilteredQuizzes([]);
+      setFilteredTrials([]);
+      return;
+    }
+
+    // filtra quizzes carregados
+    try {
+      const qRes = (quizzes || []).filter((qq: any) => {
+        const title = (qq.title || '').toString().toLowerCase();
+        const resume = (qq.resume || '').toString().toLowerCase();
+        const category = (qq.category || '').toString().toLowerCase();
+        return title.includes(q) || resume.includes(q) || category.includes(q);
+      });
+      setFilteredQuizzes(qRes);
+    } catch (e) {
+      setFilteredQuizzes([]);
+    }
+
+    // filtra trilhas carregadas
+    try {
+      const tRes = (trials || []).filter((t: any) => {
+        const name = (t.name || t.title || '').toString().toLowerCase();
+        const resume = (t.resume || t.description || '').toString().toLowerCase();
+        const tags = Array.isArray(t.tags) ? t.tags.join(' ').toLowerCase() : (t.tags || '').toString().toLowerCase();
+        return name.includes(q) || resume.includes(q) || tags.includes(q);
+      });
+      setFilteredTrials(tRes);
+    } catch (e) {
+      setFilteredTrials([]);
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -364,14 +410,20 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         </View>
         <View style={styles.searchRow}>
           <View style={styles.searchContainer}>
-            {/* Lupa à esquerda dentro do campo */}
-            <Image source={lupaIcon} style={styles.lupaIconLeft} />
+            {/* Lupa à esquerda dentro do campo - agora botão */}
+            <TouchableOpacity onPress={handleSearch} style={{ paddingRight: 8 }}>
+              <Image source={lupaIcon} style={styles.lupaIconLeft} />
+            </TouchableOpacity>
 
             <TextInput
               style={styles.searchInput}
               placeholder="Pesquisar quiz"
               placeholderTextColor="rgb(136, 136, 143)"
               underlineColorAndroid="transparent"
+              value={searchText}
+              onChangeText={setSearchText}
+              onSubmitEditing={handleSearch}
+              returnKeyType="search"
             />
 
             {/* Botão de filtro embutido à direita dentro do campo */}
@@ -385,10 +437,20 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.quizzesWrapper}>
           {activeTab === 'quizzes' ? (
             <>
-              {quizzes && quizzes.length > 0 ? (
-                quizzes.map((q) => renderQuizItem(q))
+              { (searchText || '').trim() !== '' ? (
+                // Quando há uma busca ativa, mostrar os resultados filtrados (mesmo que vazios)
+                filteredQuizzes && filteredQuizzes.length > 0 ? (
+                  filteredQuizzes.map((q) => renderQuizItem(q))
+                ) : (
+                  <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhum quiz encontrado.</Text>
+                )
               ) : (
-                <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhum quiz disponível.</Text>
+                // Sem busca ativa, mostrar todos os quizzes carregados
+                quizzes && quizzes.length > 0 ? (
+                  quizzes.map((q) => renderQuizItem(q))
+                ) : (
+                  <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhum quiz disponível.</Text>
+                )
               )}
             </>
           ) : (
@@ -398,8 +460,16 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
                     <ActivityIndicator />
                   </View>
                 ) : (
-                  (trials && trials.length > 0) ? trials.map((t) => renderTrackItem(t)) : (
-                    <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhuma trilha disponível.</Text>
+                  (searchText || '').trim() !== '' ? (
+                    filteredTrials && filteredTrials.length > 0 ? (
+                      filteredTrials.map((t) => renderTrackItem(t))
+                    ) : (
+                      <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhuma trilha encontrada.</Text>
+                    )
+                  ) : (
+                    (trials && trials.length > 0) ? trials.map((t) => renderTrackItem(t)) : (
+                      <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)', paddingVertical: 12 }}>Nenhuma trilha disponível.</Text>
+                    )
                   )
                 )}
             </>

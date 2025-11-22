@@ -61,6 +61,8 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
   const setToken = useAuthStore((state: AuthState) => state.setToken);
   const [showFilter, setShowFilter] = useState(false);
   const [instruments, setInstruments] = useState<any[]>([]);
+  const [searchText, setSearchText] = useState<string>('');
+  const [filteredInstruments, setFilteredInstruments] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +98,29 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
     return () => { mounted = false };
   }, []);
 
+  // Limpa filtros quando o campo de busca fica vazio
+  useEffect(() => {
+    if (searchText.trim() === '') setFilteredInstruments([]);
+  }, [searchText]);
+
+  const handleSearch = () => {
+    const q = (searchText || '').trim().toLowerCase();
+    if (!q) {
+      setFilteredInstruments([]);
+      return;
+    }
+
+    const results = instruments.filter((inst) => {
+      const name = (inst.name || inst.title || '').toString().toLowerCase();
+      const resume = (inst.resume || inst.instrument_resume || inst.description || '').toString().toLowerCase();
+      const types = Array.isArray(inst.types) ? inst.types.join(' ').toLowerCase() : (inst.types || '').toString().toLowerCase();
+      const application = (inst.application || '').toString().toLowerCase();
+      return name.includes(q) || resume.includes(q) || types.includes(q) || application.includes(q);
+    });
+
+    setFilteredInstruments(results);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <RNStatusBar barStyle="dark-content" backgroundColor="#FFFFFF" translucent={false} />
@@ -110,11 +135,17 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
         <View style={styles.searchSection}>
           <View style={styles.searchRow}>
             <View style={styles.searchContainer}>
-              <Image source={lupaIcon} style={styles.lupaIcon} />
+              <TouchableOpacity onPress={handleSearch} style={{ paddingRight: 8 }}>
+                <Image source={lupaIcon} style={styles.lupaIcon} />
+              </TouchableOpacity>
               <TextInput
                 style={styles.searchInput}
                 placeholder="Pesquisar instrumento"
                 placeholderTextColor="rgb(136, 136, 143)"
+                value={searchText}
+                onChangeText={setSearchText}
+                onSubmitEditing={handleSearch}
+                returnKeyType="search"
               />
               <TouchableOpacity onPress={() => setShowFilter(true)} style={{ padding: 4 }}>
                 <Image source={filterIcon} style={styles.filterIcon} />
@@ -140,7 +171,7 @@ const InstrumentsScreen: React.FC<InstrumentsScreenProps> = ({ navigation }) => 
               <Text style={{ color: '#B00020', textAlign: 'center' }}>{error}</Text>
             </View>
           ) : (
-            instruments.map((inst) => {
+            (filteredInstruments.length > 0 ? filteredInstruments : instruments).map((inst) => {
               const id = inst.id ?? inst.instrument_id ?? inst._id ?? null;
               const title = inst.name ?? inst.title ?? 'Instrumento';
               const resume = inst.resume ?? inst.instrument_resume ?? inst.description ?? '';
