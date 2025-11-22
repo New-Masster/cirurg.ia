@@ -32,6 +32,7 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   };
 
   const token = useAuthStore((s: any) => s.token);
+  const userRole = useAuthStore((s: any) => s.user?.role ?? null);
   const [remoteTrail, setRemoteTrail] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
   const trialAttemptId = route?.params?.trialAttemptId ?? null;
@@ -42,12 +43,34 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   useEffect(() => {
     const id = route?.params?.trail?.id ?? initialTrail.id;
     if (!id) return;
-
     let mounted = true;
     const fetchTrail = async () => {
       setLoading(true);
       try {
-        const url = `${API}/trials/${id}`;
+        // If we have a trialAttemptId, try to resolve attempt data first (gives trial_id and quizzes/progress)
+        let attemptQuizzes: any[] | null = null;
+        let resolvedTrialId: number | null = null;
+        const taId = route?.params?.trialAttemptId ?? null;
+        if (taId) {
+          try {
+            const taHeaders: any = { 'Accept': 'application/json' };
+            if (token) taHeaders['Authorization'] = `Bearer ${token}`;
+            const taResp = await fetch(`${API}/trials/attempts/${taId}`, { headers: taHeaders });
+            if (taResp.ok) {
+              const taData = await taResp.json();
+              resolvedTrialId = taData.trial_id ?? null;
+              attemptQuizzes = taData.quizzes ?? null;
+            }
+          } catch (e) {
+            // ignore attempt fetch failures and continue to fetch trial by provided id
+          }
+        }
+
+        const fetchId = resolvedTrialId ?? id;
+        // If user is admin/manager, use admin endpoint; otherwise use public endpoint to avoid 403
+        const managers = ['super_admin','prof_saude','estagiario'];
+        const isManager = userRole && managers.includes(userRole);
+        const url = isManager ? `${API}/trials/${fetchId}` : `${API}/public/trials/${fetchId}`;
         const headers: any = { 'Accept': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
         const resp = await fetch(url, { method: 'GET', headers });
@@ -127,22 +150,15 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
                 category: pdata.category,
                 banner: resolvedBanner,
                 students: pdata.num_students ?? pdata.students ?? 0,
-                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
+                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })),
                 status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
               };
-              try {
-                const passed = route?.params?.trialQuizzes;
-                const passedAttempt = route?.params?.trialAttemptId;
-                if (Array.isArray(passed) && passed.length > 0 && passedAttempt) {
-                  normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
-                } else if ((Array.isArray(normalized.quizzes) && normalized.quizzes.length === 0) && Array.isArray(passed) && passed.length > 0) {
-                  normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
-                }
-              } catch (e) {}
+              // Prefer quizzes from the trial attempt when available — simplified fallback
+              // attemptQuizzes and passed quizzes (from navigation params) are best-effort sources
+              if (Array.isArray(attemptQuizzes) && attemptQuizzes.length > 0) {
+                normalized.quizzes = attemptQuizzes.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+              }
               setRemoteTrail(normalized);
-            } else {
-              // fallback to provided data
-              setRemoteTrail(null);
             }
           } catch (e) {
             setRemoteTrail(null);

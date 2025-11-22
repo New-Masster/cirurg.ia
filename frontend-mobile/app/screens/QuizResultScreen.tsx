@@ -126,11 +126,17 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
                 try {
                   setLoadingNext(true);
                   if (!resolvedId) {
-                    const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`);
-                    if (resp.ok) {
-                      const ta = await resp.json();
-                      resolvedId = ta.trial_id ?? null;
-                      setTrialIdResolved(resolvedId);
+                    try {
+                      const headers: any = { 'Accept': 'application/json' };
+                      if (token) headers['Authorization'] = `Bearer ${token}`;
+                      const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers });
+                      if (resp.ok) {
+                        const ta = await resp.json();
+                        resolvedId = ta.trial_id ?? null;
+                        setTrialIdResolved(resolvedId);
+                      }
+                    } catch (e) {
+                      // ignore
                     }
                   }
                 } catch (e) {
