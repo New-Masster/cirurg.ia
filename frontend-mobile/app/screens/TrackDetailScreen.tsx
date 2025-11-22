@@ -66,8 +66,31 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           };
           setRemoteTrail(normalized);
         } else {
-          // unauthorized or not found: silently fallback to provided data
-          setRemoteTrail(null);
+          // If admin route failed (for example 401/403), try the public endpoint as a fallback
+          try {
+            const pubUrl = `${API}/public/trials/${id}`;
+            const pubResp = await fetch(pubUrl, { method: 'GET', headers: { 'Accept': 'application/json' } });
+            if (!mounted) return;
+            if (pubResp.ok) {
+              const pdata = await pubResp.json();
+              const normalized = {
+                id: pdata.id,
+                title: pdata.name ?? pdata.title,
+                summary: pdata.resume ?? pdata.summary,
+                category: pdata.category,
+                banner: pdata.image ?? pdata.banner,
+                students: pdata.num_students ?? pdata.students ?? 0,
+                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
+                status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
+              };
+              setRemoteTrail(normalized);
+            } else {
+              // fallback to provided data
+              setRemoteTrail(null);
+            }
+          } catch (e) {
+            setRemoteTrail(null);
+          }
         }
       } catch (e) {
         setRemoteTrail(null);

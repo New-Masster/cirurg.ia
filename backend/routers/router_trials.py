@@ -183,6 +183,52 @@ def list_public_trials(db: Session = Depends(get_db)):
     return out
 
 
+@router.get('/public/trials/{trial_id}', summary='Detalhes públicos de uma trilha')
+def get_public_trial_detail(trial_id: int, db: Session = Depends(get_db)):
+    """Retorna detalhes públicos de uma trilha incluindo quizzes (sem exigir autenticação).
+
+    Tenta aplicar o filtro `published` e `is_active` quando possível; se a coluna
+    não existir, cai de volta para retornar a trilha se ela existir.
+    """
+    # try to respect published/is_active flags if available
+    try:
+        trial = db.query(models.Trial).filter(models.Trial.id == trial_id, models.Trial.status == models.QuizStatusEnum.published, models.Trial.is_active == True).first()
+    except Exception:
+        trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
+
+    if not trial:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Trilha não encontrada')
+
+    # obtém as ligações ordenadas
+    links = db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == trial.id).order_by(models.TrialQuiz.display_order).all()
+    quizzes = []
+    for l in links:
+        q = l.quiz
+        try:
+            num_q = len(q.quiz_questions) if getattr(q, 'quiz_questions', None) is not None else db.query(models.QuizQuestion).filter(models.QuizQuestion.quiz_id == q.id).count()
+        except Exception:
+            num_q = None
+        quizzes.append({
+            'id': q.id,
+            'title': q.title,
+            'category': q.category.name if getattr(q, 'category', None) else None,
+            'num_questions': num_q,
+            'order': l.display_order
+        })
+
+    result = {
+        'id': trial.id,
+        'name': trial.name,
+        'resume': trial.resume,
+        'image': trial.image,
+        'category': trial.category.name if getattr(trial, 'category', None) else None,
+        'is_active': trial.is_active,
+        'created_at': trial.created_at.isoformat() if getattr(trial, 'created_at', None) else None,
+        'quizzes': quizzes
+    }
+    return result
+
+
 @router.post('/trials/{trial_id}/publish', summary='Publicar trilha (admin)')
 def publish_trial(trial_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     trial = db.query(models.Trial).filter(models.Trial.id == trial_id).first()
