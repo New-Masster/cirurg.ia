@@ -131,6 +131,79 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [overallPercent, setOverallPercent] = useState<number | null>(null);
   const [overallAvgTimeMs, setOverallAvgTimeMs] = useState<number | null>(null);
 
+  // Busca: texto e filtros locais (ativada ao clicar na lupa)
+  const [searchText, setSearchText] = useState<string>('');
+  const [filteredScans, setFilteredScans] = useState<Array<any> | null>(null);
+  const [filteredQuizzes, setFilteredQuizzes] = useState<Array<any> | null>(null);
+
+  const handleSearch = async () => {
+    const q = (searchText || '').trim().toLowerCase();
+    if (!q) {
+      // limpar filtros — volta ao comportamento padrão
+      setFilteredScans(null);
+      setFilteredQuizzes(null);
+      return;
+    }
+
+    if (activeTab === 'historico') {
+      // filtrar scans locais por instrument_name / result_label / instrument_resume
+      try {
+        const matches = (scans || []).filter((s: any) => {
+          const name = (s.instrument_name || s.result_label || '').toLowerCase();
+          const resume = (s.instrument_resume || '').toLowerCase();
+          return name.includes(q) || resume.includes(q);
+        });
+
+        // também procurar quizzes com título correspondente e incluí-los no resultado
+        const quizMatches = (quizzes || []).filter((qq: any) => (qq.title || '').toLowerCase().includes(q));
+        const quizAsItems = quizMatches.map((qm: any) => ({ __type: 'quiz', id: qm.id, title: qm.title, avg_percent: qm.avg_percent }));
+
+        const combined = [...matches.map((m: any) => ({ ...m, __type: 'instrument' })), ...quizAsItems];
+        setFilteredScans(combined);
+      } catch (e) {
+        console.error('Erro ao filtrar histórico', e);
+        setFilteredScans([]);
+      }
+    } else {
+      // meus quizzes: filtrar lista agregada `quizzes`
+      try {
+        const matches = (quizzes || []).filter((qq: any) => (qq.title || '').toLowerCase().includes(q));
+        // Ensure displayed numeric fields come from the original `quizzes` state
+        const enriched = matches.map((m: any) => {
+          // find original quiz object from state to avoid accidental mutated values
+          const original = (quizzes || []).find((qq: any) => String(qq.id) === String(m.id)) || m;
+          try {
+            const arr = attemptsByQuiz[String(original.id)] || [];
+            if (arr.length > 0) {
+              arr.sort((a: any, b: any) => {
+                const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
+                const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
+                return fb - fa;
+              });
+              const latest = arr[0];
+              return { ...original, latestAttempt: latest };
+            }
+          } catch (e) {
+            // ignore
+          }
+          return { ...original };
+        });
+        setFilteredQuizzes(enriched);
+      } catch (e) {
+        console.error('Erro ao filtrar quizzes', e);
+        setFilteredQuizzes([]);
+      }
+    }
+  };
+
+  // limpar filtros automaticamente quando usuário apaga o texto
+  useEffect(() => {
+    if ((searchText || '').trim().length === 0) {
+      setFilteredScans(null);
+      setFilteredQuizzes(null);
+    }
+  }, [searchText]);
+
   // histórico de buscas (scans)
   const [scans, setScans] = useState<Array<any>>([]);
   const [scansLoading, setScansLoading] = useState<boolean>(false);
@@ -349,22 +422,29 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
         {/* Pesquisar instrumento */}
         <View style={styles.searchSection}>
-          <View style={styles.searchRow}>
-            <View style={styles.searchContainer}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Pesquisar instrumento"
-                placeholderTextColor="rgb(136, 136, 143)"
-              />
-              <Image source={lupaIcon} style={styles.lupaIcon} />
-            </View>
-            <TouchableOpacity 
-              style={styles.cameraButton}
-              onPress={() => navigation.navigate('CameraSearch')}
-            >
-              <Image source={cameraIcon} style={styles.cameraIconImage} />
-            </TouchableOpacity>
-          </View>
+                {/* Escopo de busca: Instrumentos ou Meus Quizzes */}
+                <View style={styles.searchRow}>
+                  <View style={styles.searchContainer}>
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder={'Pesquisar'}
+                      placeholderTextColor="rgb(136, 136, 143)"
+                      value={searchText}
+                      onChangeText={setSearchText}
+                      returnKeyType="search"
+                      onSubmitEditing={handleSearch}
+                    />
+                    <TouchableOpacity onPress={handleSearch} accessibilityLabel="Pesquisar">
+                      <Image source={lupaIcon} style={styles.lupaIcon} />
+                    </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity 
+                    style={styles.cameraButton}
+                    onPress={() => navigation.navigate('CameraSearch')}
+                  >
+                    <Image source={cameraIcon} style={styles.cameraIconImage} />
+                  </TouchableOpacity>
+                </View>
         </View>
 
         {/* Tabs: Meus Quizzes / Histórico de pesquisa (layout igual ao QuizScreen) */}
@@ -392,70 +472,132 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             <View style={{ paddingVertical: 12 }}>
               {/* Mostrar 3 attempts mais recentes (data e score) */}
               <View style={styles.quizzesList}>
-                {(() => {
-                  const flat: any[] = [];
-                  for (const k of Object.keys(attemptsByQuiz)) {
-                    for (const a of attemptsByQuiz[k]) flat.push(a);
-                  }
-                  flat.sort((a, b) => {
-                    const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
-                    const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
-                    return fb - fa;
-                  });
-                  const recent = flat.slice(0, 3);
-                  if (recent.length === 0) {
-                    return (
-                      <View style={{ paddingVertical: 20, alignItems: 'center' }}>
-                        <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum quiz finalizado recentemente.</Text>
-                      </View>
-                    );
-                  }
+                {filteredQuizzes !== null ? (
+                  filteredQuizzes.length === 0 ? (
+                    <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                      <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum quiz encontrado.</Text>
+                    </View>
+                  ) : (
+                    filteredQuizzes.map((q: any, idx: number) => {
+                      // Prefer showing data from latestAttempt when available (keeps tile identical to non-filtered list)
+                      const latest = q.latestAttempt;
+                      let displayPercent: number | null = null;
+                      let displayAttempts: number | null = null;
+                      if (latest) {
+                        const r = latest.report_json || {};
+                        if (r.percent != null) displayPercent = Math.round(Number(r.percent));
+                        else if (latest.total_score != null && latest.max_score != null) displayPercent = Math.round((Number(latest.total_score) / Number(latest.max_score)) * 100);
+                        displayAttempts = 1;
+                      } else {
+                        displayPercent = (q.avg_percent != null) ? Math.round(Number(q.avg_percent)) : null;
+                        displayAttempts = q.attempts != null ? q.attempts : null;
+                      }
 
-                  return recent.map((it: any, idx: number) => {
-                    const quizTitle = it.quiz_title || `Quiz ${it.quiz_id}`;
-                    const finished = it.finished_at ? new Date(it.finished_at) : null;
-                    const dateLabel = finished ? finished.toLocaleDateString() : '—';
-                    const score = (it.report_json && it.report_json.percent != null) ? Math.round(it.report_json.percent) : (it.total_score != null && it.max_score != null ? Math.round((it.total_score / it.max_score) * 100) : null);
-                    return (
-                      <React.Fragment key={String(it.id)}>
-                        <View style={styles.quizCard}>
-                          <View style={styles.quizLeft}>
-                            <View style={styles.avatarCircle}>
-                              <Text style={styles.avatarLetter}>{(quizTitle || 'Q').charAt(0).toUpperCase()}</Text>
+                      return (
+                        <React.Fragment key={String(q.id)}>
+                          <View style={styles.quizCard}>
+                            <View style={styles.quizLeft}>
+                              <View style={styles.avatarCircle}>
+                                <Text style={styles.avatarLetter}>{(q.title || 'Q').charAt(0).toUpperCase()}</Text>
+                              </View>
+                              <View style={styles.quizInfo}>
+                                <Text style={styles.quizTitle}>{q.title}</Text>
+                                <Text style={styles.quizMeta}>
+                                  Média: <Text style={styles.diffText}>{displayPercent != null ? `${displayPercent}%` : '—'}</Text>{'\n'}
+                                  Tentativas: <Text style={styles.diffText}>{displayAttempts != null ? displayAttempts : '—'}</Text>
+                                </Text>
+                              </View>
                             </View>
-                            <View style={styles.quizInfo}>
-                              <Text style={styles.quizTitle}>{quizTitle}</Text>
-                              <Text style={styles.quizMeta}>
-                                Feito dia: <Text style={styles.diffText}>{dateLabel}</Text>{'\n'}
-                                Score: <Text style={styles.diffText}>{score != null ? `${score}%` : '—'}</Text>
-                              </Text>
+
+                            <View style={styles.quizActions}>
+                              <TouchableOpacity style={styles.reportButton} onPress={() => {
+                                if (latest) {
+                                  // build report from latestAttempt (same as non-filtered "Relatório" action)
+                                  const r = latest.report_json || {};
+                                  const correct = r.correct_count != null ? r.correct_count : null;
+                                  const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+                                  const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+                                  const scoreVal = r.percent != null ? r.percent : (latest.total_score && latest.max_score ? Math.round((latest.total_score / latest.max_score) * 100) : null);
+                                  const time_ms = latest.time_spent_ms != null ? latest.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+                                  openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
+                                  return;
+                                }
+                                openReportForQuiz(q.id);
+                              }}>
+                                <Text style={styles.reportText}>Relatório</Text>
+                              </TouchableOpacity>
                             </View>
                           </View>
-
-                          <View style={styles.quizActions}>
-                            <TouchableOpacity style={styles.reportButton} onPress={() => {
-                              const r = it.report_json || {};
-                              const correct = r.correct_count != null ? r.correct_count : null;
-                              const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
-                              const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
-                              const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
-                              const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
-                              openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
-                            }}>
-                              <Text style={styles.reportText}>Relatório</Text>
-                            </TouchableOpacity>
-                          </View>
+                          {idx < filteredQuizzes.length - 1 && <View style={styles.quizDivider} />}
+                        </React.Fragment>
+                      );
+                    })
+                  )
+                ) : (
+                  (() => {
+                    const flat: any[] = [];
+                    for (const k of Object.keys(attemptsByQuiz)) {
+                      for (const a of attemptsByQuiz[k]) flat.push(a);
+                    }
+                    flat.sort((a, b) => {
+                      const fa = a.finished_at ? new Date(a.finished_at).getTime() : 0;
+                      const fb = b.finished_at ? new Date(b.finished_at).getTime() : 0;
+                      return fb - fa;
+                    });
+                    const recent = flat.slice(0, 3);
+                    if (recent.length === 0) {
+                      return (
+                        <View style={{ paddingVertical: 20, alignItems: 'center' }}>
+                          <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum quiz finalizado recentemente.</Text>
                         </View>
-                        {idx < recent.length - 1 && <View style={styles.quizDivider} />}
-                      </React.Fragment>
-                    );
-                  });
-                })()}
+                      );
+                    }
+
+                    return recent.map((it: any, idx: number) => {
+                      const quizTitle = it.quiz_title || `Quiz ${it.quiz_id}`;
+                      const finished = it.finished_at ? new Date(it.finished_at) : null;
+                      const dateLabel = finished ? finished.toLocaleDateString() : '—';
+                      const score = (it.report_json && it.report_json.percent != null) ? Math.round(it.report_json.percent) : (it.total_score != null && it.max_score != null ? Math.round((it.total_score / it.max_score) * 100) : null);
+                      return (
+                        <React.Fragment key={String(it.id)}>
+                          <View style={styles.quizCard}>
+                            <View style={styles.quizLeft}>
+                              <View style={styles.avatarCircle}>
+                                <Text style={styles.avatarLetter}>{(quizTitle || 'Q').charAt(0).toUpperCase()}</Text>
+                              </View>
+                              <View style={styles.quizInfo}>
+                                <Text style={styles.quizTitle}>{quizTitle}</Text>
+                                <Text style={styles.quizMeta}>
+                                  Feito dia: <Text style={styles.diffText}>{dateLabel}</Text>{'\n'}
+                                  Score: <Text style={styles.diffText}>{score != null ? `${score}%` : '—'}</Text>
+                                </Text>
+                              </View>
+                            </View>
+
+                            <View style={styles.quizActions}>
+                              <TouchableOpacity style={styles.reportButton} onPress={() => {
+                                const r = it.report_json || {};
+                                const correct = r.correct_count != null ? r.correct_count : null;
+                                const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+                                const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+                                const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
+                                const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+                                openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
+                              }}>
+                                <Text style={styles.reportText}>Relatório</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                          {idx < recent.length - 1 && <View style={styles.quizDivider} />}
+                        </React.Fragment>
+                      );
+                    });
+                  })()
+                )}
               </View>
             </View>
           ) : (
             <>
-              
               <View style={styles.historyContainer}>
                 {scansLoading ? (
                   <View style={{ paddingVertical: 20, alignItems: 'center' }}>
@@ -465,12 +607,34 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   <View style={{ paddingVertical: 20, alignItems: 'center' }}>
                     <Text style={{ color: 'rgb(111,121,128)' }}>{scansError}</Text>
                   </View>
-                ) : scans.length === 0 ? (
+                ) : ( (filteredScans !== null ? filteredScans : scans).length === 0 ? (
                   <View style={{ paddingVertical: 20, alignItems: 'center' }}>
                     <Text style={{ color: 'rgb(111,121,128)' }}>Nenhum histórico de busca ainda.</Text>
                   </View>
                 ) : (
-                  scans.map((it: any) => {
+                  (filteredScans !== null ? filteredScans : scans).map((it: any) => {
+                    // if item is a quiz entry produced by search, render accordingly
+                    if (it.__type === 'quiz') {
+                      return (
+                        <TouchableOpacity
+                          key={`quiz-${String(it.id)}`}
+                          style={styles.historyCard}
+                          onPress={() => openReportForQuiz(it.id)}
+                        >
+                          <View style={styles.historyContent}>
+                            <View style={[styles.historyIcon, { alignItems: 'center', justifyContent: 'center' }]}>
+                              <Text style={{ fontWeight: '700', color: '#6B46C1' }}>{(it.title || 'Q').charAt(0).toUpperCase()}</Text>
+                            </View>
+                            <View style={styles.historyTextContainer}>
+                              <Text style={styles.historyTitle}>{it.title}</Text>
+                              <Text style={styles.historySubtitle}>{it.avg_percent != null ? `Média: ${it.avg_percent}%` : ''}</Text>
+                            </View>
+                          </View>
+                          <View style={styles.historyDivider} />
+                        </TouchableOpacity>
+                      );
+                    }
+
                     const title = it.instrument_name || it.result_label || '—';
                     const subtitle = it.instrument_resume || (it.result_label ? `Resultado: ${it.result_label} (${Math.round((it.result_confidence || 0) * 100)}%)` : 'Descrição não disponível');
                     const getScanImage = (row: any) => {
@@ -487,8 +651,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                         key={String(it.id)}
                         style={styles.historyCard}
                         onPress={() => {
-                          // Build params similarly to InstrumentsScreen so InstrumentDetail
-                          // can render passed fields immediately while optionally fetching by id.
                           const paramsToPass: any = {
                             id: it.instrument_id ? String(it.instrument_id) : undefined,
                             name: it.instrument_name ?? it.result_label ?? undefined,
@@ -524,7 +686,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       </TouchableOpacity>
                     );
                   })
-                )}
+                ))}
               </View>
             </>
           )}
@@ -882,6 +1044,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  /* removed search-scope / results styles (now single-field search) */
   historyContainer: {
     gap: 0,
     paddingBottom: 20,
