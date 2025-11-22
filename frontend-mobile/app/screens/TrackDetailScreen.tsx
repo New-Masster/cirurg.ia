@@ -82,6 +82,17 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
             quizzes: (data.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
             status: data.status ?? (data.is_active ? 'Ativa' : 'Não iniciada')
           };
+          // If this view was reached from a trial attempt, prefer the `trialQuizzes` passed via navigation
+          try {
+            const passed = route?.params?.trialQuizzes;
+            const passedAttempt = route?.params?.trialAttemptId;
+            if (Array.isArray(passed) && passed.length > 0 && passedAttempt) {
+              normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+            } else if ((Array.isArray(normalized.quizzes) && normalized.quizzes.length === 0) && Array.isArray(passed) && passed.length > 0) {
+              // fallback: if no trialAttemptId provided, only use passed quizzes when remote is empty
+              normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+            }
+          } catch (e) {}
           setRemoteTrail(normalized);
         } else {
           // unauthorized or not found: silently fallback to provided data
@@ -119,6 +130,15 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
                 quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
                 status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
               };
+              try {
+                const passed = route?.params?.trialQuizzes;
+                const passedAttempt = route?.params?.trialAttemptId;
+                if (Array.isArray(passed) && passed.length > 0 && passedAttempt) {
+                  normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+                } else if ((Array.isArray(normalized.quizzes) && normalized.quizzes.length === 0) && Array.isArray(passed) && passed.length > 0) {
+                  normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+                }
+              } catch (e) {}
               setRemoteTrail(normalized);
             } else {
               // fallback to provided data
@@ -199,6 +219,8 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
       // fallback stays
     }
 
+    const completed = symbol === 'OK';
+
     return (
       <View style={styles.item}>
         <View style={styles.itemLeft}>
@@ -212,7 +234,8 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           </View>
         </View>
         <View style={styles.itemRight}> 
-          <View style={styles.pill}><Text style={styles.pillText}>{symbol} {scoreText}</Text></View>
+          <Text style={[styles.statusSymbol, completed ? styles.statusGreen : styles.statusWarning]}>{completed ? '✓' : '!'}</Text>
+          <View style={styles.pill}><Text style={styles.pillText}>{scoreText}</Text></View>
         </View>
       </View>
     );
@@ -517,6 +540,10 @@ const styles = StyleSheet.create({
   banner: { width: '100%', height: 140, borderRadius: 12, resizeMode: 'cover', backgroundColor: '#ccc' },
   bannerPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgb(244,241,255)' },
   placeholderLogo: { width: 140, height: 140 },
+  statusSymbol: { fontSize: 20, marginRight: 12, fontWeight: '700' },
+  statusGreen: { color: 'rgb(52,199,89)' },
+  statusRed: { color: 'rgb(231,76,60)' },
+  statusWarning: { color: 'rgb(255,193,7)' },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 8 },
   statRowItem: { flexDirection: 'row', alignItems: 'center' },
   statIcon: { width: 18, height: 18, tintColor: 'rgb(95,189,255)', resizeMode: 'contain' },
@@ -535,7 +562,7 @@ const styles = StyleSheet.create({
   itemTitle: { fontSize: 16, fontWeight: '600', color: 'rgb(47, 52, 58)' },
   itemMeta: { fontSize: 12, color: 'rgb(111,121,128)' },
   itemMetaValue: { color: 'rgb(52,199,89)', fontWeight: '700' },
-  itemRight: { marginLeft: 8 },
+  itemRight: { marginLeft: 8, flexDirection: 'row', alignItems: 'center' },
   pill: { backgroundColor: 'rgb(94,179,255)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
   pillText: { color: '#fff', fontWeight: '700' },
   abandonButton: { marginHorizontal: 16, marginTop: 16, borderRadius: 24, borderWidth: 1, borderColor: 'rgb(231,76,60)', paddingVertical: 12, alignItems: 'center' },

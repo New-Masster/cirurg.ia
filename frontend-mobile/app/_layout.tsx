@@ -97,6 +97,7 @@ export default function AppLayout() {
           <Stack.Screen name="OnboardingStep1" component={Onboarding1Screen} />
           <Stack.Screen name="OnboardingStep2" component={Onboarding2Screen} />
           <Stack.Screen name="OnboardingStep3" component={Onboarding3Screen} />
+          <Stack.Screen name="Login" component={LoginScreen} />
         </Stack.Navigator>
       </ToastProvider>
     );

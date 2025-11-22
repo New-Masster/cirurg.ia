@@ -45,26 +45,20 @@ const OnboardingStep2Screen: React.FC = () => {
     const timer = setTimeout(() => {
       if (!isFocused) return;
 
-      // Se a navegação atual for um React Navigation stack e contém a rota OnboardingStep3,
-      // usamos navigation.navigate. Caso contrário, fazemos fallback para expo-router.
+      // Tenta navegar com React Navigation; se falhar, usa expo-router como fallback.
       try {
-        const state = (navigation as any).getState?.();
-        const hasRoute = state?.routes?.some((r: any) => r.name === 'OnboardingStep3');
-
-        if (hasRoute) {
-          navigation.navigate('OnboardingStep3');
-        } else {
-          // fallback para expo-router
-          (router as any).push('/OnboardingStep3');
-        }
+        navigation.navigate('OnboardingStep3');
       } catch (e) {
-  // se qualquer coisa falhar, tenta o router como fallback
-  (router as any).push('/OnboardingStep3');
+        try {
+          (router as any).push('/OnboardingStep3');
+        } catch (e2) {
+          // fallback silencioso
+        }
       }
     }, 4000);
 
     return () => clearTimeout(timer);
-  }, [navigation]);
+  }, [navigation, isFocused, router]);
 
   return (
     <View style={styles.container}>

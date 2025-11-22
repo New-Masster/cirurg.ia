@@ -27,6 +27,8 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
   // support backend report param
   const report = (route.params && (route.params as any).report) || null;
   const quiz = (route.params && (route.params as any).quiz) || null;
+  const [loadingNext, setLoadingNext] = React.useState(false);
+  const [trialIdResolved, setTrialIdResolved] = React.useState<number | null>(null);
   let percent = Math.round((score / Math.max(1, total)) * 100);
   let correct = score;
   let incorrect = 0;
@@ -115,12 +117,59 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
             <View style={styles.xpPill}><Text style={styles.xpText}>+{xp} XP</Text></View>
           </View>
 
-          <TouchableOpacity style={styles.playAgainButton} onPress={() => {
-            // After the quiz statistics screen, always return to the quiz list screen
-            navigation.navigate('Quiz');
-          }}>
-            <Text style={styles.playAgainText}>Voltar</Text>
-          </TouchableOpacity>
+          {/* If this quiz belongs to a trial attempt, offer actions: go back to TrackDetail or start next quiz if available */}
+          {trialAttemptId ? (
+            <View style={{ width: '100%' }}>
+              <TouchableOpacity style={[styles.playAgainButton, { marginBottom: 12 }]} onPress={async () => {
+                // resolve trial id if we don't have it
+                let resolvedId: number | null = trialIdResolved ?? null;
+                try {
+                  setLoadingNext(true);
+                  if (!resolvedId) {
+                    const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`);
+                    if (resp.ok) {
+                      const ta = await resp.json();
+                      resolvedId = ta.trial_id ?? null;
+                      setTrialIdResolved(resolvedId);
+                    }
+                  }
+                } catch (e) {
+                  // ignore
+                } finally {
+                  setLoadingNext(false);
+                  navigation.navigate('TrackDetail', { trail: { id: resolvedId ?? null }, trialAttemptId, trialQuizzes });
+                }
+              }}>
+                <Text style={styles.playAgainText}>Voltar para a trilha</Text>
+              </TouchableOpacity>
+
+              {(() => {
+                // determine next quiz from trialQuizzes
+                if (!Array.isArray(trialQuizzes) || !quiz) return null;
+                const idx = trialQuizzes.findIndex((tq: any) => Number(tq.id) === Number(quiz.id) || Number(tq.quiz_id) === Number(quiz.id));
+                if (idx === -1) return null;
+                const next = trialQuizzes[idx + 1];
+                if (!next) return null;
+                const nextQuiz = (typeof next === 'object') ? (next.quiz ?? next) : null;
+                const nextQuizPayload = nextQuiz || { id: next.id ?? next.quiz_id, title: next.title ?? next.name ?? 'Próximo Quiz' };
+                return (
+                  <TouchableOpacity style={[styles.playAgainButton, { backgroundColor: 'rgb(123,102,255)' }]} onPress={async () => {
+                    // navigate to QuizStart for next quiz inside the same trial attempt
+                    navigation.navigate('QuizStart', { quiz: nextQuizPayload, trialAttemptId, trialQuizzes });
+                  }}>
+                    <Text style={styles.playAgainText}>Responder próximo quiz</Text>
+                  </TouchableOpacity>
+                );
+              })()}
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.playAgainButton} onPress={() => {
+              // After the quiz statistics screen, always return to the quiz list screen
+              navigation.navigate('Quiz');
+            }}>
+              <Text style={styles.playAgainText}>Voltar</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity style={styles.reportTouch} onPress={() => navigation.navigate('QuizReportProblem')}>
             <Text style={styles.reportText}>Relatar Problema</Text>

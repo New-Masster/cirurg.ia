@@ -156,12 +156,11 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
                 try {
                   const taResp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers: saveHeaders });
                   if (taResp.ok) {
-                    const taData = await taResp.json();
-                    // navigate back to TrackDetail so user can start next quiz manually
-                    const trialId = taData?.trial_id ?? null;
-                    navigation.navigate('TrackDetail', { trail: { id: trialId }, trialAttemptId, trialQuizzes });
-                    return;
-                  }
+                      const taData = await taResp.json();
+                      // navigate to QuizResult so user sees result and can choose next action
+                      navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
+                      return;
+                    }
                 } catch (e) {
                   // if fetching attempt failed, inform user and return to TrackDetail with trialAttemptId so they can retry
                   Alert.alert('Aviso', 'Resultado salvo, mas houve falha ao atualizar o progresso da trilha. Retornando à tela da trilha.');
@@ -169,8 +168,8 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
                   return;
                 }
 
-                // fallback: return to TrackDetail
-                navigation.navigate('TrackDetail', { trail: { id: null }, trialAttemptId, trialQuizzes });
+                // fallback: show QuizResult so user can choose next action
+                navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
                 return;
               } catch (e) {
                 // if saving failed, inform and return to TrackDetail so user can retry saving there

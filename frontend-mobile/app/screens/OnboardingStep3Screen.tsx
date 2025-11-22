@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useAuthStore, AuthState } from '@/store/authStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,19 +36,42 @@ const OnboardingStep3Screen: React.FC = () => {
   const navigation = useNavigation() as OnboardingStep3ScreenNavigationProp;
   const isFocused = useIsFocused();
   const setHasSeenOnboarding = useAuthStore((state: AuthState) => state.setHasSeenOnboarding);
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    // Auto-navegar após 4 segundos e completar onboarding
+    // Auto-navegar após 4 segundos para a tela de Login e então completar onboarding
     const timer = setTimeout(() => {
-      // Only set completion if screen still focused (prevents race when skipping)
-      if (isFocused) {
-        setHasSeenOnboarding(true); // Marca que o usuário já viu o onboarding completo
+      if (!isFocused) return;
+
+      // Primeiro tenta navegar para Login (mantendo animação de pilha), depois marca onboarding como visto
+      try {
+        // Se a rota Login existir neste navigator, navegar usando React Navigation
+        const state = (navigation as any).getState?.();
+        const hasLoginRoute = state?.routes?.some((r: any) => r.name === 'Login');
+
+        if (hasLoginRoute) {
+          navigation.navigate('Login');
+          // marca depois de um pequeno atraso para evitar que o root re-render interrompa a animação
+          setTimeout(() => setHasSeenOnboarding(true), 120);
+        } else {
+          // fallback para expo-router: push e depois marca
+          (router as any).push('/Login');
+          setTimeout(() => setHasSeenOnboarding(true), 120);
+        }
+      } catch (e) {
+        try {
+          (router as any).push('/Login');
+          setTimeout(() => setHasSeenOnboarding(true), 120);
+        } catch (e2) {
+          // fallback silencioso: apenas marca o onboarding visto
+          setHasSeenOnboarding(true);
+        }
       }
     }, 4000);
 
     return () => clearTimeout(timer);
-  }, [setHasSeenOnboarding]);
+  }, [navigation, router, isFocused, setHasSeenOnboarding]);
 
   return (
     <View style={styles.container}>
