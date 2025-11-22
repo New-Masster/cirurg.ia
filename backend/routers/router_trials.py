@@ -59,65 +59,7 @@ def get_public_trial(trial_id: int, db: Session = Depends(get_db)):
         'id': trial.id,
         'name': trial.name,
         'resume': trial.resume,
-        'image': trial.image,
-        'category': trial.category.name if getattr(trial, 'category', None) else None,
-        'is_active': trial.is_active,
-        'num_quizzes': len(quizzes),
-        'quizzes': quizzes,
-        'created_at': trial.created_at.isoformat() if getattr(trial, 'created_at', None) else None,
-    }
-
-    return out
-
-
-@router.get('/trials/', summary='Listar trilhas (admin)')
-def list_trials(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
-    trials = db.query(models.Trial).order_by(models.Trial.id.desc()).all()
-    out = []
-    for t in trials:
-        try:
-            created_by_id = t.created_by if getattr(t, 'created_by', None) is not None else (t.creator.id if getattr(t, 'creator', None) is not None and getattr(t.creator, 'id', None) is not None else None)
-        except Exception:
-            created_by_id = None
-        num_quizzes = len(t.trial_quizzes) if getattr(t, 'trial_quizzes', None) is not None else db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == t.id).count()
-        out.append({
-            'id': t.id,
-            'name': t.name,
-                'category': t.category.name if getattr(t, 'category', None) else None,
-                'num_quizzes': num_quizzes,
-                'is_active': t.is_active,
-                'status': t.status.value if getattr(t, 'status', None) and hasattr(t.status, 'value') else (str(t.status) if getattr(t, 'status', None) is not None else None),
-                'created_by': created_by_id
-        })
-    return out
-
-
-
-@router.get('/trials/active', summary='Listar trilhas ativas (usuários autenticados)')
-def list_active_trials(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Lista trilhas ativas (público autenticado) retornando id, name, resume, image, category."""
-    # prefer only trials that are published and active; if status column not present, fallback to is_active filter
-    try:
-        trials = db.query(models.Trial).filter(models.Trial.status == models.QuizStatusEnum.published, models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
-    except Exception:
-        trials = db.query(models.Trial).filter(models.Trial.is_active == True).order_by(models.Trial.id.desc()).all()
-    out = []
-    for t in trials:
-        try:
-            num_quizzes = len(t.trial_quizzes) if getattr(t, 'trial_quizzes', None) is not None else db.query(models.TrialQuiz).filter(models.TrialQuiz.trial_id == t.id).count()
-        except Exception:
-            num_quizzes = None
-        out.append({
-            'id': t.id,
-            'name': t.name,
-            'resume': t.resume,
-            'image': t.image,
-            'category': t.category.name if getattr(t, 'category', None) else None,
-            'num_quizzes': num_quizzes,
-            'created_at': t.created_at.isoformat() if getattr(t, 'created_at', None) else None
-        })
-    return out
-
+    
 
 
 @router.get('/public/trials', summary='Listar trilhas públicas (apenas published)')
