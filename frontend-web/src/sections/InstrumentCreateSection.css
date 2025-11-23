@@ -84,3 +84,19 @@
 .instrument-form label[style] {
   width: 100%;
 }
+
+/* small helpers */
+.instrument-form .field-error {
+  color: #c0392b;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.instrument-form .char-counter {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+.instrument-form .form-success {
+  font-weight: 600;
+  color: #0b8a3e;
+}

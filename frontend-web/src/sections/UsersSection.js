@@ -220,12 +220,12 @@ const UsersSection = ({
                       role="button"
                       tabIndex={0}
                     >
-                      Role
+                      Tipo de acesso
                     </span>
                     <button
                       className="th-sort-btn"
                       onClick={(e) => { e.stopPropagation(); requestSort('role'); }}
-                      aria-label="Ordenar por role"
+                      aria-label="Ordenar por Tipo de acesso"
                     >
                       {sortConfig.column === 'role' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : '⇅'}
                     </button>

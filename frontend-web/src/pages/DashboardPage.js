@@ -308,7 +308,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
                       <tr>
                         <th>Nome</th>
                         <th>Email</th>
-                        <th>Nível de Acesso</th>
+                        <th>Tipo de acesso</th>
                       </tr>
                     </thead>
                     <tbody>

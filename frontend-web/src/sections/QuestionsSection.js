@@ -68,36 +68,37 @@ const QuestionsSection = ({ onBack }) => {
           <div>Nenhuma questão encontrada.</div>
         )}
         {!loading && !error && questions.length > 0 && (
-          <table className="quizzes-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Texto</th>
-                <th>Criado por</th>
-                <th>Usada em quizzes</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {questions.map(q => (
-                <tr key={q.id}>
-                  <td>{q.id}</td>
-                  <td style={{maxWidth:400, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}} title={q.text}>{q.text}</td>
-                  <td>{(q.creator_name) ? q.creator_name : ((q.created_by !== null && q.created_by !== undefined) ? q.created_by : '—')}</td>
-                  <td>{q.num_quizzes}</td>
-                  <td>
-                    {/* Ações futuras: editar/excluir questões */}
-                    <button className="btn-icon" title="Editar" onClick={() => handleEdit(q)}>
-                      <FiEdit size={16} />
-                    </button>
-                    <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>
-                      <FiTrash2 size={16} />
-                    </button>
-                  </td>
+          <div className="users-table-wrapper">
+            <table className="users-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Texto</th>
+                  <th>Criado por</th>
+                  <th>Usada em quizzes</th>
+                  <th>Ações</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {questions.map(q => (
+                  <tr key={q.id}>
+                    <td style={{fontFamily: 'monospace'}}>{q.id}</td>
+                    <td style={{maxWidth:400, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis'}} title={q.text}>{q.text}</td>
+                    <td>{(q.creator_name) ? q.creator_name : ((q.created_by !== null && q.created_by !== undefined) ? q.created_by : '—')}</td>
+                    <td className="active-cell" style={{textAlign:'center'}}>{q.num_quizzes}</td>
+                    <td className="actions-cell">
+                      <button className="btn-icon" title="Editar" onClick={() => handleEdit(q)}>
+                        <FiEdit size={16} />
+                      </button>
+                      <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(q)} style={{marginLeft:8}}>
+                        <FiTrash2 size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
       {showEditModal && (

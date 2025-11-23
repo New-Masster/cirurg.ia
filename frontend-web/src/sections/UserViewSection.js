@@ -172,8 +172,8 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
             <div className="user-view-label">Email</div>
             <div className="user-view-value">{user.email}</div>
           </div>
-          <div className="user-view-row">
-            <div className="user-view-label">Nível do Usuário</div>
+            <div className="user-view-row">
+            <div className="user-view-label">Tipo de acesso</div>
             <div className="user-view-value">{translateRole(user.role)}</div>
           </div>
           {user.created_by && (

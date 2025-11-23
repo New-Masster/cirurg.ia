@@ -186,3 +186,58 @@
   to { opacity: 0; transform: translateY(8px) scale(.98); }
 }
 
+/* Questions table adaption: use users-table styles but scoped to quizzes-section
+   so the QuestionsSection (which uses users-table-wrapper/users-table) looks
+   and behaves like the users table: scrollable with sticky headers, proper
+   column widths and truncation for long question text. */
+.quizzes-section .users-table-wrapper {
+  background: transparent;
+  border-radius: 8px;
+  max-height: 56vh; /* same as users table */
+  overflow-x: auto;
+  overflow-y: auto;
+  padding: 8px;
+}
+.quizzes-section .users-table {
+  border-collapse: collapse;
+  box-sizing: border-box;
+  width: 100%;
+  font-size: 0.98rem;
+}
+.quizzes-section .users-table th,
+.quizzes-section .users-table td {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+}
+.quizzes-section .users-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-secondary, #f7fbff);
+}
+
+/* Column sizing targeted for questions list */
+.quizzes-section .users-table td:first-child, .quizzes-section .users-table th:first-child { width: 80px; max-width: 80px; font-family: monospace; }
+.quizzes-section .users-table td:nth-child(2), .quizzes-section .users-table th:nth-child(2) { width: 55%; max-width: 55%; }
+.quizzes-section .users-table td:nth-child(3), .quizzes-section .users-table th:nth-child(3) { width: 20%; }
+.quizzes-section .users-table td:nth-child(4), .quizzes-section .users-table th:nth-child(4) { width: 8%; text-align:center; }
+.quizzes-section .users-table td:nth-child(5), .quizzes-section .users-table th:nth-child(5) { width: auto; }
+
+/* Truncate long question text with ellipsis */
+.quizzes-section .users-table td:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Actions cell alignment */
+.quizzes-section .users-table .actions-cell { display:flex; gap:8px; justify-content:flex-end; }
+
+@media (max-width: 880px) {
+  .quizzes-section .users-table td:nth-child(2) { white-space: normal; max-width: none; }
+  .quizzes-section .users-table thead th { font-size: 0.95rem; }
+}
+

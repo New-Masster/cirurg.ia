@@ -153,7 +153,7 @@ const NotificationsPage = ({ onBack }) => {
               <input type="text" value={acceptMatricula} onChange={e => setAcceptMatricula(e.target.value)} style={{width:'100%', padding:8}} />
             </div>
             <div style={{marginTop:12}}>
-              <label style={{display:'block', marginBottom:6}}>Role a atribuir:</label>
+              <label style={{display:'block', marginBottom:6}}>Tipo de acesso a atribuir:</label>
               <select value={acceptRole} onChange={e => setAcceptRole(e.target.value)} style={{width:'100%', padding:8}}>
                 <option value="estudante">Estudante</option>
                 <option value="prof_saude">Prof. da Saúde</option>
