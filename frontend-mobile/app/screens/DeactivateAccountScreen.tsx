@@ -102,7 +102,9 @@ const DeactivateAccountScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           <Text style={styles.description}>
-            Tem certeza que deseja desativar sua conta? Uma vez desativada, não é possível ativá-la novamente. Para desativar digite sua senha:
+            Tem certeza que deseja desativar sua conta?
+            {'\n'}Uma vez desativada, só possível ativá-la novamente com a aprovação do administrador.
+            {'\n'}Para desativar digite sua senha:
           </Text>
 
           <View style={styles.inputWrapper}>

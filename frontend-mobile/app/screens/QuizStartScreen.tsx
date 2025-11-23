@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: '500', color: 'rgb(74,80,85)', marginBottom: 12 },
   heroImage: { width: '100%', height: 196, borderRadius: 20, backgroundColor: '#E6F3FF', marginBottom: 16, resizeMode: 'cover' },
   description: { fontSize: 16, color: 'rgb(30,30,30)', lineHeight: 22, marginBottom: 28 },
-  startButton: { backgroundColor: 'rgb(95,189,255)', paddingVertical: 14, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  startButton: { backgroundColor: 'rgb(95,189,255)', paddingVertical: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   startButtonText: { color: '#fff', fontSize: 18, fontWeight: '700' },
 });
 
