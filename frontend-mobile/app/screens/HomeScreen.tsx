@@ -86,6 +86,13 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [reportModalVisible, setReportModalVisible] = useState(false);
   const [selectedReport, setSelectedReport] = useState<any | null>(null);
 
+  const formatScore = (val: any) => {
+    if (val == null) return '0%';
+    const n = Number(val);
+    if (Number.isNaN(n)) return String(val);
+    return Number.isInteger(n) ? `${n}%` : `${n.toFixed(2)}%`;
+  };
+
   const openReport = (report: any) => {
     setSelectedReport(report);
     setReportModalVisible(true);
@@ -723,7 +730,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                 ) : null}
 
                 {selectedReport.score != null ? (
-                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{selectedReport.score ?? 0}%</Text></Text>
+                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{formatScore(selectedReport.score)}</Text></Text>
                 ) : null}
 
                 {selectedReport.time_ms != null ? (

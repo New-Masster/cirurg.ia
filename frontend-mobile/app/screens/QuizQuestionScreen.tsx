@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Alert, ActivityIndicator, Dimensions } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -32,6 +32,14 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<any[]>([]); // { question_id, selected_answer_id, time_spent_ms, answered_at }
   const [questionStartMs, setQuestionStartMs] = useState<number>(Date.now());
+
+  // Helper: reduz um título às primeiras N palavras (usado apenas nesta tela)
+  const summarizeTitle = (t: string | undefined | null, maxWords = 4) => {
+    if (!t || typeof t !== 'string') return '';
+    const parts = t.trim().split(/\s+/);
+    if (parts.length <= maxWords) return t;
+    return parts.slice(0, maxWords).join(' ') + '...';
+  };
 
   // load quiz if not provided or if provided quiz is only a summary (no questions)
   useEffect(() => {
@@ -210,12 +218,12 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
     <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[0,1]} style={{ flex: 1 }}>
       <SafeAreaView style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
+          <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
           <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
             <Image source={returnIcon} style={styles.backImage} />
           </TouchableOpacity>
           <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
-            <Text style={styles.title}>{localQuiz.title}</Text>
+            <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">{summarizeTitle(localQuiz.title, 3)}</Text>
           </View>
           <View style={styles.headerRightPlaceholder} />
         </View>
@@ -359,7 +367,7 @@ const styles = StyleSheet.create({
   backButton: { width: 44, height: 44, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
   backImage: { width: 35, height: 35, resizeMode: 'contain' },
   headerTitleWrap: { position: 'absolute', left: 0, right: 0, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontWeight: '700', color: 'rgb(74,80,85)', textAlign: 'center' },
+  title: { fontSize: 18, fontWeight: '700', color: 'rgb(74,80,85)', textAlign: 'center', maxWidth: Dimensions.get('window').width - 140, marginLeft: 16 },
   headerRightPlaceholder: { width: 44, height: 44 },
 
   cardWrap: { alignSelf: 'center', width: '100%', maxWidth: 337, borderRadius: 24, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 24, marginTop: 12, shadowColor: 'rgb(123,102,255)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 6 },
@@ -368,8 +376,8 @@ const styles = StyleSheet.create({
   questionText: { fontSize: 16, color: 'rgb(30,30,30)', lineHeight: 24, marginBottom: 18 },
 
   optionsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 24 },
-  optionButton: { width: '48%', paddingVertical: 12, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(123,102,255,0.12)', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 2, marginBottom: 12 },
-  optionText: { color: 'rgb(74,80,85)', fontSize: 16 },
+  optionButton: { width: '48%', paddingVertical: 14, paddingHorizontal: 12, minHeight: 84, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(123,102,255,0.12)', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 2, marginBottom: 12 },
+  optionText: { color: 'rgb(74,80,85)', fontSize: 16, textAlign: 'center', lineHeight: 22 },
   optionTextWhite: { color: '#fff' },
 
   // selected option: use the same lilac as other primary lilac buttons
