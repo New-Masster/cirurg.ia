@@ -19,9 +19,7 @@
   align-items:center;
   gap:8px;
 }
-.quizzes-section .section-title { margin: 0; }
-/* Match NotificationsPage h1 size for section titles inside quizzes/instruments */
-.quizzes-section .section-title { font-size: 1.8rem; }
+/* Section titles use the global .section-title rule in theme.css */
 
 /* Restore original left alignment for Quizzes section title (override dashboard global padding) */
 .quizzes-section .section-content-wrapper {

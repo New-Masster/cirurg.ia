@@ -125,7 +125,6 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
       <div className="section-header-actions">
         <h1 className="section-title">Criação e Edição de Instrumentos</h1>
         <div>
-          {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
           <button className="btn-primary" style={{ marginLeft: 8 }} onClick={openCreate}>Novo Instrumento</button>
         </div>
       </div>

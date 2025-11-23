@@ -11,6 +11,7 @@ from fastapi import Body
 from .. import models as _models
 from typing import List
 import json
+from sqlalchemy import func
 
 router = APIRouter(tags=["Notificações"])
 
@@ -106,12 +107,14 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
 
     msg = (n.message or '').lower()
     related_email = n.related_email or (payload.get('email') if payload else None)
+    if related_email:
+        related_email = str(related_email).strip().lower()
 
     if 'nova solicitação de cadastro' in msg or 'solicitação de cadastro' in msg:
         # criar usuário
         if not related_email:
             raise HTTPException(status_code=400, detail='E-mail relacionado ausente')
-        existing = db.query(_models.User).filter(_models.User.email == related_email).first()
+        existing = db.query(_models.User).filter(func.lower(_models.User.email) == related_email).first()
         if existing:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Usuário já existe')
 
@@ -146,8 +149,21 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
                 except Exception:
                     name = None
 
-        # Gera senha no formato pedido: 'cesmac' + 3 dígitos aleatórios (ex: cesmac042)
-        temp_pass = f"cesmac{random.randint(0,999):03d}"
+        # Gera senha no formato pedido: 'cesmac' + últimos 3 dígitos da matrícula, se disponível.
+        # Se matrícula não estiver disponível ou não contiver dígitos, cai para o comportamento aleatório antigo.
+        def _suffix_from_matricula(mat):
+            if not mat:
+                return f"{random.randint(0,999):03d}"
+            s = str(mat)
+            # extrai apenas dígitos
+            digits = ''.join(ch for ch in s if ch.isdigit())
+            if digits:
+                return digits[-3:].zfill(3)
+            # se não houver dígitos, tenta usar os últimos 3 caracteres (pad left se necessário)
+            trimmed = s[-3:]
+            return trimmed.rjust(3, '0')
+
+        temp_pass = f"cesmac{_suffix_from_matricula(matricula)}"
         hashed = hash_password(temp_pass)
 
         # role opcional: prioriza role enviada pelo admin no body,
@@ -179,11 +195,21 @@ def accept_notification(note_id: int, data: dict | None = Body(None), db: Sessio
         # reset de senha
         if not related_email:
             raise HTTPException(status_code=400, detail='E-mail relacionado ausente')
-        user = db.query(_models.User).filter(_models.User.email == related_email).first()
+        user = db.query(_models.User).filter(func.lower(_models.User.email) == related_email).first()
         if not user:
             raise HTTPException(status_code=404, detail='Usuário não encontrado')
-        # Gera senha temporária no formato 'cesmac' + 3 dígitos aleatórios
-        temp_pass = f"cesmac{random.randint(0,999):03d}"
+        # Gera senha temporária no formato 'cesmac' + últimos 3 dígitos da matrícula do usuário, se disponível
+        def _suffix_from_user_mat(u):
+            mat = getattr(u, 'matricula', None)
+            if not mat:
+                return f"{random.randint(0,999):03d}"
+            s = str(mat)
+            digits = ''.join(ch for ch in s if ch.isdigit())
+            if digits:
+                return digits[-3:].zfill(3)
+            return s[-3:].rjust(3, '0')
+
+        temp_pass = f"cesmac{_suffix_from_user_mat(user)}"
         user.hashed_password = hash_password(temp_pass)
         user.reset_code = None
         user.reset_code_expiry = None

@@ -99,7 +99,7 @@ const LoginPage = ({ onLoginSuccess }) => {
             {/* Campo de E-mail */}
             <div className="input-group icon-input">
               <FiMail className="input-icon" />
-              <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
+              <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value.toLowerCase())} required />
             </div>
 
             {/* Campo de Senha */}
@@ -152,10 +152,10 @@ const LoginPage = ({ onLoginSuccess }) => {
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
             <input type="text" placeholder="Matrícula" value={forgotMatricula} onChange={e => setForgotMatricula(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
-        <div className="input-group icon-input" style={{marginTop: '8px'}}>
-            <FiMail className="input-icon" />
-            <input type="email" placeholder="Seu e-mail" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
-        </div>
+    <div className="input-group icon-input" style={{marginTop: '8px'}}>
+      <FiMail className="input-icon" />
+      <input type="email" placeholder="Seu e-mail" value={forgotEmail} onChange={e => setForgotEmail(e.target.value.toLowerCase())} style={{border: 'none', padding: '10px 0'}} />
+    </div>
         <button 
           className="login-button" 
           style={{marginTop: '15px'}}
@@ -188,10 +188,10 @@ const LoginPage = ({ onLoginSuccess }) => {
         <div className="input-group icon-input" style={{marginTop: '10px'}}>
             <input type="text" placeholder="Nome e Sobrenome" value={contactName} onChange={e => setContactName(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>
-        <div className="input-group icon-input" style={{marginTop: '8px'}}>
-            <FiMail className="input-icon" />
-            <input type="email" placeholder="Seu e-mail de contato" value={contactEmail} onChange={e => setContactEmail(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
-        </div>
+    <div className="input-group icon-input" style={{marginTop: '8px'}}>
+      <FiMail className="input-icon" />
+      <input type="email" placeholder="Seu e-mail de contato" value={contactEmail} onChange={e => setContactEmail(e.target.value.toLowerCase())} style={{border: 'none', padding: '10px 0'}} />
+    </div>
         <div className="input-group icon-input" style={{marginTop: '8px'}}>
             <input type="text" placeholder="Matrícula" value={contactMatricula} onChange={e => setContactMatricula(e.target.value)} style={{border: 'none', padding: '10px 0'}} />
         </div>

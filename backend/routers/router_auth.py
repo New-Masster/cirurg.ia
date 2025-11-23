@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from ..database import get_db
 from .. import models, schemas
 from ..auth import (
@@ -23,7 +24,9 @@ router = APIRouter(tags=["Autenticação (Login, Logout, Recuperação)"])
 @router.post("/users/", response_model=schemas.User, summary="Criar Usuário Estudante")
 def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     """Endpoint público para a criação de um novo usuário com o role padrão 'estudante'."""
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
+    # normalize email to lowercase for storage and uniqueness checks
+    email_lc = (user.email or '').strip().lower()
+    db_user = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
 
@@ -34,7 +37,7 @@ def create_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
     hashed_password = hash_password(user.password)
     db_user = models.User(
-        email=user.email,
+        email=email_lc,
         matricula=user.matricula,
         name=user.name,
         hashed_password=hashed_password,
@@ -76,7 +79,9 @@ def login(user_credentials: schemas.UserLogin, db: Session = Depends(get_db)):
     junto com dados públicos do usuário (id, email, name, role, avatar).
     Suporta tanto `/login` quanto `/login/` para compatibilidade com clientes.
     """
-    db_user = db.query(models.User).filter(models.User.email == user_credentials.email).first()
+    # normalize login email to lowercase so casing is ignored
+    email_lc = (user_credentials.email or '').strip().lower()
+    db_user = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
     if not db_user or not verify_password(user_credentials.password, db_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email ou senha incorretos.")
 
@@ -133,7 +138,9 @@ def forgot_password(
     um administrador realize o reset e informe o usuário por e-mail do sistema.
     """
     # Valida usuário por matrícula + email
-    user = db.query(models.User).filter(models.User.email == request.email, models.User.matricula == request.matricula).first()
+    # normalize email in request
+    email_lc = (request.email or '').strip().lower()
+    user = db.query(models.User).filter(func.lower(models.User.email) == email_lc, models.User.matricula == request.matricula).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário com matrícula e email informados não encontrado.")
 
@@ -141,7 +148,7 @@ def forgot_password(
     try:
         from ..models import Notification
         # include structured payload for the reset request as well
-        payload = {'matricula': request.matricula, 'email': request.email}
+        payload = {'matricula': request.matricula, 'email': email_lc}
         note = Notification(
             message=f"Solicitação de recuperação de senha - matrícula: {request.matricula} | email: {request.email}",
             related_email=user.email,
@@ -162,7 +169,8 @@ def request_registration(request: schemas.RegistrationRequest, db: Session = Dep
     """Recebe uma solicitação pública de criação de conta. Em vez de criar o usuário imediatamente,
     registra uma notificação para que um admin analise e crie o usuário (ou recuse)."""
     # Verifica se já existe um usuário com o mesmo e-mail ou matrícula
-    existing = db.query(models.User).filter(models.User.email == request.email).first()
+    email_lc = (request.email or '').strip().lower()
+    existing = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
 
@@ -179,13 +187,13 @@ def request_registration(request: schemas.RegistrationRequest, db: Session = Dep
         # store structured payload for reliable parsing later by admins
         payload = {
             'name': request.name,
-            'email': request.email,
+            'email': email_lc,
             'matricula': request.matricula,
             'requested_role': request.role
         }
         note = Notification(
             message=f"Nova solicitação de cadastro: {request.name}{matricula_part}{role_part}",
-            related_email=request.email,
+            related_email=email_lc,
             visibility='admin',
             payload=json.dumps(payload)
         )
@@ -203,7 +211,8 @@ def reset_password_code(
     db: Session = Depends(get_db)
 ):
     """Verifica o código e redefine a senha do usuário."""
-    user = db.query(models.User).filter(models.User.email == request.email).first()
+    email_lc = (request.email or '').strip().lower()
+    user = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
     if not user or not user.reset_code or not user.reset_code_expiry:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Solicite um novo código.")
 
