@@ -123,7 +123,7 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
           <View style={styles.contentContainer}>
             <View style={styles.titleContainer}>
               <Text style={styles.title}>Cadastrar</Text>
-              <Text style={styles.subtitle}>Lorem ipmsum</Text>
+              <Text style={styles.subtitle}>Crie sua conta</Text>
             </View>
           </View>
         <View style={styles.formContainer}>

@@ -195,10 +195,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
           <View style={styles.contentContainer}>
             <View style={styles.loginTextContainer}>
               <Text style={styles.loginTitle}>Entrar</Text>
-              <Text style={styles.loginSubtitle}>
-                Lorem ipsum dolor sit amet consectetur. Eget nisl quisque
-                adipiscing nisl.
-              </Text>
+              <Text style={styles.loginSubtitle}>Acesse sua conta para continuar.</Text>
             </View>
 
             <View style={styles.inputContainer}>
