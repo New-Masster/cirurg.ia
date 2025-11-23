@@ -115,7 +115,8 @@
 .cancel-button { background: #e9eef7; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
 .delete-link { background: transparent; color: #d9534f; border: none; cursor: pointer; }
 
-.section-title { margin: 12px 0; font-size: 1.25rem; }
+/* Section titles are standardized globally in theme.css (.section-title) */
+
 
 /* Modal-specific small styles reused */
 .form-actions { display:flex; gap:12px; justify-content:flex-end; margin-top:12px; }

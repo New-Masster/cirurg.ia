@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Dimensions } from 'react-native';
 import API from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
@@ -77,6 +77,7 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
         if (!mounted) return;
         if (resp.ok) {
           const data = await resp.json();
+          console.log('[TrackDetail] fetched trial data.quizzes ->', data.quizzes);
           // normalize backend fields to match UI expectations
           const rawBanner = data.image ?? data.banner ?? null;
           const resolvedBanner = (() => {
@@ -102,18 +103,34 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
             category: data.category,
             banner: resolvedBanner,
             students: data.num_students ?? data.students ?? 0,
-            quizzes: (data.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })) ,
+            quizzes: (data.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: getQuestionCount(q), completed: 0 })) ,
             status: data.status ?? (data.is_active ? 'Ativa' : 'Não iniciada')
           };
           // If this view was reached from a trial attempt, prefer the `trialQuizzes` passed via navigation
           try {
             const passed = route?.params?.trialQuizzes;
             const passedAttempt = route?.params?.trialAttemptId;
+            const dataQuizById: Record<string | number, any> = {};
+            if (Array.isArray(data.quizzes)) {
+              for (const dq of data.quizzes) dataQuizById[dq.id] = dq;
+            }
             if (Array.isArray(passed) && passed.length > 0 && passedAttempt) {
-              normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+                normalized.quizzes = passed.map((q: any) => {
+                  const id = q.id ?? q.quiz_id;
+                  const fallback = dataQuizById[id] ?? null;
+                  const title = q.title ?? q.name ?? (fallback ? (fallback.title ?? fallback.name ?? '') : '');
+                  const questions = getQuestionCount(q) || (fallback ? getQuestionCount(fallback) : 0);
+                  return { id, title, difficulty: 'Fácil', questions, completed: 0 };
+                });
             } else if ((Array.isArray(normalized.quizzes) && normalized.quizzes.length === 0) && Array.isArray(passed) && passed.length > 0) {
               // fallback: if no trialAttemptId provided, only use passed quizzes when remote is empty
-              normalized.quizzes = passed.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+              normalized.quizzes = passed.map((q: any) => {
+                const id = q.id ?? q.quiz_id;
+                const fallback = dataQuizById[id] ?? null;
+                const title = q.title ?? q.name ?? (fallback ? (fallback.title ?? fallback.name ?? '') : '');
+                const questions = getQuestionCount(q) || (fallback ? getQuestionCount(fallback) : 0);
+                return { id, title, difficulty: 'Fácil', questions, completed: 0 };
+              });
             }
           } catch (e) {}
           setRemoteTrail(normalized);
@@ -127,6 +144,7 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
             if (!mounted) return;
             if (pubResp.ok) {
               const pdata = await pubResp.json();
+              console.log('[TrackDetail] fetched public trial pdata.quizzes ->', pdata.quizzes);
               const rawBanner = pdata.image ?? pdata.banner ?? null;
               const resolvedBanner = (() => {
                 if (!rawBanner) return null;
@@ -150,13 +168,13 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
                 category: pdata.category,
                 banner: resolvedBanner,
                 students: pdata.num_students ?? pdata.students ?? 0,
-                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 })),
+                quizzes: (pdata.quizzes || []).map((q: any) => ({ id: q.id, title: q.title, difficulty: 'Fácil', questions: getQuestionCount(q), completed: 0 })),
                 status: pdata.status ?? (pdata.is_active ? 'Ativa' : 'Não iniciada')
               };
               // Prefer quizzes from the trial attempt when available — simplified fallback
               // attemptQuizzes and passed quizzes (from navigation params) are best-effort sources
-              if (Array.isArray(attemptQuizzes) && attemptQuizzes.length > 0) {
-                normalized.quizzes = attemptQuizzes.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: q.num_questions ?? q.num_questions, completed: 0 }));
+                if (Array.isArray(attemptQuizzes) && attemptQuizzes.length > 0) {
+                normalized.quizzes = attemptQuizzes.map((q: any) => ({ id: q.id ?? q.quiz_id, title: q.title ?? q.name ?? '', difficulty: 'Fácil', questions: getQuestionCount(q), completed: 0 }));
               }
               setRemoteTrail(normalized);
             }
@@ -189,6 +207,7 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
         if (!mounted) return;
         if (resp.ok) {
           const data = await resp.json();
+          console.log('[TrackDetail] fetched attempt data.quizzes ->', data.quizzes);
           setAttemptData(data);
         } else {
           setAttemptData(null);
@@ -202,6 +221,24 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
   }, [trialAttemptId, token]);
 
   const trail = remoteTrail ?? initialTrail;
+  const WINDOW_WIDTH = Dimensions.get('window').width;
+  // Helper: reduz um título às primeiras N palavras (usado apenas nesta tela)
+  const summarizeTitle = (t: string | undefined | null, maxWords = 6) => {
+    if (!t || typeof t !== 'string') return '';
+    const parts = t.trim().split(/\s+/);
+    if (parts.length <= maxWords) return t;
+    return parts.slice(0, maxWords).join(' ') + '...';
+  };
+  // Helper: derive question count from various possible backend shapes
+  const getQuestionCount = (q: any) => {
+    const src = q && q.quiz ? q.quiz : q;
+    if (!src) return 0;
+    if (typeof src.num_questions === 'number') return src.num_questions;
+    if (typeof src.questions === 'number') return src.questions;
+    if (Array.isArray(src.questions)) return src.questions.length;
+    if (typeof src.questions_count === 'number') return src.questions_count;
+    return 0;
+  };
   const renderItem = (q: any) => {
     const title = q.title;
     const difficulty = q.difficulty ?? 'Fácil';
@@ -236,28 +273,34 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
     }
 
     const completed = symbol === 'OK';
+    // Debug: log quizzes that still resolve to zero questions so we can inspect backend shape
+    try {
+      const qc = getQuestionCount(q);
+      if (qc === 0) {
+        console.log('[TrackDetail] quiz has 0 questions ->', q);
+      }
+    } catch (e) {}
 
     return (
       <View style={styles.item}>
-          <View style={styles.itemLeft}>
+        <View style={styles.itemLeft}>
           <View style={styles.itemLetterBox}>
             <Text style={styles.itemLetter}>D</Text>
           </View>
 
-          {/* difficulty placed immediately to the right of the image */}
-          <View style={styles.metaCenter}>
-            <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
+          <View style={styles.itemContentColumn}>
+            <Text style={styles.itemTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text>
+            <View style={styles.metaCenter}>
+              <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
+              <View style={styles.metaRight}>
+                <Text style={[styles.statusSymbol, completed ? styles.statusGreen : styles.statusWarning]}>{completed ? '✓' : '!'}</Text>
+                <View style={styles.pill}><Text style={styles.pillText}>{scoreText}</Text></View>
+              </View>
+            </View>
           </View>
-
-          <View style={styles.itemInfo}>
-            <Text style={styles.itemTitle}>{title}</Text>
-          </View>
-
         </View>
-        <View style={styles.itemRight}> 
-          <Text style={[styles.statusSymbol, completed ? styles.statusGreen : styles.statusWarning]}>{completed ? '✓' : '!'}</Text>
-          <View style={styles.pill}><Text style={styles.pillText}>{scoreText}</Text></View>
-        </View>
+
+        {/* status symbol moved into the meta row to appear left of the question-count pill */}
       </View>
     );
   };
@@ -584,7 +627,9 @@ const styles = StyleSheet.create({
   itemLetterBox: { width: 64, height: 64, borderRadius: 12, backgroundColor: 'rgb(244,241,255)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   itemLetter: { fontSize: 28, fontWeight: '700', color: 'rgb(123,102,255)' },
   itemInfo: { flex: 1, marginLeft: 8 },
-  metaCenter: { justifyContent: 'center', alignItems: 'flex-start', marginLeft: 12 },
+  itemContentColumn: { flex: 1, marginLeft: 8, justifyContent: 'center' },
+  metaCenter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginLeft: 12 },
+  metaRight: { flexDirection: 'row', alignItems: 'center' },
   itemTitle: { fontSize: 16, fontWeight: '600', color: 'rgb(47, 52, 58)' },
   itemMeta: { fontSize: 12, color: 'rgb(111,121,128)' },
   itemMetaValue: { color: 'rgb(52,199,89)', fontWeight: '700' },

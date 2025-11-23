@@ -114,7 +114,6 @@ const QuizResultScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Text style={styles.smallText}>Questões</Text>
               </View>
             </View>
-            <View style={styles.xpPill}><Text style={styles.xpText}>+{xp} XP</Text></View>
           </View>
 
           {/* If this quiz belongs to a trial attempt, offer actions: go back to TrackDetail or start next quiz if available */}

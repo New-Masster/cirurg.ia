@@ -52,3 +52,23 @@
 
 /* Utility helpers */
 .text-on-brand { color: var(--on-primary); }
+
+/* Global standardization for section titles used across the app.
+   Ensures headings like "Bem-vindo, <user>!" and
+   "Gerenciamento de Usuários" share the same position, size and color.
+   Components should remove local overrides and rely on this rule. */
+.section-title {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 24px 0;
+  font-size: 1.8rem;
+  color: var(--color-primary-500);
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+/* Fallbacks for components that render plain h1 without class */
+h1.section-title, .section-content-wrapper h1, .dashboard-main .section-container h1 {
+  text-align: left;
+}

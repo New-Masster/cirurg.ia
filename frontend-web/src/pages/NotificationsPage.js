@@ -103,8 +103,7 @@ const NotificationsPage = ({ onBack }) => {
     <div className="notifications-page">
       <div className="section-content-wrapper" style={{ paddingLeft: 0 }}>
         <div style={{display:'flex', justifyContent:'space-between', alignItems:'center'}}>
-          <h1 className="section-title">Aprovações Pendentes</h1>
-          <button className="btn-secondary" onClick={onBack}>Voltar</button>
+          <h1 className="section-title">Pendências</h1>
         </div>
 
         {loading ? (

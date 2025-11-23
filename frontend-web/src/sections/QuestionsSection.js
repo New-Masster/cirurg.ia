@@ -56,7 +56,6 @@ const QuestionsSection = ({ onBack }) => {
       <div className="section-header-actions">
         <h1 className="section-title">Criação e Edição de Questões</h1>
         <div>
-          {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
           <button className="btn-primary" style={{marginLeft:8}} onClick={() => { setEditingQuestionId(null); setShowEditModal(true); }}>Criar questão</button>
         </div>
       </div>

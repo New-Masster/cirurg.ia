@@ -50,7 +50,24 @@ const TrialResultScreen: React.FC<any> = ({ navigation, route }) => {
 
   const totalScore = report?.total_score ?? attempt?.total_score ?? 0;
   const maxScore = report?.max_score ?? attempt?.max_score ?? 0;
-  const percent = report?.percent ?? (maxScore ? Math.round((totalScore / maxScore) * 100) : 0);
+
+  // Compute numeric percentage (0-100). Prefer server-provided `report.percent` if present,
+  // otherwise compute from scores. Then build a display string with up to 2 decimals
+  // and omit decimals when the number is effectively an integer.
+  let percentNumber = 0;
+  if (report && report.percent != null && !isNaN(Number(report.percent))) {
+    percentNumber = Number(report.percent);
+  } else if (maxScore) {
+    percentNumber = (Number(totalScore) / Number(maxScore)) * 100;
+  } else {
+    percentNumber = 0;
+  }
+
+  // sanitize
+  if (!isFinite(percentNumber) || isNaN(percentNumber)) percentNumber = 0;
+
+  const isInteger = Math.abs(percentNumber - Math.round(percentNumber)) < 1e-9;
+  const percentDisplay = isInteger ? String(Math.round(percentNumber)) : percentNumber.toFixed(2).replace('.', ',');
 
   return (
     <SafeAreaView style={styles.container}>
@@ -60,7 +77,7 @@ const TrialResultScreen: React.FC<any> = ({ navigation, route }) => {
       <ScrollView contentContainerStyle={{ padding: 20 }}>
         <View style={styles.card}>
           <Text style={styles.lead}>Resumo</Text>
-          <Text style={styles.big}>{percent}%</Text>
+          <Text style={styles.big}>{percentDisplay}%</Text>
           <Text style={styles.small}>{totalScore} / {maxScore} pontos</Text>
         </View>
 

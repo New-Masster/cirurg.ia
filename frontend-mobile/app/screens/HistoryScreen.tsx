@@ -34,6 +34,13 @@ export default function HistoryScreen({ navigation }: Props) {
   const [reportModalVisible, setReportModalVisible] = useState(false);
   const [selectedReport, setSelectedReport] = useState<any | null>(null);
 
+  const formatScore = (val: any) => {
+    if (val == null) return '0%';
+    const n = Number(val);
+    if (Number.isNaN(n)) return String(val);
+    return Number.isInteger(n) ? `${n}%` : `${n.toFixed(2)}%`;
+  };
+
   const openReport = (report: any) => {
     setSelectedReport(report);
     setReportModalVisible(true);
@@ -121,29 +128,31 @@ export default function HistoryScreen({ navigation }: Props) {
                             <Text style={styles.letter}>{(quizTitle || 'Q').charAt(0).toUpperCase()}</Text>
                           </View>
                           <View style={styles.metaColumn}>
-                            <Text style={styles.cardTitle}>{quizTitle}</Text>
-                            <View style={styles.rowSmall}>
-                              <Text style={styles.muted}>Feito dia</Text>
-                              <Text style={styles.green}> {dateLabel}</Text>
-                            </View>
-                            <View style={styles.rowSmall}>
-                              <Text style={styles.muted}>Score</Text>
-                              <Text style={styles.green}> {score != null ? `${score}%` : '—'}</Text>
+                            <Text style={styles.cardTitle} numberOfLines={2} ellipsizeMode="tail">{quizTitle}</Text>
+                            <View style={styles.rowSmallWithButton}>
+                              <View>
+                                <View style={styles.rowSmall}>
+                                  <Text style={styles.muted}>Feito dia</Text>
+                                  <Text style={styles.green}> {dateLabel}</Text>
+                                </View>
+                                <View style={styles.rowSmall}>
+                                  <Text style={styles.muted}>Score</Text>
+                                  <Text style={styles.green}> {score != null ? `${score}%` : '—'}</Text>
+                                </View>
+                              </View>
+                              <TouchableOpacity style={styles.playButton} onPress={() => {
+                                const r = it.report_json || {};
+                                const correct = r.correct_count != null ? r.correct_count : null;
+                                const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
+                                const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
+                                const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
+                                const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
+                                openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
+                              }}>
+                                <Text style={styles.playText}>Relatório</Text>
+                              </TouchableOpacity>
                             </View>
                           </View>
-                        </View>
-                        <View style={styles.rightRow}>
-                          <TouchableOpacity style={styles.playButton} onPress={() => {
-                            const r = it.report_json || {};
-                            const correct = r.correct_count != null ? r.correct_count : null;
-                            const incorrect = r.incorrect_count != null ? r.incorrect_count : null;
-                            const total = r.per_question ? r.per_question.length : ((correct != null || incorrect != null) ? ((correct || 0) + (incorrect || 0) + (r.skipped_count || 0)) : null);
-                            const scoreVal = r.percent != null ? r.percent : (it.total_score && it.max_score ? Math.round((it.total_score / it.max_score) * 100) : null);
-                            const time_ms = it.time_spent_ms != null ? it.time_spent_ms : (r.time_total_ms != null ? r.time_total_ms : null);
-                            openReport({ correct, incorrect, total, score: scoreVal, time_ms, attempts: 1 });
-                          }}>
-                            <Text style={styles.playText}>Relatório</Text>
-                          </TouchableOpacity>
                         </View>
                       </View>
                     );
@@ -180,7 +189,7 @@ export default function HistoryScreen({ navigation }: Props) {
                 ) : null}
 
                 {selectedReport.score != null ? (
-                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{selectedReport.score ?? 0}%</Text></Text>
+                  <Text style={styles.modalLine}>Nota final: <Text style={styles.modalValue}>{formatScore(selectedReport.score)}</Text></Text>
                 ) : null}
 
                 {selectedReport.time_ms != null ? (
@@ -362,6 +371,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4
 },
+  rowSmallWithButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8
+  },
   muted: {
     fontSize: 12,
     color: 'rgb(111,121,128)',
@@ -385,9 +400,7 @@ const styles = StyleSheet.create({
     minWidth: 72,
     height: 36,
     justifyContent: 'center',
-    position: 'absolute',
-    right: 16,
-    transform: [{ translateY: -2 }],
+    // positioned by parent layout (no absolute positioning)
   },
   playText: {
     color: '#fff',

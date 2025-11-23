@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from ..database import get_db
 from .. import models, schemas
 from ..auth import get_current_user, get_current_active_user_with_role, hash_password, verify_password
@@ -132,7 +133,9 @@ def register_user_by_admin(
     Roles aceitos: 'estudante', 'prof_saude', 'estagiario'. A criação de 'super_admin' só é permitida por um super_admin.
     Protegido contra duplicação de email.
     """
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
+    # normalize email for uniqueness checks and storage
+    email_lc = (user.email or '').strip().lower()
+    db_user = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
     if db_user:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email já registrado.")
 
@@ -153,7 +156,7 @@ def register_user_by_admin(
     hashed_password = hash_password(user.password)
     
     new_user = models.User(
-        email=user.email,
+        email=email_lc,
         matricula=user.matricula,
         name=user.name,
         hashed_password=hashed_password,
@@ -214,10 +217,12 @@ def update_user(
         db_user.name = user_data.name
         
     if user_data.email is not None and user_data.email != db_user.email:
-        existing_email = db.query(models.User).filter(models.User.email == user_data.email).first()
+        # normalize incoming email for comparison
+        email_lc = (user_data.email or '').strip().lower()
+        existing_email = db.query(models.User).filter(func.lower(models.User.email) == email_lc).first()
         if existing_email and existing_email.id != db_user.id: # Checagem de duplicação
              raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este email já está em uso.")
-        db_user.email = user_data.email
+        db_user.email = email_lc
         
     if user_data.role is not None:
         try:

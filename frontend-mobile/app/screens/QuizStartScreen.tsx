@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Dimensions } from 'react-native';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenProps } from '@react-navigation/stack';
@@ -27,6 +27,14 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
   const trialQuizzes = route?.params?.trialQuizzes ?? null;
   const [quiz, setQuiz] = useState<any | null>(passedQuiz ?? null);
   const [loading, setLoading] = useState(false);
+
+  // Helper: reduz um título às primeiras N palavras (usado apenas nesta tela)
+  const summarizeTitle = (t: string | undefined | null, maxWords = 4) => {
+    if (!t || typeof t !== 'string') return '';
+    const parts = t.trim().split(/\s+/);
+    if (parts.length <= maxWords) return t;
+    return parts.slice(0, maxWords).join(' ') + '...';
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -61,18 +69,18 @@ const QuizStartScreen: React.FC<Props> = ({ navigation, route }) => {
     <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[0,1]} style={{ flex: 1 }}>
       <SafeAreaView style={styles.container}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
+          <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
           <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
             <Image source={returnIcon} style={styles.backImage} />
           </TouchableOpacity>
           <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
-            <Text style={styles.title}>{quiz?.title ?? 'Titulo do Quiz'}</Text>
+            <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">{summarizeTitle(quiz?.title ?? 'Titulo do Quiz', 3)}</Text>
           </View>
           <View style={styles.headerRightPlaceholder} />
         </View>
 
         <LinearGradient colors={['rgb(208,228,255)', 'rgb(240,248,255)']} start={[0,0]} end={[1,1]} style={styles.cardWrap}>
-          <Text style={styles.cardTitle}>{quiz?.title ?? 'Título do Quiz'}</Text>
+          <Text style={styles.cardTitle}>{summarizeTitle(quiz?.title ?? 'Título do Quiz', 6)}</Text>
           {/* show quiz cover when available. Prefer dedicated `quiz.image`, then question.photo, then legacy `quiz.resume` when it contains a path/URL */}
           {(() => {
             const maybeImage = quiz ? (quiz.image || quiz.photo || quiz.resume) : null;
@@ -283,7 +291,7 @@ const styles = StyleSheet.create({
     resizeMode: 'contain'
   },
   headerTitleWrap: { position: 'absolute', left: 0, right: 0, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 20, fontWeight: '700', color: 'rgb(74,80,85)', textAlign: 'center' },
+  title: { fontSize: 18, fontWeight: '700', color: 'rgb(74,80,85)', textAlign: 'center', maxWidth: Dimensions.get('window').width - 140, marginLeft: 16 },
   headerRightPlaceholder: { width: 44, height: 44 },
   cardWrap: { alignSelf: 'center', width: '100%', maxWidth: 337, borderRadius: 24, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 24, marginTop: 12, shadowColor: 'rgb(123,102,255)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.12, shadowRadius: 8, elevation: 6 },
   cardTitle: { fontSize: 18, fontWeight: '500', color: 'rgb(74,80,85)', marginBottom: 12 },
