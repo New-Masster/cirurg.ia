@@ -7,7 +7,7 @@ import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context'
 const banner = require('../../assets/images/Frame 1171.png'); // usar mesma imagem do QuizStartScreen
 const logoPlaceholder = require('../../assets/images/Logo.png');
 const returnIcon = require('../../assets/images/Return.png');
-const heartIcon = require('../../assets/images/Badges Favorite Search.png');
+//const heartIcon = require('../../assets/images/Badges Favorite Search.png');
 // usersIcon removed per UI request
 const playIcon = require('../../assets/images/play button.png');
 // certIcon removed per UI request
@@ -239,15 +239,20 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
 
     return (
       <View style={styles.item}>
-        <View style={styles.itemLeft}>
+          <View style={styles.itemLeft}>
           <View style={styles.itemLetterBox}>
             <Text style={styles.itemLetter}>D</Text>
           </View>
+
+          {/* difficulty placed immediately to the right of the image */}
+          <View style={styles.metaCenter}>
+            <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
+          </View>
+
           <View style={styles.itemInfo}>
             <Text style={styles.itemTitle}>{title}</Text>
-            <Text style={styles.itemMeta}>Dificuldade: <Text style={styles.itemMetaValue}>{difficulty}</Text></Text>
-            <Text style={styles.itemMeta}>Questões: <Text style={styles.itemMetaValue}>{q.questions ?? 0}</Text></Text>
           </View>
+
         </View>
         <View style={styles.itemRight}> 
           <Text style={[styles.statusSymbol, completed ? styles.statusGreen : styles.statusWarning]}>{completed ? '✓' : '!'}</Text>
@@ -273,9 +278,12 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
           <View style={styles.topSection}>
             <View style={styles.titleRow}>
               <Text style={styles.trackTitle}>{trail.title}</Text>
-              <TouchableOpacity style={styles.heartInline} onPress={() => {/* placeholder for favorite action */}}>
-                <Image source={heartIcon} style={styles.heartImage} />
-              </TouchableOpacity>
+                {/* Heart icon (favoritar) - aparece no canto direito ao lado do título da trilha */}
+                {/*
+                <TouchableOpacity style={styles.heartInline} onPress={() => {}}>
+                  <Image source={heartIcon} style={styles.heartImage} />
+                </TouchableOpacity>
+                */}
             </View>
 
             {/* summary + category */}
@@ -548,6 +556,7 @@ const styles = StyleSheet.create({
   heartWrap: { width: 44, height: 44 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 6 },
   heartInline: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+  /* Heart icon appears here (favorite action) */
   topSection: { paddingHorizontal: 16 },
   trackTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
   trackSubtitle: { color: 'rgb(88, 100, 112)', marginBottom: 12 },
@@ -574,7 +583,8 @@ const styles = StyleSheet.create({
   itemLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   itemLetterBox: { width: 64, height: 64, borderRadius: 12, backgroundColor: 'rgb(244,241,255)', justifyContent: 'center', alignItems: 'center', marginRight: 12 },
   itemLetter: { fontSize: 28, fontWeight: '700', color: 'rgb(123,102,255)' },
-  itemInfo: { flex: 1 },
+  itemInfo: { flex: 1, marginLeft: 8 },
+  metaCenter: { justifyContent: 'center', alignItems: 'flex-start', marginLeft: 12 },
   itemTitle: { fontSize: 16, fontWeight: '600', color: 'rgb(47, 52, 58)' },
   itemMeta: { fontSize: 12, color: 'rgb(111,121,128)' },
   itemMetaValue: { color: 'rgb(52,199,89)', fontWeight: '700' },

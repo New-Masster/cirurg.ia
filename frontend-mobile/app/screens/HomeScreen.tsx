@@ -383,9 +383,14 @@ const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <Text style={styles.userName}>{user?.name ?? 'Usuário'}</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.notificationButton}>
-            <Image source={roundIcon} style={styles.notificationIcon} />
-          </TouchableOpacity>
+          {/*
+            Notification (bell) icon - aparece ao lado do nome do usuário, canto direito.
+            Comentado para remover visualmente; mantenho o bloco para possível restauração.
+
+            <TouchableOpacity style={styles.notificationButton}>
+              <Image source={roundIcon} style={styles.notificationIcon} />
+            </TouchableOpacity>
+          */}
         </View>
 
         {/* Resumo Quizzes */}

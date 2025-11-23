@@ -102,9 +102,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
       try {
         const ping = await axios.get(String(API) + '/', { timeout: 5000 });
         console.log('API root reachable, status=', ping.status);
-      } catch (pingErr) {
-        console.warn('API root not reachable before login attempt', String(API), pingErr?.message || pingErr);
-        notify('Falha de conexão', `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErr?.message || String(pingErr)}\nVerifique se a URL da API está correta no app (Login > Editar API).`, 'error');
+      } catch (pingErr: any) {
+        const pingErrMessage = pingErr?.message || String(pingErr);
+        console.warn('API root not reachable before login attempt', String(API), pingErrMessage);
+        notify(
+          'Falha de conexão',
+          `Não foi possível alcançar o servidor em ${String(API)}.\nErro: ${pingErrMessage}\nVerifique se a URL da API está correta no app (Login > Editar API).`,
+          'error'
+        );
         setLoading(false);
         return;
       }
@@ -254,47 +259,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }: any) => {
                 <Feather name={rememberMe ? 'check-square' : 'square'} size={18} color="#000" />
                 <Text> Lembrar-me </Text>
               </TouchableOpacity>
-
-              <TouchableOpacity onPress={async () => {
-                const current = String(API);
-                setApiInput(current);
-                setEditingApi(true);
-              }} style={{ paddingHorizontal: 8, paddingVertical: 6 }}>
-                <Text style={{ color: '#333' }}>Editar API</Text>
-              </TouchableOpacity>
             </View>
-
-            {editingApi ? (
-              <View style={{ padding: 12, marginTop: 12, borderRadius: 8, backgroundColor: '#F6F6F6' }}>
-                <Text style={{ marginBottom: 6, fontWeight: '600' }}>API URL</Text>
-                <TextInput
-                  value={apiInput}
-                  onChangeText={setApiInput}
-                  placeholder="http://192.168.x.x:8000"
-                  style={{ borderWidth: 1, borderColor: '#DDD', padding: 8, borderRadius: 6, marginBottom: 8 }}
-                  autoCapitalize="none"
-                />
-                <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                  <TouchableOpacity onPress={() => setEditingApi(false)} style={{ padding: 8 }}>
-                    <Text>Cancelar</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={async () => {
-                    try {
-                      const v = apiInput.trim();
-                      if (!v) throw new Error('URL inválida');
-                      API.set(v);
-                      await AsyncStorage.setItem('apiUrl', v);
-                      setEditingApi(false);
-                      notify('Tudo certo.', 'URL da API atualizada.', 'success');
-                    } catch (e) {
-                      notify('Erro', 'Não foi possível salvar a URL da API.', 'error');
-                    }
-                  }} style={{ padding: 8 }}>
-                    <Text style={{ fontWeight: '700' }}>Salvar</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : null}
 
             <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
               <Text style={styles.linkText}>Não tem uma conta? Cadastre-se</Text>
@@ -323,15 +288,16 @@ const styles = StyleSheet.create({
   },
   logo: {
     alignSelf: 'center',
-    marginTop: height * 0.12,
-    marginBottom: height * 0.05,
+    marginTop: Math.max(8, height * 0.04),
+    marginBottom: Math.max(6, height * 0.02),
     width: Math.min(306, width * 0.82),
     height: Math.min(204, height * 0.25),
   },
   contentContainer: {
     width: Math.min(336, width * 0.9),
     alignSelf: 'center',
-    paddingBottom: height * 0.15,
+    paddingTop: 1,
+    paddingBottom: height * 0.1,
     gap: height * 0.04,
   },
   loginTextContainer: {
@@ -408,7 +374,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   linkText: {
-    marginTop: height * 0.025, 
+    marginTop: height * 0.010, 
     marginBottom: height * 0.03, 
     textAlign: 'center',
     fontSize: Math.max(14, width * 0.04),
