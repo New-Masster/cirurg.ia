@@ -217,6 +217,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const getSectionTitle = (section) => {
     switch (section) {
       case 'dashboard': return 'Dashboard';
+      case 'notifications': return 'Solicitações';
       case 'users': return 'Usuários';
       case 'register-user': return 'Cadastro de Usuário';
       case 'view-user': return 'Detalhes do Usuário';
@@ -282,7 +283,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       case 'dashboard':
         return (
           <div className="section-content-wrapper">
-            <h1>Bem-vindo, {userName}!</h1>
+            <h1 className="section-title">Bem-vindo, {userName}!</h1>
             <div className="dashboard-cards-and-users">
               <div className="dashboard-cards-grid">
                 {filteredCards.length === 0 ? (

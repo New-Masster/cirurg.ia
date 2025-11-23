@@ -29,7 +29,6 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [passwordModalMessage, setPasswordModalMessage] = useState('');
   const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user, payload? }
 
   const handleDelete = () => {
@@ -58,7 +57,6 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
     setPendingAction({ type: 'reactivate', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    setPasswordModalMessage(`Deseja reativar este usuário? ${user.name} (ID: ${user.id}). Após reativação o usuário poderá voltar a acessar o sistema.`);
   };
 
   // Confirmação de senha generalizada para editar ou deletar

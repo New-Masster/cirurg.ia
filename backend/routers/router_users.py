@@ -355,6 +355,12 @@ def upload_avatar(file: UploadFile = File(...), current_user: schemas.TokenData 
 @router.get('/users/me/avatar', summary='Obter URL pública do avatar do usuário autenticado')
 def get_avatar_url(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
-    if not db_user or not db_user.avatar:
-        raise HTTPException(status_code=404, detail='Avatar não encontrado')
-    return {'avatar_url': db_user.avatar}
+    if not db_user:
+        # Usuário não encontrado: manter 404
+        raise HTTPException(status_code=404, detail='Usuário não encontrado')
+
+    # Se o usuário existe mas não tem avatar definido, retornamos 200 com
+    # um campo `avatar_url` vazio em vez de 404. Isso evita que o frontend
+    # receba erro quando o usuário ainda não enviou avatar e permite que o
+    # cliente escolha um fallback local (ex: `/logo192.png`).
+    return {'avatar_url': db_user.avatar or ''}

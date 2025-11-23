@@ -20,6 +20,13 @@
   gap:8px;
 }
 .quizzes-section .section-title { margin: 0; }
+/* Match NotificationsPage h1 size for section titles inside quizzes/instruments */
+.quizzes-section .section-title { font-size: 1.8rem; }
+
+/* Restore original left alignment for Quizzes section title (override dashboard global padding) */
+.quizzes-section .section-content-wrapper {
+  padding-left: 0 !important;
+}
 .quizzes-section .error { color: #c0392b; }
 
 .btn-icon {

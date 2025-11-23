@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FiEdit, FiTrash2, FiPlus, FiEye } from 'react-icons/fi';
+import { FiEdit, FiPlus, FiEye } from 'react-icons/fi';
 import axios from 'axios';
 import { ReactComponent as DesativarUsuarioIcon } from '../assets/icons/desativar_usuario.svg';
 import { ReactComponent as AtivarUsuarioIcon } from '../assets/icons/ativar_usuario.svg';
@@ -35,7 +35,6 @@ const UsersSection = ({
   onViewUser
 }) => {
   const [userToEdit, setUserToEdit] = useState(null);
-  const [userToDelete, setUserToDelete] = useState(null);
   // UI filters
   const [nameFilter, setNameFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -46,7 +45,6 @@ const UsersSection = ({
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [passwordModalMessage, setPasswordModalMessage] = useState('');
   const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user }
 
   // Função para abrir o modal de edição imediatamente (fluxo: editar -> confirmar senha)
@@ -69,7 +67,7 @@ const UsersSection = ({
     setPendingAction({ type: 'delete', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    setPasswordModalMessage(`Deseja inativar este usuário? ${user.name} (ID: ${user.id}). Após inativação o usuário não poderá acessar o sistema nem editar seu perfil.`);
+    
   };
 
   // Função para iniciar reativação (abre modal de senha com mensagem específica)
@@ -82,7 +80,7 @@ const UsersSection = ({
     setPendingAction({ type: 'reactivate', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    setPasswordModalMessage(`Deseja reativar este usuário? ${user.name} (ID: ${user.id}). Após reativação o usuário poderá voltar a acessar o sistema.`);
+    
   };
 
   // Quando o EditUserModal submete as alterações, ele chamará onRequestConfirm(payload)
@@ -91,7 +89,7 @@ const UsersSection = ({
     setPendingAction({ type: 'edit', user: { ...userToEdit, _payload: payload } });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    setPasswordModalMessage('Confirme sua senha para aplicar as alterações no usuário.');
+    
     // Mantemos o EditUserModal aberto até confirmação para melhor UX? Vamos fechar aqui
     setUserToEdit(null); // fecha o modal de edição para mostrar o confirm
   };
@@ -281,7 +279,7 @@ const UsersSection = ({
               ) : (
                 (() => {
                   // apply client-side filters
-                  const normalize = (s) => (s || '').toString().normalize && (s || '').toString().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase() || (s || '').toString().toLowerCase();
+                  const normalize = (s) => ((s || '').toString().normalize && (s || '').toString().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()) || (s || '').toString().toLowerCase();
                   const visibleUsers = (sortedUsers || []).filter(u => {
                     const matchesName = nameFilter ? normalize(u.name).includes(normalize(nameFilter)) : true;
                     const matchesRole = roleFilter ? (u.role || '') === roleFilter : true;
@@ -365,7 +363,7 @@ const UsersSection = ({
           onConfirm={handleConfirmPassword}
           loading={passwordModalLoading}
           error={passwordModalError}
-          message={passwordModalMessage || 'Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.'}
+          message={passwordModalError || 'Somente usuários com acesso ao gerenciador podem executar esta ação. Por favor, digite sua senha para confirmar.'}
           illustration={(() => {
             if (pendingAction?.type === 'delete') return escudoDesativarIcon;
             if (pendingAction?.type === 'reactivate') return escudoAtivarIcon;

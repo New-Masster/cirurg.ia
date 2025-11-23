@@ -93,15 +93,16 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
 
   return (
     <div className="quizzes-section dashboard-users-card full-width-card">
-      <div className="section-header-actions">
-        <h1 className="section-title">Quizzes</h1>
-        <div>
-          {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
-          <button className="btn-primary" style={{marginLeft:8}} onClick={() => onCreate && onCreate()}>Criar Quiz</button>
+      <div className="section-content-wrapper">
+        <div className="section-header-actions">
+          <h1 className="section-title">Criação e Edição de Quizzes</h1>
+          <div>
+            {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
+            <button className="btn-primary" style={{marginLeft:8}} onClick={() => onCreate && onCreate()}>Criar Quiz</button>
+          </div>
         </div>
-      </div>
 
-      <div className="quizzes-list">
+        <div className="quizzes-list">
         {loading && <div>Carregando quizzes...</div>}
         {error && <div className="error">{error}</div>}
         {!loading && !error && quizzes.length === 0 && (
@@ -159,6 +160,7 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
       {/* Attempt detail modal */}
       <AttemptDetailModal attemptId={selectedAttemptId} isOpen={attemptDetailOpen} onClose={() => { setAttemptDetailOpen(false); setSelectedAttemptId(null); }} />
     </div>
+  </div>
   );
 };
 

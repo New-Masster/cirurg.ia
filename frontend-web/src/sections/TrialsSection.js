@@ -83,7 +83,7 @@ const TrialsSection = ({ onCreate, onBack, onView, onViewStats }) => {
   return (
     <div className="quizzes-section dashboard-users-card full-width-card">
       <div className="section-header-actions">
-        <h1 className="section-title">Trilhas</h1>
+        <h1 className="section-title">Criação e Edição de Trilhas</h1>
         <div>
           {onBack && <button className="btn-secondary" onClick={onBack}>Voltar</button>}
           <button className="btn-primary" style={{marginLeft:8}} onClick={() => onCreate && onCreate()}>Criar Trilha</button>

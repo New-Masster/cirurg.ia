@@ -22,6 +22,8 @@ const QuizCreateSection = ({ onBack }) => {
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   // debounced search
+  const initialCategoryRef = React.useRef(category);
+
   useEffect(() => {
     let mounted = true;
     if (!searchQuery || searchQuery.trim() === '') { setSearchResults([]); return; }
@@ -109,8 +111,8 @@ const QuizCreateSection = ({ onBack }) => {
         if (!mounted) return;
         if (Array.isArray(res.data) && res.data.length > 0) {
           setCategories(res.data);
-          // if current category not in list, set to first
-          if (!res.data.includes(category)) setCategory(res.data[0]);
+          // if initial category (when component mounted) not in list, set to first
+          if (!res.data.includes(initialCategoryRef.current)) setCategory(res.data[0]);
         } else {
           setCategories(CATEGORIES);
         }

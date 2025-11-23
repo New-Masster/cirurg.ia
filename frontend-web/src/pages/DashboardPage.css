@@ -162,6 +162,42 @@
   color: var(--color-primary-500);
 }
 
+/* Align section content with the search/title bar on the dashboard.
+   The search bar uses a left offset; apply the same left padding so
+   section titles begin at the same x coordinate. Responsive fallback
+   reduces padding on narrow screens. */
+.dashboard-main .section-container .section-content-wrapper {
+  padding-left: 59px; /* 43px container offset + 16px title margin */
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+  .dashboard-main .section-container .section-content-wrapper {
+    padding-left: 24px;
+  }
+}
+
+/* Ensure all section titles (including those inside cards) are aligned
+   and positioned consistently below the search/title bar */
+.dashboard-main .section-container .section-title,
+.dashboard-main .section-container h1 {
+  width: 100%;
+  text-align: left;
+  margin: 0 0 24px 0;
+  font-size: 1.8rem;
+  color: var(--color-primary-500);
+}
+
+/* Stronger rule to ensure titles inside the dashboard content are left-aligned
+   even if higher-level containers set text-align:center. This aligns
+   'Bem-vindo' and 'Aprovações Pendentes' with other section titles. */
+.dashboard-main .section-container .section-content-wrapper h1,
+.dashboard-main .section-container .section-title,
+.section-content-wrapper h1.section-title {
+  text-align: left !important;
+  margin-left: 0 !important;
+}
+
 /* Estilos de Botão de Ação (Ações de Usuário) */
 .actions-cell {
     display: flex;
