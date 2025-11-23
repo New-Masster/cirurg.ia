@@ -94,7 +94,6 @@ const LoginPage = ({ onLoginSuccess }) => {
       <div className="login-right-panel">
         <div className="login-form">
           <h2>Entrar</h2>
-          <p>Lorem ipsum</p>
 
           <form onSubmit={handleLogin}>
             {/* Campo de E-mail */}
@@ -119,7 +118,7 @@ const LoginPage = ({ onLoginSuccess }) => {
               
               <div className="remember-me-checkbox">
                 <input type="checkbox" id="remember-me" className="custom-checkbox" />
-                <label htmlFor="remember-me">Remember me</label>
+                <label htmlFor="remember-me">Lembrar me</label>
               </div>
             </div>
 

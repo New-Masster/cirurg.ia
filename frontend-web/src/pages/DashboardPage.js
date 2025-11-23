@@ -4,6 +4,7 @@ import { FiUsers, FiUserCheck, FiBookOpen, FiSettings } from 'react-icons/fi';
 import NotificationsDropdown from '../components/NotificationsDropdown';
 import NotificationsPage from './NotificationsPage';
 import InstrumentsSection from '../sections/InstrumentsSection';
+import cirurgia from '../assets/cirurgia.svg';
 import InstrumentCreateSection from '../sections/InstrumentCreateSection';
 import InstrumentEditSection from '../sections/InstrumentEditSection';
 import QuizCreateSection from '../sections/QuizCreateSection';
@@ -46,6 +47,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [quizzesCount, setQuizzesCount] = useState(null);
+  const [trialsCount, setTrialsCount] = useState(null);
   const [search, setSearch] = useState('');
   const [allUsers, setAllUsers] = useState([]);
   const [activeSection, setActiveSection] = useState('dashboard');
@@ -97,6 +99,15 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
         } catch (err) {
           console.error('Erro ao buscar quizzes:', err.response ? err.response.data : err.message);
           setQuizzesCount(0);
+        }
+        // fetch trials count
+        try {
+          const restr = await axios.get(`${API_BASE_URL}/trials/`, { headers: { Authorization: `Bearer ${token}` } });
+          const trialsList = restr.data || [];
+          setTrialsCount(Array.isArray(trialsList) ? trialsList.length : 0);
+        } catch (err) {
+          console.error('Erro ao buscar trilhas:', err.response ? err.response.data : err.message);
+          setTrialsCount(0);
         }
       } catch (err) {
         console.error("Erro ao buscar usuários:", err.response ? err.response.data : err.message);
@@ -193,7 +204,30 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       value: quizzesCount === null ? '...' : quizzesCount,
       description: 'Quizzes cadastrados no sistema.'
     }
+    ,
+    {
+      key: 'trails',
+      icon: <FiBookOpen size={32} className="dashboard-icon" />,
+      title: 'Trilhas',
+      value: trialsCount === null ? '...' : trialsCount,
+      description: 'Trilhas cadastradas no sistema.'
+    }
   ];
+
+  const getSectionTitle = (section) => {
+    switch (section) {
+      case 'dashboard': return 'Dashboard';
+      case 'users': return 'Usuários';
+      case 'register-user': return 'Cadastro de Usuário';
+      case 'view-user': return 'Detalhes do Usuário';
+      case 'instruments': return 'Instrumentos';
+      case 'quizzes': return 'Quizzes';
+      case 'trials': return 'Trilhas';
+      case 'questions': return 'Questões';
+      case 'settings': return 'Configurações';
+      default: return 'Dashboard';
+    }
+  };
 
   // Filtro de cards pelo termo de pesquisa
   const filteredCards = cards.filter(card => {
@@ -250,7 +284,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           <div className="section-content-wrapper">
             <h1>Bem-vindo, {userName}!</h1>
             <div className="dashboard-cards-and-users">
-              <div className="dashboard-cards-col">
+              <div className="dashboard-cards-grid">
                 {filteredCards.length === 0 ? (
                   <div className="no-cards-msg">Nenhum card encontrado.</div>
                 ) : (
@@ -264,10 +298,9 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
                   ))
                 )}
               </div>
-              
-              {/* Tabela de Resumo de Usuários no Dashboard */}
-              <div className="dashboard-users-card summary-card">
-                <div className="users-card-title">Usuários Recentes</div>
+
+              {/* Recent users table below the cards */}
+              <div className="dashboard-users-card summary-card" style={{marginTop:20}}>
                 <div className="users-table-card">
                   <div className="users-table-wrapper">
                     <table className="users-table">
@@ -275,7 +308,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
                       <tr>
                         <th>Nome</th>
                         <th>Email</th>
-                        <th>Role</th>
+                        <th>Nível de Acesso</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -479,8 +512,8 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       <div className="main-content-area">
         <header className="dashboard-header">
           <div className="header-left">
-            <span className="header-title">Cirurg.IA</span>
-          </div>
+              <img src={cirurgia} alt="Cirurg.IA" className="header-logo" />
+            </div>
           <div className="header-right" style={{display:'flex', gap:8, alignItems:'center'}}>
             <NotificationsDropdown onRefresh={() => { /* noop for now */ }} />
             <button className="user-settings-btn" title="Configurações do usuário" onClick={() => setActiveSection('settings')}>
@@ -489,9 +522,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           </div>
         </header>
         <div className="dashboard-search-bar">
-          <span className="page-title">
-            {activeSection === 'users' ? 'Usuários' : activeSection === 'register-user' ? 'Cadastro de Usuário' : 'Dashboard'}
-          </span>
+          <span className="page-title">{getSectionTitle(activeSection)}</span>
           <input
             type="text"
             placeholder="Pesquisar..."
@@ -507,7 +538,6 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
         </div>
           </div>
           <footer className="dashboard-footer">
-            <img src="/logo192.png" alt="Logo" className="footer-logo" />
             <span className="footer-text">© 2025 Cirurg.IA . Todos os direitos reservados.</span>
           </footer>
         </div>

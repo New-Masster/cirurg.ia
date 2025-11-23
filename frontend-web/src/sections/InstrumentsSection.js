@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { FiEdit, FiTrash2 } from 'react-icons/fi';
+import { FiEdit, FiTrash2, FiEye } from 'react-icons/fi';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
@@ -24,7 +24,8 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [photoViewerUrl, setPhotoViewerUrl] = useState(null);
+  const [detailsInstrument, setDetailsInstrument] = useState(null);
+  const [detailsClosing, setDetailsClosing] = useState(false);
 
   const token = () => localStorage.getItem('userToken');
 
@@ -66,6 +67,17 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
       similars: inst.similars || '',
     });
     setShowModal(true);
+  };
+
+  const openDetails = (inst) => {
+    setDetailsClosing(false);
+    setDetailsInstrument(inst);
+  };
+
+  const closeDetails = () => {
+    // trigger exit animation then clear
+    setDetailsClosing(true);
+    setTimeout(() => setDetailsInstrument(null), 240);
   };
 
   const handleDelete = async (inst) => {
@@ -125,50 +137,34 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
           <div>Nenhum instrumento cadastrado.</div>
         )}
         {!loading && !error && instruments.length > 0 && (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="quizzes-table">
-              <thead>
-                <tr>
-                  <th>Foto</th>
-                  <th>ID</th>
-                  <th>Nome</th>
-                  <th>Resumo / Descrição</th>
-                  <th>Tipos</th>
-                  <th>Funções</th>
-                  <th>Aplicação</th>
-                  <th>Criado em</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {instruments.map(inst => (
-                  <tr key={inst.id}>
-                    <td style={{ width: 80 }}>
-                      {inst.photo ? (
-                        <img onClick={() => setPhotoViewerUrl(inst.photo)} src={inst.photo} alt={inst.name || 'foto'} style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 6, cursor: 'pointer' }} />
-                      ) : (
-                        <div style={{ width: 64, height: 48, background: '#f1f5f9', borderRadius: 6 }} />
-                      )}
-                    </td>
-                    <td>{inst.id}</td>
-                    <td>{inst.name || '—'}</td>
-                    <td style={{ maxWidth: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{inst.resume || inst.description || '—'}</td>
-                    <td>{inst.types || '—'}</td>
-                    <td>{inst.main_functions || '—'}</td>
-                    <td>{inst.application || '—'}</td>
-                    <td>{inst.created_at ? new Date(inst.created_at).toLocaleString() : '—'}</td>
-                    <td>
-                      <button className="btn-icon" title="Editar" onClick={() => openEdit(inst)}>
-                        <FiEdit size={16} />
-                      </button>
-                      <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(inst)} style={{ marginLeft: 8 }}>
-                        <FiTrash2 size={16} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="instruments-grid">
+            {instruments.map(inst => (
+              <div key={inst.id} className="instrument-card" role="button" tabIndex={0} onClick={() => openDetails(inst)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') openDetails(inst); }}>
+                <div className="instrument-image" style={{ cursor: 'pointer' }}>
+                  {inst.photo ? (
+                    <img src={inst.photo} alt={inst.name || 'foto'} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 8 }} />
+                  ) : (
+                    <div style={{ width: '100%', height: 110, background: '#f1f5f9', borderRadius: 8 }} />
+                  )}
+                </div>
+                <div className="instrument-body">
+                  <div className="instrument-name">{inst.name || '—'}</div>
+                  <div className="instrument-resume">{inst.resume || inst.description || '—'}</div>
+                  <div className="instrument-meta">{inst.types || '—'}</div>
+                </div>
+                <div className="instrument-actions" onClick={e => e.stopPropagation()}>
+                  <button className="btn-icon" title="Ver detalhes" onClick={() => openDetails(inst)}>
+                    <FiEye size={16} />
+                  </button>
+                  <button className="btn-icon" title="Editar" onClick={() => openEdit(inst)} style={{ marginLeft: 8 }}>
+                    <FiEdit size={16} />
+                  </button>
+                  <button className="btn-icon btn-delete" title="Excluir" onClick={() => handleDelete(inst)} style={{ marginLeft: 8 }}>
+                    <FiTrash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -223,10 +219,40 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
         </div>
       )}
 
-      {photoViewerUrl && (
-        <div className="modal-overlay" onClick={() => setPhotoViewerUrl(null)}>
-          <div className="modal-card" style={{ maxWidth: 640, maxHeight: 480, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 12 }} onClick={e => e.stopPropagation()}>
-            <img src={photoViewerUrl} alt="Foto instrumento" style={{ maxWidth: '100%', maxHeight: '100%', width: '100%', height: 'auto', objectFit: 'contain', borderRadius: 6 }} />
+      {detailsInstrument && (
+        <div className={`modal-overlay ${detailsClosing ? 'exit' : 'enter'}`} onClick={closeDetails}>
+          <div className={`modal-card ${detailsClosing ? 'exit' : 'enter'}`} style={{ maxHeight: '80vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+              <div style={{ flex: '0 0 320px' }}>
+                {detailsInstrument.photo ? (
+                  <img src={detailsInstrument.photo} alt={detailsInstrument.name} style={{ width: 320, height: 220, objectFit: 'cover', borderRadius: 8 }} />
+                ) : (
+                  <div style={{ width: 320, height: 220, background: '#f1f5f9', borderRadius: 8 }} />
+                )}
+              </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ marginTop: 0 }}>{detailsInstrument.name}</h3>
+                <p style={{ color: '#444' }}>{detailsInstrument.resume || detailsInstrument.description}</p>
+                <div style={{ marginTop: 8 }}>
+                  <strong>Tipos:</strong> {detailsInstrument.types || '—'}
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <strong>Aplicação:</strong>
+                  <div style={{ color: '#333' }}>{detailsInstrument.application || '—'}</div>
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <strong>Funções principais:</strong>
+                  <div style={{ color: '#333' }}>{detailsInstrument.main_functions || '—'}</div>
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <strong>Lâmina e uso:</strong>
+                  <div style={{ color: '#333' }}>{detailsInstrument.blade_and_usage || '—'}</div>
+                </div>
+                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                  <button className="btn" onClick={closeDetails}>Fechar</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

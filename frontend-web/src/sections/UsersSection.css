@@ -102,9 +102,14 @@
 .actions-cell { display: flex; gap: 8px;}
 .action-btn { background: transparent; border: none; padding: 6px; cursor: pointer; border-radius: 6px; }
 .action-btn:hover { background: rgba(0,0,0,0.04); }
-.view-btn { color: var(--color-primary-500); }
-.edit-btn { color: var(--color-primary-500); }
+.view-btn { color: var(--neutral-800); }
+.edit-btn { color: var(--neutral-800); }
 .delete-btn { color: var(--color-warning); }
+
+/* SVG inline icons used in users table */
+.svg-icon { width: 16px; height: 16px; display: inline-block; vertical-align: middle; }
+.desativar-icon { fill: var(--color-warning); }
+.ativar-icon { fill: var(--neutral-800); }
 
 .back-button { background: transparent; border: none; color: var(--color-primary-500); cursor: pointer; padding: 6px 8px; display:flex; align-items:center; gap:6px; }
 .cancel-button { background: #e9eef7; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; }

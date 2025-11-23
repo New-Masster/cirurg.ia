@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import EditUserModal from '../components/EditUserModal';
 import PasswordConfirmModal from '../components/PasswordConfirmModal';
-import { FiChevronLeft, FiEdit, FiTrash2 } from 'react-icons/fi';
+import { FiChevronLeft, FiEdit } from 'react-icons/fi';
+import desativarUsuarioIcon from '../assets/icons/desativar_usuario.svg';
+import ativarUsuarioIcon from '../assets/icons/ativar_usuario.svg';
+import escudoReactivateIcon from '../assets/icons/escudo_ativar_usuario.svg';
 import './UsersSection.css';
 import { API_BASE_URL } from '../config';
 import resolveImageUrl from '../utils/resolveImageUrl';
@@ -21,11 +24,12 @@ const translateRole = (role) => {
   }
 };
 
-const UserViewSection = ({ user, onBack, onUserAction }) => {
+const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null }) => {
   const [editingUser, setEditingUser] = useState(null);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
+  const [passwordModalMessage, setPasswordModalMessage] = useState('');
   const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user, payload? }
 
   const handleDelete = () => {
@@ -38,6 +42,23 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
     setPendingAction({ type: 'delete', user });
     setPasswordModalError('');
     setPasswordModalOpen(true);
+  };
+
+  const handleReactivate = () => {
+    const isSuper = currentUserRole === 'super_admin';
+    if (!isSuper) {
+      alert('Apenas Super Administradores podem reativar usuários.');
+      return;
+    }
+    const isInactive = (user.is_active === false || user.is_active === 'false');
+    if (!isInactive) {
+      alert('Usuário já está ativo.');
+      return;
+    }
+    setPendingAction({ type: 'reactivate', user });
+    setPasswordModalError('');
+    setPasswordModalOpen(true);
+    setPasswordModalMessage(`Deseja reativar este usuário? ${user.name} (ID: ${user.id}). Após reativação o usuário poderá voltar a acessar o sistema.`);
   };
 
   // Confirmação de senha generalizada para editar ou deletar
@@ -79,6 +100,17 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
         setPasswordModalOpen(false);
         if (onUserAction) onUserAction();
         alert(`Usuário ${updated.name} atualizado com sucesso!`);
+      } else if (pendingAction?.type === 'reactivate') {
+        const REACTIVATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}/reactivate`;
+        const rr = await fetch(REACTIVATE_URL, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
+        if (!rr.ok) {
+          const txt = await rr.text();
+          throw new Error(txt || 'Falha ao reativar usuário');
+        }
+        setPasswordModalOpen(false);
+        if (onUserAction) onUserAction();
+        if (onBack) onBack();
+        alert(`Usuário ${pendingAction.user.name} reativado com sucesso.`);
       }
       setPendingAction(null);
     } catch (err) {
@@ -178,9 +210,15 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
           <button className="btn-primary" onClick={() => setEditingUser(user)} disabled={isSuperAdmin || isInactive} title={isSuperAdmin ? 'Não editável' : isInactive ? 'Usuário inativo' : 'Editar Informação'}>
             <FiEdit /> Editar Informação
           </button>
-          <button className="btn-danger" onClick={handleDelete} disabled={isSuperAdmin || isInactive} title={isSuperAdmin ? 'Não inativável' : isInactive ? 'Usuário inativo' : 'Inativar usuário'}>
-            <FiTrash2 /> Inativar usuário
-          </button>
+          {isInactive ? (
+            <button className="btn-primary" onClick={handleReactivate} title={currentUserRole === 'super_admin' ? 'Reativar usuário' : 'Apenas Super Admin'} disabled={currentUserRole !== 'super_admin'}>
+              <img src={ativarUsuarioIcon} alt="Reativar" style={{width:16, height:16, verticalAlign:'middle', marginRight:8}}/> Reativar usuário
+            </button>
+          ) : (
+            <button className="btn-danger" onClick={handleDelete} disabled={isSuperAdmin || isInactive} title={isSuperAdmin ? 'Não inativável' : isInactive ? 'Usuário inativo' : 'Inativar usuário'}>
+              <img src={desativarUsuarioIcon} alt="Inativar" style={{width:16, height:16, verticalAlign:'middle', marginRight:8}}/> Inativar usuário
+            </button>
+          )}
         </div>
       </div>
 
@@ -205,10 +243,10 @@ const UserViewSection = ({ user, onBack, onUserAction }) => {
         onConfirm={handleConfirmPassword}
         loading={passwordModalLoading}
         error={passwordModalError}
-        message={passwordModalError || (pendingAction?.type === 'delete' ? `Deseja inativar este usuário? ${pendingAction.user.name} (ID: ${pendingAction.user.id}). Após inativação o usuário não poderá acessar o sistema nem editar seu perfil.` : 'Confirme sua senha para aplicar as alterações no usuário.')}
-        illustration={pendingAction?.type === 'delete' ? '/images/shield-alert.svg' : '/images/shield-user.svg'}
-        title={pendingAction?.type === 'delete' ? 'Inativar usuário' : pendingAction?.type === 'edit' ? 'Editar usuário' : 'Confirme sua senha'}
-        primaryLabel={pendingAction?.type === 'delete' ? 'Inativar' : 'Confirmar'}
+        message={passwordModalError || (pendingAction?.type === 'delete' ? `Deseja inativar este usuário? ${pendingAction.user.name} (ID: ${pendingAction.user.id}). Após inativação o usuário não poderá acessar o sistema nem editar seu perfil.` : pendingAction?.type === 'reactivate' ? `Deseja reativar este usuário? ${pendingAction.user.name} (ID: ${pendingAction.user.id}).` : 'Confirme sua senha para aplicar as alterações no usuário.')}
+        illustration={pendingAction?.type === 'delete' ? '/images/shield-alert.svg' : pendingAction?.type === 'reactivate' ? escudoReactivateIcon : '/images/shield-user.svg'}
+        title={pendingAction?.type === 'delete' ? 'Inativar usuário' : pendingAction?.type === 'edit' ? 'Editar usuário' : pendingAction?.type === 'reactivate' ? 'Reativar usuário' : 'Confirme sua senha'}
+        primaryLabel={pendingAction?.type === 'delete' ? 'Inativar' : pendingAction?.type === 'reactivate' ? 'Reativar' : 'Confirmar'}
       />
     </div>
   );
