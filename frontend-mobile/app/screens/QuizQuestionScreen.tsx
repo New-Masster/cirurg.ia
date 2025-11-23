@@ -29,7 +29,6 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const [loading, setLoading] = useState(false);
 
   const [selected, setSelected] = useState<number | null>(null);
-  const [revealed, setRevealed] = useState(false);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<any[]>([]); // { question_id, selected_answer_id, time_spent_ms, answered_at }
   const [questionStartMs, setQuestionStartMs] = useState<number>(Date.now());
@@ -64,7 +63,6 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
                 }
                 // reset transient UI selection
                 setSelected(null);
-                setRevealed(false);
                 // set question start timestamp to now so time tracking resumes from resume moment
                 setQuestionStartMs(Date.now());
               }
@@ -96,10 +94,8 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
   const options = (localQuiz && localQuiz.questions && localQuiz.questions[index]) ? localQuiz.questions[index].options.map((o: any) => o.text) : [];
 
   function onSelect(i: number) {
-    if (revealed) return;
     setSelected(i);
-    setRevealed(true);
-    // persist answer and advance
+    // store locally (answers state) but do NOT auto-advance or immediately call backend
     if (!localQuiz || !localQuiz.questions || !localQuiz.questions[index]) return;
     const q = localQuiz.questions[index];
     const selectedOpt = q.options[i];
@@ -112,81 +108,79 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
     };
     const newAnswers = [...answers.filter(a => a.question_id !== q.id), ans];
     setAnswers(newAnswers);
+    // Do not save or advance here; wait for user to press 'Próxima pergunta'
+  }
 
-    // save to backend
-    (async () => {
-      try {
-        const headers: any = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-        // also compute total time_spent_ms as sum of per-answer times (helps sync)
-        const totalTime = newAnswers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
-        await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ answers_json: { answers: newAnswers }, time_spent_ms: totalTime }) });
-      } catch (e) {
-        // silently ignore; consider notifying user later
+  // Handle pressing Next: persist current answers and advance/finish like before
+  async function handleNext() {
+    if (!localQuiz || !localQuiz.questions || !localQuiz.questions[index]) return;
+    // ensure we have a selected answer for this question
+    if (selected === null) return;
+
+    const q = localQuiz.questions[index];
+    // compute total time
+    const newAnswers = answers;
+    try {
+      const headers: any = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const totalTime = newAnswers.reduce((acc: number, a: any) => acc + (a.time_spent_ms ? Number(a.time_spent_ms) : 0), 0);
+      await fetch(`${API}/attempts/${attemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ answers_json: { answers: newAnswers, current_index: index }, time_spent_ms: totalTime }) });
+    } catch (e) {
+      // ignore save errors for now
+    }
+
+    // advance or finish
+    const isLast = index >= ((localQuiz.questions?.length ?? 1) - 1);
+    if (!isLast) {
+      setIndex(index + 1);
+      setSelected(null);
+      setQuestionStartMs(Date.now());
+      return;
+    }
+
+    // finish attempt for single quiz
+    try {
+      const headers: any = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const resp = await fetch(`${API}/attempts/${attemptId}/finish`, { method: 'POST', headers });
+      if (!resp.ok) {
+        Alert.alert('Erro', 'Falha ao finalizar tentativa');
+        return;
       }
+      const report = await resp.json();
 
-      // after a short delay navigate to next question or finish
-      setTimeout(async () => {
-        const isLast = index >= ((localQuiz.questions?.length ?? 1) - 1);
-        if (!isLast) {
-          setIndex(index + 1);
-          setSelected(null);
-          setRevealed(false);
-        } else {
-          // finish attempt for single quiz
+      if (trialAttemptId) {
+        try {
+          const saveHeaders: any = { 'Content-Type': 'application/json' };
+          if (token) saveHeaders['Authorization'] = `Bearer ${token}`;
+          await fetch(`${API}/trials/attempts/${trialAttemptId}/quiz/${localQuiz.id}/save`, { method: 'POST', headers: saveHeaders, body: JSON.stringify({ score: report.total_score, report_json: report }) });
+
           try {
-            const headers: any = { 'Content-Type': 'application/json' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-            const resp = await fetch(`${API}/attempts/${attemptId}/finish`, { method: 'POST', headers });
-            if (!resp.ok) {
-              Alert.alert('Erro', 'Falha ao finalizar tentativa');
+            const taResp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers: saveHeaders });
+            if (taResp.ok) {
+              const taData = await taResp.json();
+              navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
               return;
             }
-            const report = await resp.json();
-
-            // If this quiz is part of a trial attempt, persist per-quiz report and return to TrackDetail
-            if (trialAttemptId) {
-              try {
-                const saveHeaders: any = { 'Content-Type': 'application/json' };
-                if (token) saveHeaders['Authorization'] = `Bearer ${token}`;
-                // save current quiz report into the trial attempt row
-                await fetch(`${API}/trials/attempts/${trialAttemptId}/quiz/${localQuiz.id}/save`, { method: 'POST', headers: saveHeaders, body: JSON.stringify({ score: report.total_score, report_json: report }) });
-
-                // fetch latest attempt to update progress and determine trial id for navigation
-                try {
-                  const taResp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { headers: saveHeaders });
-                  if (taResp.ok) {
-                      const taData = await taResp.json();
-                      // navigate to QuizResult so user sees result and can choose next action
-                      navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
-                      return;
-                    }
-                } catch (e) {
-                  // if fetching attempt failed, inform user and return to TrackDetail with trialAttemptId so they can retry
-                  Alert.alert('Aviso', 'Resultado salvo, mas houve falha ao atualizar o progresso da trilha. Retornando à tela da trilha.');
-                  navigation.navigate('TrackDetail', { trail: { id: null }, trialAttemptId, trialQuizzes });
-                  return;
-                }
-
-                // fallback: show QuizResult so user can choose next action
-                navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
-                return;
-              } catch (e) {
-                // if saving failed, inform and return to TrackDetail so user can retry saving there
-                Alert.alert('Erro', 'Falha ao salvar o resultado na trilha. Retornando à tela da trilha.');
-                navigation.navigate('TrackDetail', { trail: { id: null }, trialAttemptId, trialQuizzes });
-                return;
-              }
-            }
-
-            // not a trial: navigate to quiz result as before
-            navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
           } catch (e) {
-            Alert.alert('Erro', 'Falha ao finalizar tentativa');
+            Alert.alert('Aviso', 'Resultado salvo, mas houve falha ao atualizar o progresso da trilha. Retornando à tela da trilha.');
+            navigation.navigate('TrackDetail', { trail: { id: null }, trialAttemptId, trialQuizzes });
+            return;
           }
+
+          navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
+          return;
+        } catch (e) {
+          Alert.alert('Erro', 'Falha ao salvar o resultado na trilha. Retornando à tela da trilha.');
+          navigation.navigate('TrackDetail', { trail: { id: null }, trialAttemptId, trialQuizzes });
+          return;
         }
-      }, 500);
-    })();
+      }
+
+      navigation.replace('QuizResult', { report, quiz: localQuiz, trialAttemptId, trialQuizzes });
+    } catch (e) {
+      Alert.alert('Erro', 'Falha ao finalizar tentativa');
+    }
   }
 
   // reset questionStartMs when index changes so we measure time per question
@@ -244,15 +238,9 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
               const isSelected = selected === i;
               const styleArr: any[] = [styles.optionButton];
               const textStyle: any[] = [styles.optionText];
-              if (revealed) {
-                // we don't know correct on client; show selected as active
-                if (isSelected) {
-                  styleArr.push(styles.optionActive);
-                } else {
-                  styleArr.push(styles.optionNeutral);
-                }
-              } else if (isSelected) {
+              if (isSelected) {
                 styleArr.push(styles.optionActive);
+                textStyle.push(styles.optionTextWhite);
               }
 
               return (
@@ -261,6 +249,23 @@ const QuizQuestionScreen: React.FC<Props> = ({ navigation, route }) => {
                 </TouchableOpacity>
               );
             })}
+          </View>
+
+          {/* Botão Próxima Pergunta - habilitado somente quando o usuário escolher uma alternativa */}
+          <View style={{ marginBottom: 12 }}>
+            {(() => {
+              const isLastRender = index >= ((localQuiz.questions?.length ?? 1) - 1);
+              const label = isLastRender ? 'Concluir quiz' : 'Próxima pergunta';
+              return (
+                <TouchableOpacity
+                  disabled={selected === null}
+                  onPress={handleNext}
+                  style={ selected === null ? styles.nextButtonDisabled : styles.nextButton }
+                >
+                  <Text style={ selected === null ? styles.nextButtonTextDisabled : styles.nextButtonText }>{label}</Text>
+                </TouchableOpacity>
+              );
+            })()}
           </View>
 
           <View style={styles.progressRow}>
@@ -367,7 +372,8 @@ const styles = StyleSheet.create({
   optionText: { color: 'rgb(74,80,85)', fontSize: 16 },
   optionTextWhite: { color: '#fff' },
 
-  optionActive: { borderColor: 'rgba(95,189,255,0.9)' },
+  // selected option: use the same lilac as other primary lilac buttons
+  optionActive: { backgroundColor: 'rgb(123,102,255)', borderWidth: 0, shadowColor: 'rgba(0,0,0,0.12)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
   optionNeutral: { opacity: 0.95 },
   optionCorrect: { backgroundColor: 'rgb(95,189,255)', borderWidth: 0, shadowColor: 'rgba(0,0,0,0.12)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
   optionIncorrect: { backgroundColor: 'rgb(224,39,83)', borderWidth: 0, shadowColor: 'rgba(0,0,0,0.12)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
@@ -382,6 +388,11 @@ const styles = StyleSheet.create({
   pauseButtonText: { color: 'rgb(74,80,85)', fontWeight: '600' },
   abandonButton: { flex: 1, marginLeft: 8, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgb(224,39,83)', borderWidth: 0 },
   abandonButtonText: { color: '#fff', fontWeight: '600' },
+  // Next button uses the standard blue used elsewhere and shares border/shadow style
+  nextButton: { width: '100%', paddingVertical: 14, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgb(95,189,255)', shadowColor: 'rgba(0,0,0,0.12)', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.25, shadowRadius: 4, elevation: 4 },
+  nextButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  nextButtonDisabled: { width: '100%', paddingVertical: 14, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', borderWidth: 1, borderColor: 'rgba(95,189,255,0.18)' },
+  nextButtonTextDisabled: { color: 'rgb(74,80,85)', fontWeight: '700', fontSize: 16 },
 });
 
 export default QuizQuestionScreen;

@@ -523,7 +523,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>Deseja iniciar a Trilha</Text>
               <Text style={{ fontSize: 16, color: 'rgb(80,80,80)', marginBottom: 18 }}>{selectedTrail?.name ?? selectedTrail?.title}</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 12 }}>
-                <TouchableOpacity onPress={() => { setShowStartModal(false); setSelectedTrail(null); }} style={{ paddingVertical: 8, paddingHorizontal: 14 }}>
+                <TouchableOpacity onPress={() => { setShowStartModal(false); setSelectedTrail(null); }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, minWidth: 72, height: 36, justifyContent: 'center', alignItems: 'center' }}>
                   <Text style={{ color: 'rgb(80,80,80)', fontWeight: '600' }}>Cancelar</Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={async () => {
@@ -548,7 +548,7 @@ const QuizScreen: React.FC<Props> = ({ navigation }) => {
                   } finally {
                     setSelectedTrail(null);
                   }
-                }} style={{ backgroundColor: 'rgb(123,102,255)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 8 }}>
+                }} style={{ backgroundColor: 'rgb(123,102,255)', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, minWidth: 72, height: 36, justifyContent: 'center', alignItems: 'center' }}>
                   <Text style={{ color: '#fff', fontWeight: '700' }}>Iniciar</Text>
                 </TouchableOpacity>
               </View>
