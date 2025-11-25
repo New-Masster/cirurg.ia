@@ -454,6 +454,58 @@ def start_trial(trial_id: int, current_user: schemas.TokenData = Depends(get_cur
     return { 'trial_attempt_id': ta.id, 'trial_id': trial.id, 'quizzes': quizzes }
 
 
+@router.get('/trials/attempts', summary='Listar tentativas de trilha do usuário (opcional status)')
+def list_trial_attempts(status: Optional[str] = None, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Retorna as tentativas de trilha do usuário autenticado. Opcionalmente filtra por status (in_progress, finished, aborted)."""
+    db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
+    if not db_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
+
+    q = db.query(models.TrialAttempt).filter(models.TrialAttempt.user_id == db_user.id)
+    if status:
+        try:
+            enum_val = None
+            if status == 'in_progress':
+                enum_val = models.AttemptStatusEnum.in_progress
+            elif status == 'finished':
+                enum_val = models.AttemptStatusEnum.finished
+            elif status == 'aborted':
+                enum_val = models.AttemptStatusEnum.aborted
+            if enum_val is not None:
+                q = q.filter(models.TrialAttempt.status == enum_val)
+        except Exception:
+            pass
+
+    rows = q.order_by(models.TrialAttempt.started_at.desc()).all()
+    out = []
+    for a in rows:
+        # collect per-quiz rows
+        quizzes_out = []
+        try:
+            for taq in a.trial_quiz_attempts:
+                quizzes_out.append({
+                    'quiz_id': taq.quiz_id,
+                    'score': taq.score,
+                    'report': taq.report_json
+                })
+        except Exception:
+            quizzes_out = []
+
+        out.append({
+            'id': a.id,
+            'trial_id': a.trial_id,
+            'trial_title': a.trial.title if getattr(a, 'trial', None) and getattr(a.trial, 'title', None) else None,
+            'status': a.status.value if hasattr(a.status, 'value') else str(a.status),
+            'started_at': a.started_at.isoformat() if getattr(a, 'started_at', None) else None,
+            'finished_at': a.finished_at.isoformat() if getattr(a, 'finished_at', None) else None,
+            'time_spent_ms': a.time_spent_ms,
+            'quizzes': quizzes_out,
+            'report': a.report_json
+        })
+
+    return out
+
+
 @router.get('/trials/attempts/{attempt_id}', summary='Obter tentativa de trilha')
 def get_trial_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     ta = db.query(models.TrialAttempt).filter(models.TrialAttempt.id == attempt_id).first()

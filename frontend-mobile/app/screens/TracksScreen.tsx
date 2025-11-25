@@ -57,6 +57,8 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
   const token = useAuthStore((s) => s.token);
   const [trials, setTrials] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [inProgressTrialAttempt, setInProgressTrialAttempt] = useState<any | null>(null);
+  const [loadingTrialAttempt, setLoadingTrialAttempt] = useState<boolean>(false);
   const [showStartModal, setShowStartModal] = useState(false);
   const [selectedTrail, setSelectedTrail] = useState<any | null>(null);
 
@@ -84,6 +86,41 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
       }
     };
     load();
+    return () => { mounted = false; };
+  }, [token]);
+
+  // load user's in-progress trial attempts so we can offer resume from the main card
+  useEffect(() => {
+    let mounted = true;
+    const loadAttempts = async () => {
+      if (!token) {
+        setInProgressTrialAttempt(null);
+        return;
+      }
+      try {
+        setLoadingTrialAttempt(true);
+        const headers: any = { Authorization: `Bearer ${token}` };
+        const resp = await fetch(`${API}/trials/attempts?status=in_progress`, { headers });
+        if (!mounted) return;
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data) && data.length) {
+            // pick most recent
+            const chosen = data[0];
+            setInProgressTrialAttempt(chosen);
+          } else {
+            setInProgressTrialAttempt(null);
+          }
+        } else {
+          setInProgressTrialAttempt(null);
+        }
+      } catch (e) {
+        setInProgressTrialAttempt(null);
+      } finally {
+        if (mounted) setLoadingTrialAttempt(false);
+      }
+    };
+    loadAttempts();
     return () => { mounted = false; };
   }, [token]);
 
@@ -128,65 +165,92 @@ const TracksScreen: React.FC<Props> = ({ navigation }) => {
         <Text style={styles.title}>Trilhas</Text>
         <Text style={styles.subtitle}>Continue de onde parou</Text>
 
-        <LinearGradient
-          colors={['rgb(208,228,255)', 'rgb(240,248,255)']}
-          start={[0.1, 0.1]}
-          end={[1, 1]}
-          style={styles.card}
-        >
-          <View style={styles.cardRow}>
-            <View style={styles.cardLeft}>
-              <Text style={styles.category}>Categoria</Text>
-              <Text style={styles.quizTitle}>Título da Trilha</Text>
+        { inProgressTrialAttempt ? (
+          <LinearGradient
+            colors={['rgb(208,228,255)', 'rgb(240,248,255)']}
+            start={[0.1, 0.1]}
+            end={[1, 1]}
+            style={styles.card}
+          >
+            <View style={styles.cardRow}>
+              <View style={styles.cardLeft}>
+                <Text style={styles.category}>{inProgressTrialAttempt.trial_title || 'Trilha'}</Text>
+                <Text style={styles.quizTitle}>{inProgressTrialAttempt.trial_title || 'Título da Trilha'}</Text>
 
-              <TouchableOpacity onPress={() => { /* iniciar ou continuar trilha */ }}>
-                <LinearGradient
-                  colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
-                  start={[0, 0]}
-                  end={[1, 1]}
-                  style={styles.continueBtn}
-                >
-                  <Text style={styles.continueText}>Continuar</Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity onPress={() => {
+                  // navigate to TrackDetail with the attempt id
+                  navigation.navigate('TrackDetail', { trail: { id: inProgressTrialAttempt.trial_id }, trialAttemptId: inProgressTrialAttempt.id, trialQuizzes: inProgressTrialAttempt.quizzes });
+                }}>
+                  <LinearGradient
+                    colors={['rgb(180,141,255)', 'rgb(123,102,255)']}
+                    start={[0, 0]}
+                    end={[1, 1]}
+                    style={styles.continueBtn}
+                  >
+                    <Text style={styles.continueText}>Continuar</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </View>
 
-            <View style={styles.diagram}>
-              <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-                <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
-                  <Circle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke="rgba(255,255,255,0.6)"
-                    strokeWidth={strokeWidth}
-                    fill="none"
-                  />
-                  <AnimatedCircle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={radius}
-                    stroke="rgb(123,102,255)"
-                    strokeWidth={strokeWidth}
-                    strokeLinecap="round"
-                    fill="none"
-                    strokeDasharray={`${circumference} ${circumference}`}
-                    strokeDashoffset={strokeDashoffset}
-                  />
-                </G>
-              </Svg>
-              <View style={styles.percentWrap} pointerEvents="none">
-                <Text style={styles.percent}>75%</Text>
+              <View style={styles.diagram}>
+                <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+                  <G rotation="-90" origin={`${size / 2}, ${size / 2}`}>
+                    <Circle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      stroke="rgba(255,255,255,0.6)"
+                      strokeWidth={strokeWidth}
+                      fill="none"
+                    />
+                    <AnimatedCircle
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={radius}
+                      stroke="rgb(123,102,255)"
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray={`${circumference} ${circumference}`}
+                      strokeDashoffset={strokeDashoffset}
+                    />
+                  </G>
+                </Svg>
+                <View style={styles.percentWrap} pointerEvents="none">
+                  {(() => {
+                    try {
+                      const quizzes = Array.isArray(inProgressTrialAttempt.quizzes) ? inProgressTrialAttempt.quizzes : [];
+                      const total = quizzes.length || 0;
+                      if (total === 0) return <Text style={styles.percent}>0%</Text>;
+                      const done = quizzes.filter((q: any) => (q.score != null) || (q.report && Object.keys(q.report || {}).length > 0)).length;
+                      const pct = Math.round((done / total) * 100);
+                      return <Text style={styles.percent}>{pct}%</Text>;
+                    } catch (e) {
+                      return <Text style={styles.percent}>0%</Text>;
+                    }
+                  })()}
+                </View>
               </View>
             </View>
-          </View>
 
-          <View style={styles.paginationRow}>
-            <View style={[styles.pageDot, styles.pageDotActive]} />
-            <View style={styles.pageDot} />
-            <View style={styles.pageDot} />
-          </View>
-        </LinearGradient>
+            <View style={styles.paginationRow}>
+              <View style={[styles.pageDot, styles.pageDotActive]} />
+              <View style={styles.pageDot} />
+              <View style={styles.pageDot} />
+            </View>
+          </LinearGradient>
+        ) : (
+          <LinearGradient
+            colors={['rgb(208,228,255)', 'rgb(240,248,255)']}
+            start={[0.1, 0.1]}
+            end={[1, 1]}
+            style={styles.card}
+          >
+            <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+              <Text style={{ fontSize: 16, color: 'rgb(111,121,128)' }}>{loadingTrialAttempt ? 'Carregando...' : 'Nenhuma trilha em progresso'}</Text>
+            </View>
+          </LinearGradient>
+        )}
 
         {/* Section header + tabs */}
         <Text style={styles.sectionTitle}>Trilhas</Text>

@@ -49,6 +49,17 @@ CREATE TABLE IF NOT EXISTS quizzes (
 
 CREATE INDEX IF NOT EXISTS ix_quizzes_status ON quizzes(status);
 
+-- Add `image` column to quizzes if missing (keeps DB compatible with models which expect quizzes.image)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'quizzes' AND column_name = 'image'
+    ) THEN
+        ALTER TABLE quizzes ADD COLUMN image TEXT;
+    END IF;
+END$$;
+
 -- 4) Questions
 CREATE TABLE IF NOT EXISTS questions (
     id SERIAL PRIMARY KEY,

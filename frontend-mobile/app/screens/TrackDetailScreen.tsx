@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Dimensions } from 'react-native';
+import { StyleSheet, View, Text, Image, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Dimensions, BackHandler } from 'react-native';
 import API from '@/config/api';
 import { useAuthStore } from '@/store/authStore';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
@@ -304,13 +304,91 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
       </View>
     );
   };
+  // Handler que executa PATCH para marcar a tentativa como 'aborted'
+  const abortTrialAttempt = async () => {
+    if (!trialAttemptId) return false;
+    try {
+      const headers: any = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const resp = await fetch(`${API}/trials/attempts/${trialAttemptId}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'aborted' }) });
+      if (!resp.ok) {
+        try {
+          const err = await resp.json();
+          const msg = err?.detail ? (typeof err.detail === 'string' ? err.detail : JSON.stringify(err.detail)) : 'Não foi possível encerrar a trilha.';
+          Alert.alert('Erro', msg);
+        } catch (e) {
+          Alert.alert('Erro', 'Não foi possível encerrar a trilha.');
+        }
+        return false;
+      }
+      // Atualiza estado local para refletir que tentativa foi abortada
+  setAttemptData((prev: any) => ({ ...(prev || {}), status: 'aborted' }));
+      return true;
+    } catch (e) {
+      Alert.alert('Erro', 'Falha ao encerrar a trilha.');
+      return false;
+    }
+  };
+
+  // Handler do botão de voltar da UI
+  const handleBackPress = () => {
+    // Se estamos dentro de uma tentativa em andamento, confirmar antes de voltar
+    if (trialAttemptId) {
+      const status = attemptData?.status ?? null;
+      if (!status || status === 'in_progress') {
+        Alert.alert(
+          'Encerrar trilha?',
+          'Deseja encerrar (abortar) esta tentativa da trilha? Ao confirmar, a tentativa será encerrada e não poderá ser retomada.',
+          [
+            { text: 'Continuar', style: 'cancel' },
+            { text: 'Encerrar trilha', style: 'destructive', onPress: async () => {
+              const ok = await abortTrialAttempt();
+              if (ok) {
+                // voltar para lista de trilhas
+                navigation.replace('Tracks');
+              }
+            } }
+          ]
+        );
+        return;
+      }
+    }
+    navigation.goBack();
+  };
+
+  // Intercepta botão físico 'back' do Android enquanto a tentativa está em progresso
+  useEffect(() => {
+    const onHardwareBack = () => {
+      if (trialAttemptId) {
+        const status = attemptData?.status ?? null;
+        if (!status || status === 'in_progress') {
+          Alert.alert(
+            'Encerrar trilha?',
+            'Deseja encerrar (abortar) esta tentativa da trilha? Ao confirmar, a tentativa será encerrada e não poderá ser retomada.',
+            [
+              { text: 'Continuar', style: 'cancel' },
+              { text: 'Encerrar trilha', style: 'destructive', onPress: async () => {
+                const ok = await abortTrialAttempt();
+                if (ok) navigation.replace('Tracks');
+              } }
+            ]
+          );
+          return true; // consumed
+        }
+      }
+      return false; // default behavior
+    };
+
+    const sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
+    return () => { try { sub.remove(); } catch (e) {} };
+  }, [trialAttemptId, attemptData, token]);
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingBottom: 160 }} showsVerticalScrollIndicator={false}>
           <View style={[styles.headerRow, { paddingTop: headerTop, paddingHorizontal: 20, minHeight: headerTop + 44 }]}> 
-            <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => navigation.goBack()}>
+            <TouchableOpacity accessibilityLabel="Voltar" style={[styles.backButton, { position: 'absolute', left: 20, top: headerTop }]} onPress={() => handleBackPress()}>
               <Image source={returnIcon} style={styles.backImage} />
             </TouchableOpacity>
             <View style={[styles.headerTitleWrap, { height: 44, top: headerTop }]} pointerEvents="none">
@@ -368,6 +446,12 @@ const TrackDetailScreen: React.FC<any> = ({ navigation, route }: any) => {
               <Text style={{ textAlign: 'center', color: 'rgb(111,121,128)' }}>Nenhum quiz encontrado para esta trilha.</Text>
             )}
           </View>
+          {/* Abandonar trilha (aparece quando há uma tentativa em progresso) */}
+          {trialAttemptId && ((attemptData?.status ?? 'in_progress') === 'in_progress') && (
+            <TouchableOpacity style={styles.abandonButton} onPress={() => handleBackPress()}>
+              <Text style={styles.abandonText}>Abandonar Trilha</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: headerTop ? headerTop : 16, alignItems: 'center' }]}> 
