@@ -21,9 +21,9 @@ const QuizCreateSection = ({ onBack }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  // debounced search
   const initialCategoryRef = React.useRef(category);
 
+  // Busca questões existentes com debounce
   useEffect(() => {
     let mounted = true;
     if (!searchQuery || searchQuery.trim() === '') { setSearchResults([]); return; }
@@ -45,13 +45,6 @@ const QuizCreateSection = ({ onBack }) => {
     return () => { mounted = false; clearTimeout(tid); };
   }, [searchQuery]);
 
-  
-
-  const addQuestion = () => setQuestions(qs => [...qs, emptyQuestion()]);
-  const removeQuestion = (id) => setQuestions(qs => qs.filter(q => q.id !== id));
-
-  const updateQuestion = (id, patch) => setQuestions(qs => qs.map(q => q.id === id ? { ...q, ...patch } : q));
-
   const addOption = (qId) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: [...q.options, emptyOption()] } : q));
   const removeOption = (qId, optId) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: q.options.filter(o => o.id !== optId) } : q));
 
@@ -67,7 +60,7 @@ const QuizCreateSection = ({ onBack }) => {
       resume,
       image,
       questions: questions.map(q => {
-        // if question references an existing question by id, send reference
+        // Se questão referencia uma existente, envia apenas o ID
         if (q.question_id) return { question_id: q.question_id };
         return {
           text: q.text,
@@ -84,7 +77,7 @@ const QuizCreateSection = ({ onBack }) => {
         headers: { Authorization: `Bearer ${token}` }
       });
       alert(`Quiz criado com sucesso (id: ${res.data.id})`);
-      // reset form
+      // Reseta formulário
       setTitle('');
       setResume('');
       setImage(null);
@@ -102,6 +95,7 @@ const QuizCreateSection = ({ onBack }) => {
     }
   };
 
+  // Carrega categorias do backend
   useEffect(() => {
     let mounted = true;
     const fetchCategories = async () => {
@@ -111,7 +105,6 @@ const QuizCreateSection = ({ onBack }) => {
         if (!mounted) return;
         if (Array.isArray(res.data) && res.data.length > 0) {
           setCategories(res.data);
-          // if initial category (when component mounted) not in list, set to first
           if (!res.data.includes(initialCategoryRef.current)) setCategory(res.data[0]);
         } else {
           setCategories(CATEGORIES);
@@ -119,8 +112,6 @@ const QuizCreateSection = ({ onBack }) => {
       } catch (err) {
         console.error('Erro ao buscar categorias:', err.response ? err.response.data : err.message);
         setCategories(CATEGORIES);
-      } finally {
-        // previously we toggled loading state here; removed unused loading state
       }
     };
     fetchCategories();

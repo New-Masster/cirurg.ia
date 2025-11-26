@@ -7,7 +7,7 @@ import escudoDesativarIcon from '../assets/icons/escudo_desativar_usuario.svg';
 import escudoAtivarIcon from '../assets/icons/escudo_ativar_usuario.svg';
 
 import EditUserModal from '../components/EditUserModal';
-import PasswordConfirmModal from '../components/PasswordConfirmModal'; // Importa o modal de senha
+import PasswordConfirmModal from '../components/PasswordConfirmModal';
 import { API_BASE_URL } from '../config';
 
 const translateRole = (role) => {
@@ -35,19 +35,18 @@ const UsersSection = ({
   onViewUser
 }) => {
   const [userToEdit, setUserToEdit] = useState(null);
-  // UI filters
   const [nameFilter, setNameFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [showFilterName, setShowFilterName] = useState(false);
   const [showFilterRole, setShowFilterRole] = useState(false);
 
-  // Estado para o modal de senha
+  // Estado para modal de confirmação de senha
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user }
+  const [pendingAction, setPendingAction] = useState(null);
 
-  // Função para abrir o modal de edição imediatamente (fluxo: editar -> confirmar senha)
+  // Abre modal de edição após validações
   const handleEditClick = (user) => {
     const isInactive = (user.is_active === false || user.is_active === 'false');
     if (user.role === 'super_admin' || isInactive) {
@@ -57,7 +56,7 @@ const UsersSection = ({
     setUserToEdit(user);
   };
 
-  // Função para iniciar exclusão (abre modal de senha com mensagem específica)
+  // Abre modal de senha para confirmar inativação
   const handleDeleteClick = (user) => {
     const isInactive = (user.is_active === false || user.is_active === 'false');
     if (user.role === 'super_admin' || isInactive) {
@@ -70,7 +69,7 @@ const UsersSection = ({
     
   };
 
-  // Função para iniciar reativação (abre modal de senha com mensagem específica)
+  // Abre modal de senha para confirmar reativação
   const handleReactivateClick = (user) => {
     const isInactive = (user.is_active === false || user.is_active === 'false');
     if (!isInactive) {
@@ -83,18 +82,15 @@ const UsersSection = ({
     
   };
 
-  // Quando o EditUserModal submete as alterações, ele chamará onRequestConfirm(payload)
-  // aqui abrimos o modal de senha com a intenção de editar
+  // Callback do EditUserModal para solicitar confirmação de senha
   const handleEditRequestConfirm = (payload) => {
     setPendingAction({ type: 'edit', user: { ...userToEdit, _payload: payload } });
     setPasswordModalError('');
     setPasswordModalOpen(true);
-    
-    // Mantemos o EditUserModal aberto até confirmação para melhor UX? Vamos fechar aqui
-    setUserToEdit(null); // fecha o modal de edição para mostrar o confirm
+    setUserToEdit(null);
   };
 
-  // Confirmação da senha (para editar ou deletar)
+  // Confirmação de senha antes de executar ações sensíveis
   const handleConfirmPassword = async (password) => {
     setPasswordModalLoading(true);
     setPasswordModalError('');
@@ -104,15 +100,13 @@ const UsersSection = ({
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      // Fechar o modal de senha
       setPasswordModalOpen(false);
       setPasswordModalLoading(false);
 
-      // Executa a ação protegida
+      // Executa ação após confirmação de senha
       if (pendingAction?.type === 'delete') {
         handleDeleteConfirmed(pendingAction.user);
       } else if (pendingAction?.type === 'reactivate') {
-        // chama endpoint de reativação
         try {
           const REACTIVATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}/reactivate`;
           await axios.patch(REACTIVATE_URL, null, { headers: { Authorization: `Bearer ${token}` } });
@@ -127,7 +121,6 @@ const UsersSection = ({
           }
         }
       } else if (pendingAction?.type === 'edit') {
-        // Extrai payload e chama API de atualização
         const payload = pendingAction.user._payload || {};
         const UPDATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}`;
         try {
@@ -148,24 +141,19 @@ const UsersSection = ({
     }
   };
 
-  // Exclusão após confirmação de senha
+  // Executa inativação no backend após confirmação
   const handleDeleteConfirmed = (user) => {
-    // Executa DELETE real no backend
     (async () => {
       const token = localStorage.getItem('userToken');
       try {
   const DEACTIVATE_URL = `${API_BASE_URL}/admin/users/${user.id}/deactivate`;
-  // axios.patch(url, data, config) -> no body required
   await axios.patch(DEACTIVATE_URL, null, { headers: { Authorization: `Bearer ${token}` } });
-        // Atualiza lista no pai
         if (onUserAction) onUserAction();
   alert(`Usuário ${user.name} (ID: ${user.id}) inativado com sucesso.`);
       } catch (err) {
         console.error('Erro ao inativar usuário:', err.response ? err.response.data : err.message);
         if (err.response && (err.response.status === 401 || err.response.status === 403)) {
           alert('Você não tem permissão para inativar este usuário ou sua sessão expirou. Faça login novamente.');
-          // opcional: força logout
-          // if (typeof onUserAction === 'function') onUserAction();
         } else {
           alert('Falha ao inativar usuário. Veja console para mais detalhes.');
         }

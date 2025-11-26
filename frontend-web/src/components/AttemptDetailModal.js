@@ -44,7 +44,6 @@ const AttemptDetailModal = ({ attemptId, isOpen, onClose, isTrial }) => {
           </div>
 
           <h4 style={{marginTop:12}}>Relatório</h4>
-          {/* Trial attempts contain 'report' or 'report_json' and a 'quizzes' array with per-quiz reports */}
           { (data.report_json || data.report || data.quizzes) ? (
             <div>
               <div style={{display:'flex', gap:12, alignItems:'center', marginTop:6}}>
@@ -54,7 +53,6 @@ const AttemptDetailModal = ({ attemptId, isOpen, onClose, isTrial }) => {
                 <button className="btn-secondary" style={{marginLeft:12}} onClick={() => setShowRawReport(s => !s)}>{showRawReport ? 'Ocultar JSON' : 'Mostrar JSON'}</button>
               </div>
 
-              {/* If this is a trial attempt, render per-quiz reports */}
               {Array.isArray(data.quizzes) && data.quizzes.length > 0 ? (
                 <div style={{marginTop:10}}>
                   <h5>Quizzes na tentativa</h5>
@@ -89,7 +87,6 @@ const AttemptDetailModal = ({ attemptId, isOpen, onClose, isTrial }) => {
                   ))}
                 </div>
               ) : (
-                // fallback for single-quiz (non-trial) attempts
                 data.report_json ? (
                   <div style={{marginTop:8}}>
                     <strong>Por questão:</strong>

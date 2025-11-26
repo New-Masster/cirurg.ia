@@ -16,7 +16,7 @@ const NotificationsPage = ({ onBack }) => {
 
   useEffect(() => {
     fetchNotes();
-    // fetch current user role once
+    // Verifica se o usuário atual é super_admin
     (async () => {
       try {
         const token = localStorage.getItem('userToken');
@@ -32,7 +32,6 @@ const NotificationsPage = ({ onBack }) => {
     try {
       const token = localStorage.getItem('userToken');
       const res = await axios.get(`${API_BASE_URL}/notifications/`, { headers: { Authorization: `Bearer ${token}` } });
-      // API now returns structured payload as `payload` when available
       setNotes(res.data || []);
     } catch (err) {
       console.error('Erro ao buscar notificações:', err.response ? err.response.data : err.message);
@@ -54,7 +53,7 @@ const NotificationsPage = ({ onBack }) => {
   };
 
   const openAcceptModal = (note) => {
-    // Prefer payload if available (stored as structured JSON by backend)
+    // Extrai dados estruturados do payload da notificação
     let defaultRole = 'estudante';
     let defaultMatricula = '';
     let defaultName = '';

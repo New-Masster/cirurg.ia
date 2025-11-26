@@ -24,9 +24,6 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
         const res = await axios.get(`${API_BASE_URL}/trials/${Number(trialId)}`, { headers: { Authorization: `Bearer ${token}` } });
         if (!mounted) return;
         const data = res.data;
-
-        // Keep quiz list lightweight; details will be loaded on-demand (lazy)
-        // ensure quizzes array exists
         data.quizzes = data.quizzes || [];
 
         setTrial(data);
@@ -49,30 +46,29 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
         return copy;
       }
 
-      // expanding: if details already loaded do not fetch
+      // Se detalhes já carregados, apenas expande
       const q = (trial && trial.quizzes || []).find(x => x.id === quizId);
       if (q && q.details) {
         copy.add(quizId);
         return copy;
       }
 
-      // otherwise fetch quiz details lazily
+      // Carrega detalhes do quiz sob demanda (lazy loading)
       fetchQuizDetails(quizId);
-      // optimistically expand
       copy.add(quizId);
       return copy;
     });
   };
 
   const fetchQuizDetails = async (quizId) => {
-    // avoid duplicate fetches
     setLoadingQuizzes(prev => new Set(prev).add(quizId));
     setQuizErrors(prev => { const c = { ...prev }; delete c[quizId]; return c; });
     try {
       const token = localStorage.getItem('userToken');
       const res = await axios.get(`${API_BASE_URL}/quizzes/${quizId}`, { headers: { Authorization: `Bearer ${token}` } });
       const details = res.data;
-      // attach details to the quiz in trial state
+      
+      // Anexa detalhes ao quiz no estado da trilha
       setTrial(prev => {
         if (!prev) return prev;
         const copy = { ...prev };

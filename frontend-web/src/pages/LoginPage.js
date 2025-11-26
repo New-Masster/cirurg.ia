@@ -28,14 +28,13 @@ const LoginPage = ({ onLoginSuccess }) => {
 
   const LOGIN_URL = `${API_BASE_URL}/login/`;
 
-  // Função que lida com o envio do formulário
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError(null);
     setIsLoading(true);
 
     try {
-      // 1. CHAMA O LOGIN
+      // Autentica o usuário no backend
       const response = await axios.post(LOGIN_URL, {
         email: email,
         password: password,
@@ -45,18 +44,18 @@ const LoginPage = ({ onLoginSuccess }) => {
         const token = response.data.access_token;
         localStorage.setItem('userToken', token);
         
-        // 2. BUSCA OS DADOS DO USUÁRIO LOGADO (para checar a role)
+        // Busca dados do usuário para validar role
         const userRes = await axios.get(`${API_BASE_URL}/users/me/`, {
           headers: { Authorization: `Bearer ${token}` }
         });
 
-        // 3. VALIDA PERMISSÃO E REDIRECIONA (apenas quem tem acesso ao gerenciador)
+        // Apenas roles administrativas têm acesso ao gerenciador web
         if (userRes.data && (userRes.data.role === 'super_admin' || userRes.data.role === 'prof_saude' || userRes.data.role === 'estagiario')) {
           onLoginSuccess(userRes.data);
           navigate('/dashboard');
         } else {
           setLoginError('Acesso permitido apenas para usuários com acesso ao gerenciador.');
-          localStorage.removeItem('userToken'); // Limpa o token se não for admin
+          localStorage.removeItem('userToken');
         }
       } else {
         setLoginError('Resposta inválida do servidor.');
@@ -78,7 +77,6 @@ const LoginPage = ({ onLoginSuccess }) => {
     }
   };
   
-  // O JSX do retorno permanece inalterado
   return (
     <div className="login-container">
       {/* PAINEL ESQUERDO: ILUSTRAÇÃO */}
@@ -106,10 +104,10 @@ const LoginPage = ({ onLoginSuccess }) => {
             <div className="input-group icon-input">
               <FiLock className="input-icon" />
               <input type="password" placeholder="Senha" value={password} onChange={e => setPassword(e.target.value)} required />
-              <FiEye className="password-toggle-icon" /> {/* Ícone de Olho para mostrar/esconder senha */}
+              <FiEye className="password-toggle-icon" />
             </div>
             
-            {/* Opções: Esqueci Minha Senha / Remember Me */}
+            {/* Opções: Esqueci Minha Senha / Lembrar me */}
             <div className="form-options">
                 <button type="button" className="link-button" onClick={e => { e.preventDefault(); setIsForgotPassModalOpen(true); }}>
                   <FiInfo className="info-icon" />
@@ -138,11 +136,8 @@ const LoginPage = ({ onLoginSuccess }) => {
         </div>
       </div>
 
-      {/* ======================================================= */}
-      {/* ==================== RENDERIZAÇÃO DOS MODAIS ==================== */}
-      {/* ======================================================= */}
+      {/* Modais de recuperação de senha e contato */}
 
-      {/* 1. Modal: Esqueci a Senha */}
       <Modal 
         isOpen={isForgotPassModalOpen} 
         onClose={() => setIsForgotPassModalOpen(false)}

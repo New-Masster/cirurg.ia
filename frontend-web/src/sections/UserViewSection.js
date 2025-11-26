@@ -29,7 +29,7 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordModalLoading, setPasswordModalLoading] = useState(false);
   const [passwordModalError, setPasswordModalError] = useState('');
-  const [pendingAction, setPendingAction] = useState(null); // { type: 'edit'|'delete', user, payload? }
+  const [pendingAction, setPendingAction] = useState(null);
 
   const handleDelete = () => {
     const isInactive = (user.is_active === false || user.is_active === 'false');
@@ -59,13 +59,12 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
     setPasswordModalOpen(true);
   };
 
-  // Confirmação de senha generalizada para editar ou deletar
+  // Confirmação de senha para editar ou deletar
   const handleConfirmPassword = async (password) => {
     setPasswordModalLoading(true);
     setPasswordModalError('');
     try {
       const token = localStorage.getItem('userToken');
-      // checa senha
       const chk = await fetch(`${API_BASE_URL}/check-password/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -73,7 +72,7 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
       });
       if (!chk.ok) throw new Error('Senha incorreta');
 
-      // Executa ação protegida
+      // Executa ação após confirmação
       if (pendingAction?.type === 'delete') {
         const DEACTIVATE_URL = `${API_BASE_URL}/admin/users/${pendingAction.user.id}/deactivate`;
         const r = await fetch(DEACTIVATE_URL, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
@@ -121,7 +120,6 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
   const isSuperAdmin = user.role === 'super_admin';
   const isInactive = (user.is_active === false || user.is_active === 'false');
 
-  // Formata tempo ativo (ms) para hh:mm:ss
   const formatMsToHMS = (ms) => {
     if (!ms && ms !== 0) return '—';
     const totalSec = Math.floor(Number(ms) / 1000);
@@ -181,7 +179,7 @@ const UserViewSection = ({ user, onBack, onUserAction, currentUserRole = null })
             </div>
           )}
 
-          {/* Estatísticas do usuário (provenientes de user.statistics) */}
+          {/* Estatísticas do usuário */}
           <div className="user-view-row">
             <div className="user-view-label">Tempo ativo</div>
             <div className="user-view-value">{timeActive}</div>

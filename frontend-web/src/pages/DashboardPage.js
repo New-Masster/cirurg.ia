@@ -56,15 +56,14 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const [selectedQuiz, setSelectedQuiz] = useState(null);
   const [sortConfig, setSortConfig] = useState({ column: 'id', direction: 'asc' }); 
 
-  // Função para recarregar a lista de usuários após uma ação de CRUD
+  // Força atualização da lista de usuários após operações CRUD
   const refetchUsers = () => {
-    // Apenas marca como carregando para forçar o useEffect a rodar novamente
     setLoadingStats(true); 
   };
 
 
   useEffect(() => {
-    // fetch avatar URL for header
+    // Carrega avatar do usuário logado para exibir no header
     (async () => {
       try {
         const token = localStorage.getItem('userToken');
@@ -74,14 +73,13 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           setAvatarUrl(url);
         }
       } catch (err) {
-        // ignore if not found
+        // Ignora erros de avatar
       }
     })();
 
     async function fetchUserStats() {
       try {
         const token = localStorage.getItem('userToken');
-        // REQUISIÇÃO CORRETA para listar usuários
         const res = await axios.get(`${API_BASE_URL}/users/`, {
           headers: { Authorization: `Bearer ${token}` }
         });
@@ -91,7 +89,8 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
   const estudantes = users.filter(u => u.role === 'estudante').length;
   const managers = users.filter(u => u.role === 'super_admin' || u.role === 'prof_saude' || u.role === 'estagiario').length;
   setUserStats({ estudantes, managers });
-        // fetch quizzes count
+
+        // Busca total de quizzes
         try {
           const resq = await axios.get(`${API_BASE_URL}/quizzes/`, { headers: { Authorization: `Bearer ${token}` } });
           const quizzesList = resq.data || [];
@@ -100,7 +99,8 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
           console.error('Erro ao buscar quizzes:', err.response ? err.response.data : err.message);
           setQuizzesCount(0);
         }
-        // fetch trials count
+
+        // Busca total de trilhas
         try {
           const restr = await axios.get(`${API_BASE_URL}/trials/`, { headers: { Authorization: `Bearer ${token}` } });
           const trialsList = restr.data || [];
@@ -116,11 +116,11 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
         setLoadingStats(false);
       }
     }
-    // Roda a função quando o componente é montado ou quando loadingStats é resetado
+
     if (loadingStats) {
         fetchUserStats();
     }
-  }, [loadingStats]); // Dependência ajustada para a nova lógica de recarregamento
+  }, [loadingStats]);
 
   const handleRefreshAvatar = async () => {
     try {
@@ -135,7 +135,7 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     }
   };
 
-  // FUNÇÃO DE ORDENAÇÃO
+  // Alterna direção de ordenação ao clicar na mesma coluna
   const requestSort = (columnName) => {
     let direction = 'asc';
     if (sortConfig.column === columnName && sortConfig.direction === 'asc') {
@@ -144,12 +144,12 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     setSortConfig({ column: columnName, direction: direction });
   };
   
-  // FUNÇÃO QUE RETORNA A LISTA DE USUÁRIOS ORDENADA
+  // Ordena usuários pela coluna e direção configuradas
   const sortedUsers = [...allUsers].sort((a, b) => {
     const getComparable = (val) => {
       if (val === null || val === undefined) return '';
       if (typeof val === 'number') return val;
-      // normalize strings: remove diacritics and compare lowercase
+      // Normaliza strings removendo acentos para comparação
       try {
         return val.toString().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
       } catch (e) {
@@ -164,7 +164,6 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     if (typeof aValue === 'number' && typeof bValue === 'number') {
       comparison = aValue - bValue;
     } else {
-      // string comparison
       comparison = String(aValue).localeCompare(String(bValue), undefined, { sensitivity: 'base', numeric: true });
     }
 
@@ -181,7 +180,6 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
       })
     : sortedUsers;
 
-  // Cards de estatísticas
   const cards = [
     {
       key: 'usuarios',
@@ -230,7 +228,6 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     }
   };
 
-  // Filtro de cards pelo termo de pesquisa
   const filteredCards = cards.filter(card => {
     const term = search.trim().toLowerCase();
     if (!term) return true;
@@ -240,9 +237,8 @@ const DashboardPage = ({ userName = "Admin Cirurg.IA", onLogout }) => {
     );
   });
   
-  // Funções de navegação passadas para as seções
   const goToUserList = () => {
-    refetchUsers(); // Recarrega a lista ao voltar
+    refetchUsers();
     changeSection('users');
   }
   const goToRegister = () => changeSection('register-user');

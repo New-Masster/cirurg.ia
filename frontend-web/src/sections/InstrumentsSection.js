@@ -75,7 +75,6 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
   };
 
   const closeDetails = () => {
-    // trigger exit animation then clear
     setDetailsClosing(true);
     setTimeout(() => setDetailsInstrument(null), 240);
   };
@@ -102,7 +101,6 @@ const InstrumentsSection = ({ onBack, onCreate, onEdit }) => {
       fd.append('main_functions', form.main_functions || '');
       fd.append('blade_and_usage', form.blade_and_usage || '');
       fd.append('similars', form.similars || '');
-      // include photo field if provided as URL/path
       if (form.photo) fd.append('photo', form.photo);
 
       if (editing) {

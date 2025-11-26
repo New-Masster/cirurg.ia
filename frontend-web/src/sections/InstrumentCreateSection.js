@@ -25,12 +25,10 @@ const InstrumentCreateSection = ({ onBack }) => {
   const [errors, setErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState('');
 
-  // no character limits requested — keep simple validation
-
   const token = () => localStorage.getItem('userToken');
 
   const handleSave = async () => {
-    // client-side validation
+    // Validação client-side
   const newErrors = {};
   if (!form.name || form.name.trim().length < 3) newErrors.name = 'Informe um nome (mínimo 3 caracteres).';
   setErrors(newErrors);
@@ -53,12 +51,13 @@ const InstrumentCreateSection = ({ onBack }) => {
       if (form.photo && !photoFile) fd.append('photo', form.photo);
       const res = await axios.post(`${API_BASE_URL}/instruments/`, fd, { headers: { Authorization: `Bearer ${tokenVal}` } });
       setSuccessMessage('Instrumento criado com sucesso');
-      // reset form so user can create another
+      
+      // Reseta formulário
       setForm(emptyForm);
       setPhotoFile(null);
       setPhotoPreview(null);
       setErrors({});
-      // optionally navigate back after a short delay
+
       setTimeout(() => {
         onBack && onBack();
       }, 900);
@@ -72,14 +71,14 @@ const InstrumentCreateSection = ({ onBack }) => {
   };
 
   const handleFileChange = (file) => {
-    // When a file is chosen, clear any URL in form.photo
+    // Ao escolher arquivo, limpa URL do form.photo
     setPhotoFile(file);
     setPhotoPreview(file ? URL.createObjectURL(file) : null);
     if (file) setForm(f => ({ ...f, photo: '' }));
   };
 
   const handlePhotoUrlChange = (url) => {
-    // typing a URL should clear any chosen file
+    // Ao digitar URL, limpa arquivo escolhido
     setForm(f => ({ ...f, photo: url }));
     if (url) {
       setPhotoFile(null);
@@ -158,7 +157,7 @@ const InstrumentCreateSection = ({ onBack }) => {
             <input value={form.similars} onChange={e => setForm(f => ({ ...f, similars: e.target.value }))} />
           </label>
         </div>
-        {/* feedback messages */}
+        {/* feedback */}
         {successMessage && <div className="form-success" style={{ margin: '8px 0', color: 'green' }}>{successMessage}</div>}
         {errors.submit && <div className="field-error" style={{ margin: '8px 0' }}>{errors.submit}</div>}
         <div className="form-actions">

@@ -19,7 +19,8 @@ import UploadCard from '../components/UploadCard';
         const token = localStorage.getItem('userToken');
         const res = await axios.get(`${API_BASE_URL}/users/me/`, { headers: { Authorization: `Bearer ${token}` } });
         setForm(prev => ({ ...prev, name: res.data.name || '' }));
-        // tenta buscar a URL do avatar atual e ajustar preview
+
+        // Busca avatar atual
         try {
           const av = await axios.get(`${API_BASE_URL}/users/me/avatar`, { headers: { Authorization: `Bearer ${token}` } });
           if (av.data && av.data.avatar_url) {
@@ -27,7 +28,7 @@ import UploadCard from '../components/UploadCard';
             setAvatarPreview(url);
           }
         } catch (err) {
-          // sem avatar — ignora
+          // Sem avatar
         }
       } catch (err) {
         setError('Falha ao carregar dados do usuário.');
@@ -65,23 +66,21 @@ import UploadCard from '../components/UploadCard';
     setSuccess(null);
     const token = localStorage.getItem('userToken');
     try {
-      // 0) If avatar selected -> get presigned URL and upload
+      // Upload de avatar se selecionado
       if (avatarFile) {
-        // multipart upload directly to backend
         const fd = new FormData();
         fd.append('file', avatarFile);
         const upRes = await axios.post(`${API_BASE_URL}/users/me/avatar-upload`, fd, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'multipart/form-data' } });
-        // backend returns avatar_url (relative path); build absolute preview
         const returned = upRes.data && upRes.data.avatar_url;
         if (returned) setAvatarPreview(returned.startsWith('http') ? returned : `${API_BASE_URL}${returned}`);
       }
 
-      // 1) If name changed -> call PATCH /users/me/
+      // Atualiza nome se alterado
       if (form.name) {
         await axios.patch(`${API_BASE_URL}/users/me/`, { name: form.name }, { headers: { Authorization: `Bearer ${token}` } });
       }
 
-      // 2) If password fields filled -> call /change-password/
+      // Altera senha se campos preenchidos
       if (form.old_password || form.new_password) {
         if (!form.old_password || !form.new_password) throw new Error('Preencha senha antiga e nova para alterar a senha.');
         await axios.post(`${API_BASE_URL}/change-password/`, { old_password: form.old_password, new_password: form.new_password }, { headers: { Authorization: `Bearer ${token}` } });
@@ -92,7 +91,6 @@ import UploadCard from '../components/UploadCard';
       if (avatarFile) {
         setAvatarFile(null);
         if (typeof onAvatarUpdated === 'function') onAvatarUpdated();
-        // keep preview until reloaded or fetch avatar_url if needed
       }
     } catch (err) {
       if (err.response && err.response.data && err.response.data.detail) setError(err.response.data.detail);

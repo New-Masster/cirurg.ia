@@ -3,7 +3,6 @@ import { FiEdit, FiTrash2 } from 'react-icons/fi';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizzesSection.css';
-// modal removed; stats open in full page
 import AttemptDetailModal from '../components/AttemptDetailModal';
 import publicarIcon from '../assets/icons/publicar.svg';
 import arquivarIcon from '../assets/icons/arquivar.svg';
@@ -13,11 +12,9 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  // modal-based stats were removed in favor of a full-page view
   const [selectedAttemptId, setSelectedAttemptId] = useState(null);
   const [attemptDetailOpen, setAttemptDetailOpen] = useState(false);
 
-  // fetch function que pode ser chamada novamente após exclusões/ações
   const fetchQuizzes = async () => {
     setLoading(true);
     setError(null);
@@ -35,8 +32,6 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
 
   useEffect(() => { fetchQuizzes(); }, []);
 
-  // helper formatting moved to the stats page; none needed here
-
   const handleDetails = (quiz) => {
     if (typeof onViewStats === 'function') return onViewStats(quiz);
     console.warn('onViewStats handler not provided; cannot open quiz stats page for', quiz && quiz.id);
@@ -49,7 +44,6 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
     try {
       const token = localStorage.getItem('userToken');
       await axios.delete(`${API_BASE_URL}/quizzes/${Number(quiz.id)}`, { headers: { Authorization: `Bearer ${token}` } });
-      // recarrega lista
       await fetchQuizzes();
       alert('Quiz excluído com sucesso');
     } catch (err) {
@@ -155,8 +149,6 @@ const QuizzesSection = ({ onCreate, onBack, onEdit, onViewStats }) => {
         )}
       </div>
 
-      {/* stats modal removed; stats are served on the QuizStatsSection full page */}
-      {/* Attempt detail modal */}
       <AttemptDetailModal attemptId={selectedAttemptId} isOpen={attemptDetailOpen} onClose={() => { setAttemptDetailOpen(false); setSelectedAttemptId(null); }} />
     </div>
   </div>

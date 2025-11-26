@@ -39,7 +39,6 @@ const InstrumentEditSection = ({ instrumentId, onBack }) => {
 
   const handleSave = async () => {
     if (!form) return;
-    // basic validation similar to create
     const newErrors = {};
     if (!form.name || form.name.trim().length < 3) newErrors.name = 'Informe um nome (mínimo 3 caracteres).';
     setErrors(newErrors);
@@ -62,9 +61,7 @@ const InstrumentEditSection = ({ instrumentId, onBack }) => {
       await axios.put(`${API_BASE_URL}/instruments/${instrumentId}/`, fd, { headers: { Authorization: `Bearer ${tokenVal}` } });
       setSuccessMessage('Instrumento atualizado com sucesso');
       setErrors({});
-      // update original form to current saved state
       setOriginalForm(form);
-      // navigate back like create (small delay so user sees message)
       setTimeout(() => { onBack && onBack(); }, 900);
     } catch (err) {
       console.error('Erro ao atualizar instrumento', err.response ? err.response.data : err.message);
@@ -91,7 +88,6 @@ const InstrumentEditSection = ({ instrumentId, onBack }) => {
   };
 
   const clearForm = () => {
-    // reset to the loaded original form
     setForm(originalForm || {});
     setPhotoFile(null);
     setPhotoPreview(originalForm ? originalForm.photo || null : null);

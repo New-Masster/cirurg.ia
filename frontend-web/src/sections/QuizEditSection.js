@@ -19,7 +19,8 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
-  // debounced search
+
+  // Busca questões com debounce
   useEffect(() => {
     let mounted = true;
     if (!searchQuery || searchQuery.trim() === '') { setSearchResults([]); return; }
@@ -55,20 +56,19 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       const q = res.data;
         setTitle(q.title || '');
         setCategory(q.category || 'Geral');
-        // quiz has separate image and resume fields
         setImage(q.image || null);
         setResume(q.resume || '');
-        // map perguntas
+
+        // Mapeia questões do quiz
         if (Array.isArray(q.questions) && q.questions.length > 0) {
           setQuestions(q.questions.map(qq => ({
             id: qq.id || (Date.now()+Math.random()),
-            // keep reference to original question id when the question comes from catalog
             question_id: qq.id || null,
             text: qq.text || '',
             image: qq.image || null,
             options: (Array.isArray(qq.options) ? qq.options.map(o => ({ id: o.id || (Date.now()+Math.random()), text: o.text || '' })) : [emptyOption(), emptyOption()]),
             correctIndex: qq.options ? qq.options.findIndex(o => o.is_correct) : 0,
-            // snapshot to detect edits against original catalog question
+            // Snapshot para detectar edições
             _original_snapshot: {
               text: qq.text || '',
               image: qq.image || null,
@@ -130,9 +130,9 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
       resume,
       image,
       questions: questions.map(q => {
-        // If question came from existing catalog and was NOT edited, send reference to reuse existing question
+        // Se questão não foi editada, reutiliza referência existente
         if (q.question_id && !isExistingQuestionEdited(q)) return { question_id: q.question_id };
-        // Otherwise send full question payload (this will create a new question on server)
+        // Caso contrário, cria nova questão no servidor
         return { text: q.text, image: q.image, options: q.options.map(o => ({ text: o.text })), correctIndex: q.correctIndex };
       })
     };

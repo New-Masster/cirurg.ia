@@ -45,7 +45,7 @@ const NotificationsDropdown = ({ onRefresh }) => {
   }, [open, fetchNotes]);
 
   useEffect(() => {
-    // fetch current user role once
+    // Verifica se o usuário atual é super_admin
     (async () => {
       try {
         const token = localStorage.getItem('userToken');
@@ -55,8 +55,6 @@ const NotificationsDropdown = ({ onRefresh }) => {
       } catch (e) { /* ignore */ }
     })();
   }, []);
-
-  
 
   const markRead = async (id) => {
     try {
@@ -72,7 +70,6 @@ const NotificationsDropdown = ({ onRefresh }) => {
     try {
       const token = localStorage.getItem('userToken');
       await axios.post(`${API_BASE_URL}/notifications/${id}/complete`, {}, { headers: { Authorization: `Bearer ${token}` } });
-      // Atualiza lista
       fetchNotes();
     } catch (err) {
       console.error('Erro ao concluir notificação:', err.response ? err.response.data : err.message);

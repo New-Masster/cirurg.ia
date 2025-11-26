@@ -66,7 +66,6 @@ function App() {
     setIsAuthenticated(true);
     setUserRole(userData.role);
     setUserName(userData.name || 'Administrador');
-    console.log("Login bem-sucedido! Redirecionando...");
   };
 
   // Função para simular o logout (opcional por agora)

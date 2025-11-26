@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import Modal from './Modal';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
-// resolveImageUrl not used here
 import UploadCard from '../components/UploadCard';
 
 function fileToDataUrl(file) {
@@ -29,7 +28,6 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
   useEffect(() => {
     let mounted = true;
     async function fetchQuestion() {
-      // only fetch when editing an existing question
       if (!questionId || !open) return;
       setLoading(true); setError(null);
       try {
@@ -78,7 +76,6 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
 
   const handleSave = async () => {
     setError(null);
-    // validation: at least one answer and exactly one correct
     if (!text || text.trim().length === 0) { setError('Texto da questão é obrigatório'); return; }
     if (answers.length === 0) { setError('Adicione pelo menos uma alternativa'); return; }
     const correctCount = answers.filter(a => a.is_correct).length;
@@ -95,7 +92,6 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
       const payload = {
         text: text,
         base_points: basePoints,
-        // only send image if new one selected
         ...(imageData ? { image: imageData } : {}),
         answers: answers.map((a, i) => ({ id: a.id, text: a.text, is_correct: !!a.is_correct, display_order: i }))
       };
@@ -103,9 +99,7 @@ const QuestionEditModal = ({ open, questionId, onClose, onSaved }) => {
       if (questionId) {
         await axios.put(`${API_BASE_URL}/questions/${questionId}`, payload, { headers: { Authorization: `Bearer ${token}` } });
       } else {
-        // create new question
         const res = await axios.post(`${API_BASE_URL}/questions/`, payload, { headers: { Authorization: `Bearer ${token}` } });
-        // if parent caller wants the new id, we can return it via onSaved
         if (onSaved) onSaved(res.data);
         onClose();
         setSaving(false);
