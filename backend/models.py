@@ -1,9 +1,19 @@
 """
-models.py - modelo único organizado para o sistema (quizzes, perguntas reutilizáveis,
-respostas, tentativas, usuários e notificações).
+models.py - Modelos SQLAlchemy do sistema CirurgIA.
 
-Observação importante: as perguntas são sempre de múltipla escolha COM EXATAMENTE UMA
-resposta correta. As tentativas só armazenam respostas fechadas (selected_answer_id).
+Este módulo define todos os modelos de dados do sistema, incluindo:
+- Usuários e autenticação (User, Notification, UserStatistics)
+- Catálogo e instrumentos cirúrgicos (Category, Instrument)
+- Quizzes e questões (Quiz, Question, Answer, QuizQuestion)
+- Trilhas de avaliação (Trial, TrialQuiz)
+- Tentativas e respostas (QuizAttempt, TrialAttempt, QuizAttemptAnswer, TrialAttemptQuiz)
+- Histórico de pesquisas por imagem (Scan)
+
+Observações importantes:
+- As perguntas são sempre de múltipla escolha com EXATAMENTE UMA resposta correta
+- A garantia de unicidade da resposta correta é aplicada via índice parcial + trigger no banco
+- As tentativas armazenam apenas respostas fechadas (selected_answer_id)
+- Enums são string-backed (native_enum=False) para compatibilidade com migrations SQL
 """
 
 import enum
@@ -23,6 +33,15 @@ from .database import Base
 # Enums
 # -----------------------------
 class RoleEnum(enum.Enum):
+    """
+    Papéis/perfis de usuário no sistema.
+    
+    Valores:
+        super_admin: Administrador com acesso total ao sistema
+        prof_saude: Profissional de saúde com permissões de gestão
+        estagiario: Estagiário com permissões intermediárias
+        estudante: Estudante com permissões básicas
+    """
     super_admin = "super_admin"
     prof_saude = "prof_saude"
     estagiario = "estagiario"
@@ -30,12 +49,28 @@ class RoleEnum(enum.Enum):
 
 
 class QuizStatusEnum(enum.Enum):
+    """
+    Status de publicação de quizzes e trilhas.
+    
+    Valores:
+        draft: Rascunho, não visível para usuários
+        published: Publicado e disponível para resposta
+        archived: Arquivado, não mais disponível mas preservado
+    """
     draft = "draft"
     published = "published"
     archived = "archived"
 
 
 class AttemptStatusEnum(enum.Enum):
+    """
+    Status de tentativas de quiz ou trilha.
+    
+    Valores:
+        in_progress: Tentativa iniciada mas não finalizada
+        finished: Tentativa concluída normalmente
+        aborted: Tentativa abandonada/cancelada pelo usuário
+    """
     in_progress = "in_progress"
     finished = "finished"
     aborted = "aborted"
@@ -45,6 +80,34 @@ class AttemptStatusEnum(enum.Enum):
 # Users / Notifications
 # -----------------------------
 class User(Base):
+    """
+    Modelo de usuário do sistema.
+    
+    Armazena informações de autenticação, perfil e controle de acesso.
+    Suporta soft-delete através do campo is_active.
+    
+    Atributos:
+        id: Identificador único do usuário
+        email: Email único para login e comunicação
+        matricula: Matrícula institucional única (opcional)
+        name: Nome completo do usuário
+        hashed_password: Senha criptografada (bcrypt)
+        role: Papel do usuário no sistema (RoleEnum)
+        reset_code: Código temporário para recuperação de senha
+        reset_code_expiry: Data de expiração do código de recuperação
+        avatar: URL ou caminho para imagem de avatar
+        created_by: Identificador de quem criou o usuário
+        is_active: Flag para soft-delete (padrão: True)
+        created_at: Data de criação do registro
+        updated_at: Data da última atualização
+        
+    Relacionamentos:
+        quizzes_created: Quizzes criados pelo usuário
+        questions_created: Questões criadas pelo usuário
+        answers_created: Respostas criadas pelo usuário
+        attempts: Tentativas de quiz do usuário
+        statistics: Estatísticas de uso do usuário (one-to-one)
+    """
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -52,30 +115,42 @@ class User(Base):
     matricula = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
-    # use string-backed enums (native_enum=False) so the DB columns are VARCHAR
-    # and remain compatible with the raw SQL migrations which use VARCHAR + CHECK.
     role = Column(Enum(RoleEnum, native_enum=False), nullable=False, default=RoleEnum.estudante)
     reset_code = Column(String, nullable=True)
     reset_code_expiry = Column(DateTime, nullable=True)
     avatar = Column(Text, nullable=True)
     created_by = Column(String, nullable=True)
-    # indica se o usuário está ativo; usado para soft-delete (inativação)
-    # NOTE: default=True to match the SQL migration which creates users with is_active DEFAULT true
     is_active = Column(Boolean, nullable=False, default=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
-    # relações (backrefs)
     quizzes_created = relationship("Quiz", back_populates="creator", foreign_keys="Quiz.created_by")
     questions_created = relationship("Question", back_populates="creator", foreign_keys="Question.created_by")
     answers_created = relationship("Answer", back_populates="creator", foreign_keys="Answer.created_by")
     attempts = relationship("QuizAttempt", back_populates="user", foreign_keys="QuizAttempt.user_id")
-    # one-to-one statistics row per user
     statistics = relationship("UserStatistics", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
 
 class Notification(Base):
+    """
+    Modelo de notificações do sistema.
+    
+    Gerencia alertas e mensagens para usuários e administradores.
+    Suporta diferentes níveis de visibilidade e rastreamento de leitura.
+    
+    Atributos:
+        id: Identificador único da notificação
+        message: Conteúdo da notificação
+        related_email: Email do usuário relacionado (opcional)
+        visibility: Nível de visibilidade ('admin', 'prof_saude', 'all')
+        created_at: Data de criação da notificação
+        read_by: Lista de usuários que leram (formato JSON text)
+        status: Status da notificação ('open', 'closed', etc)
+        completed_by: Identificador de quem completou a ação
+        completed_at: Data de conclusão da ação
+        payload: Dados adicionais em formato livre
+    """
     __tablename__ = "notifications"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -91,11 +166,27 @@ class Notification(Base):
 
 
 class UserStatistics(Base):
+    """
+    Estatísticas acumuladas de uso por usuário.
+    
+    Relacionamento one-to-one com User. Armazena métricas de atividade
+    e desempenho do usuário ao longo do tempo.
+    
+    Atributos:
+        user_id: Referência ao usuário (PK e FK)
+        time_active_ms: Tempo total ativo em milissegundos
+        questions_answered: Total de questões respondidas
+        cumulative_points: Pontos acumulados ao longo do tempo
+        quizzes_answered: Total de quizzes respondidos
+        trials_answered: Total de trilhas respondidas
+        updated_at: Data da última atualização das estatísticas
+        
+    Relacionamentos:
+        user: Usuário proprietário das estatísticas
+    """
     __tablename__ = "user_statistics"
 
-    # one-to-one row per user (user.id is Integer in current schema)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    # accumulated active time in milliseconds
     time_active_ms = Column(BigInteger, nullable=False, default=0)
     questions_answered = Column(Integer, nullable=False, default=0)
     cumulative_points = Column(Numeric, nullable=False, default=0)
@@ -110,6 +201,22 @@ class UserStatistics(Base):
 # Catalog / suporte
 # -----------------------------
 class Category(Base):
+    """
+    Modelo de categorias para organização de quizzes.
+    
+    Agrupa quizzes por temas ou áreas de conhecimento.
+    
+    Atributos:
+        id: Identificador único da categoria
+        name: Nome da categoria (único)
+        slug: Identificador amigável para URLs (único)
+        description: Descrição detalhada da categoria
+        created_at: Data de criação do registro
+        updated_at: Data da última atualização
+        
+    Relacionamentos:
+        quizzes: Quizzes associados a esta categoria
+    """
     __tablename__ = "categories"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -122,8 +229,26 @@ class Category(Base):
     quizzes = relationship("Quiz", back_populates="category")
 
 
-# Instruments table mapping
 class Instrument(Base):
+    """
+    Modelo de instrumentos cirúrgicos catalogados no sistema.
+    
+    Armazena informações detalhadas sobre instrumentos médicos e cirúrgicos,
+    incluindo descrições, aplicações e características técnicas.
+    
+    Atributos:
+        id: Identificador único UUID gerado automaticamente
+        name: Nome do instrumento (único)
+        photo: URL ou caminho para foto do instrumento
+        description: Descrição detalhada do instrumento
+        resume: Resumo curto sobre o instrumento (max 2048 caracteres)
+        application: Aplicações e usos do instrumento
+        types: Tipos e variações do instrumento
+        main_functions: Principais funções e finalidades
+        blade_and_usage: Informações sobre lâminas e uso técnico
+        similars: Lista de instrumentos similares ou relacionados
+        created_at: Data de criação do registro
+    """
     __tablename__ = "instruments"
 
     id = Column(String, primary_key=True, index=True, server_default=sa_text("gen_random_uuid()"))
@@ -143,6 +268,30 @@ class Instrument(Base):
 # Core Quiz models
 # -----------------------------
 class Quiz(Base):
+    """
+    Modelo de quizzes/questionários do sistema.
+    
+    Representa um conjunto de questões organizadas para avaliação.
+    Suporta publicação em rascunho, publicado ou arquivado.
+    
+    Atributos:
+        id: Identificador único do quiz
+        title: Título do quiz
+        category_id: Referência à categoria (opcional)
+        resume: Resumo/descrição do quiz
+        image: URL ou caminho para imagem do quiz
+        status: Status de publicação (draft/published/archived)
+        created_by: ID do usuário criador
+        created_at: Data de criação do registro
+        updated_at: Data da última atualização
+        
+    Relacionamentos:
+        category: Categoria do quiz
+        creator: Usuário que criou o quiz
+        quiz_questions: Associações com questões
+        attempts: Tentativas de resposta ao quiz
+        trial_links: Ligações com trilhas que incluem este quiz
+    """
     __tablename__ = "quizzes"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -150,18 +299,15 @@ class Quiz(Base):
     category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
     resume = Column(Text, nullable=True)  # resumo / descrição / photoURL
     image = Column(Text, nullable=True)
-    # string-backed enum to match the migration's VARCHAR + CHECK constraints
     status = Column(Enum(QuizStatusEnum, native_enum=False), nullable=False, default=QuizStatusEnum.draft)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
-    # relationships
     category = relationship("Category", back_populates="quizzes", lazy="joined")
     creator = relationship("User", back_populates="quizzes_created", lazy="joined")
     quiz_questions = relationship("QuizQuestion", back_populates="quiz", cascade="all, delete-orphan")
     attempts = relationship("QuizAttempt", back_populates="quiz", cascade="all, delete-orphan")
-    # ligações com trials (Trilhas)
     trial_links = relationship("TrialQuiz", back_populates="quiz", cascade="all, delete-orphan")
 
     __table_args__ = (
@@ -170,19 +316,36 @@ class Quiz(Base):
 
 
 class Question(Base):
+    """
+    Modelo de questões reutilizáveis.
+    
+    Questões são sempre de múltipla escolha com exatamente uma resposta correta.
+    Podem ser associadas a múltiplos quizzes através de QuizQuestion.
+    
+    Atributos:
+        id: Identificador único da questão
+        text: Texto/enunciado da questão
+        photo: URL ou caminho para imagem ilustrativa (opcional)
+        base_points: Pontuação padrão da questão (default: 1)
+        created_by: ID do usuário criador
+        created_at: Data de criação do registro
+        updated_at: Data da última atualização
+        
+    Relacionamentos:
+        creator: Usuário que criou a questão
+        answers: Respostas/alternativas da questão
+        quiz_links: Associações com quizzes que incluem esta questão
+    """
     __tablename__ = "questions"
 
     id = Column(Integer, primary_key=True, index=True)
     text = Column(Text, nullable=False)
     photo = Column(String, nullable=True)
-    # base_points é o valor padrão global por questão (puede ser usado quando não houver pontuação por-quiz)
     base_points = Column(Integer, nullable=False, default=1)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
-    # NOTE: `created_by` stores the user's id (users.id). The API should return this id
-    # and clients should resolve the user's name/email separately when needed.
     creator = relationship("User", back_populates="questions_created", lazy="joined")
     answers = relationship("Answer", back_populates="question", cascade="all, delete-orphan")
     quiz_links = relationship("QuizQuestion", back_populates="question", cascade="all, delete-orphan")
@@ -195,15 +358,29 @@ class Question(Base):
 class QuizQuestion(Base):
     """
     Associação many-to-many entre quizzes e questions.
-    Guarda display_order e pontos por-quiz (override), e flags como shuffle_answers.
-    PK composta (quiz_id, question_id) garante que um par não se repete.
+    
+    Representa a ligação entre um quiz e suas questões, permitindo
+    reutilização de questões em múltiplos quizzes.
+    
+    Atributos:
+        quiz_id: Referência ao quiz (PK composta)
+        question_id: Referência à questão (PK composta)
+        display_order: Ordem de exibição da questão no quiz
+        shuffle_answers: Se as respostas devem ser embaralhadas
+        
+    Relacionamentos:
+        quiz: Quiz que contém a questão
+        question: Questão incluída no quiz
+        
+    Restrições:
+        - PK composta (quiz_id, question_id) garante unicidade do par
+        - display_order deve ser único por quiz
     """
     __tablename__ = "quiz_questions"
 
     quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), primary_key=True)
     question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True)
 
-    # campos por-associação
     display_order = Column(Integer, nullable=False, default=0)
     shuffle_answers = Column(Boolean, nullable=False, default=False)
 
@@ -217,8 +394,26 @@ class QuizQuestion(Base):
 
 class Trial(Base):
     """
-    Trilhas (trials) - conjunto de quizzes aplicados como avaliação.
-    Uma trilha, uma vez criada, não pode ser editada (enforced in DB migration via trigger).
+    Modelo de trilhas de avaliação.
+    
+    Trilhas são conjuntos de quizzes aplicados como avaliação sequencial.
+    Uma vez criada, uma trilha não pode ser editada (enforced via trigger no banco).
+    
+    Atributos:
+        id: Identificador único da trilha
+        name: Nome da trilha
+        category_id: Referência à categoria (opcional)
+        resume: Resumo/descrição da trilha
+        image: URL ou caminho para imagem da trilha
+        status: Status de publicação (draft/published/archived)
+        is_active: Indica se a trilha está ativa (default: False)
+        created_by: ID do usuário criador
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        category: Categoria da trilha
+        creator: Usuário que criou a trilha
+        trial_quizzes: Quizzes que compõem a trilha
     """
     __tablename__ = "trials"
 
@@ -227,14 +422,11 @@ class Trial(Base):
     category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True, index=True)
     resume = Column(Text, nullable=True)
     image = Column(Text, nullable=True)
-    # status similar to quizzes: draft / published / archived
     status = Column(Enum(QuizStatusEnum, native_enum=False), nullable=False, default=QuizStatusEnum.draft)
-    # In migrations trials were created with DEFAULT FALSE; keep model consistent with migrations
     is_active = Column(Boolean, nullable=False, default=False)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # relationships
     category = relationship("Category", lazy="joined")
     creator = relationship("User", lazy="joined")
     trial_quizzes = relationship("TrialQuiz", back_populates="trial", cascade="all, delete-orphan")
@@ -243,7 +435,20 @@ class Trial(Base):
 class TrialQuiz(Base):
     """
     Associação many-to-many entre trials e quizzes.
-    PK composta (trial_id, quiz_id).
+    
+    Representa a ligação entre uma trilha e seus quizzes constituintes.
+    
+    Atributos:
+        trial_id: Referência à trilha (PK composta)
+        quiz_id: Referência ao quiz (PK composta)
+        display_order: Ordem de exibição do quiz na trilha
+        
+    Relacionamentos:
+        trial: Trilha que contém o quiz
+        quiz: Quiz incluído na trilha
+        
+    Restrições:
+        - PK composta (trial_id, quiz_id) garante unicidade do par
     """
     __tablename__ = "trial_quizzes"
 
@@ -257,15 +462,37 @@ class TrialQuiz(Base):
 
 
 class Answer(Base):
+    """
+    Modelo de respostas/alternativas para questões.
+    
+    Cada questão possui múltiplas respostas, sendo exatamente uma correta.
+    A garantia de unicidade da resposta correta é aplicada via trigger no banco.
+    
+    Atributos:
+        id: Identificador único da resposta
+        question_id: Referência à questão pai
+        text: Texto da alternativa
+        photo: URL ou caminho para imagem da alternativa (opcional)
+        is_correct: Indica se é a resposta correta (exatamente uma por questão)
+        explanation: Explicação sobre a resposta (opcional)
+        display_order: Ordem de exibição da alternativa
+        created_by: ID do usuário criador
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        question: Questão à qual esta resposta pertence
+        creator: Usuário que criou a resposta
+        
+    Restrições:
+        - display_order deve ser único por questão
+        - Apenas uma resposta pode ter is_correct=True por questão (via trigger DB)
+    """
     __tablename__ = "answers"
 
     id = Column(Integer, primary_key=True, index=True)
     question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True)
     text = Column(Text, nullable=False)
     photo = Column(String, nullable=True)
-    # NOTA: is_correct é NOT NULL e default=False.
-    # A garantia "exatamente UMA resposta correta por pergunta" é feita no banco via
-    # combinação de índice parcial + trigger (definidos em backend/migrations/001_create_full_schema.sql).
     is_correct = Column(Boolean, nullable=False, default=False)
     explanation = Column(Text, nullable=True)
     display_order = Column(Integer, nullable=False, default=0)
@@ -284,6 +511,35 @@ class Answer(Base):
 # Attempts models
 # -----------------------------
 class QuizAttempt(Base):
+    """
+    Modelo de tentativas de resposta a quizzes.
+    
+    Registra todas as tentativas de usuários em quizzes, incluindo
+    respostas, pontuação e tempo gasto.
+    
+    Atributos:
+        id: Identificador único da tentativa
+        user_id: Referência ao usuário que realizou a tentativa
+        quiz_id: Referência ao quiz respondido
+        started_at: Data/hora de início da tentativa
+        finished_at: Data/hora de finalização (NULL se em andamento)
+        time_spent_ms: Tempo total gasto em milissegundos
+        total_score: Pontuação total obtida
+        status: Status da tentativa (in_progress/finished/aborted)
+        answers_json: Snapshot JSONB das respostas (redundância para export)
+        report_json: Relatório JSONB com detalhes da tentativa
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        user: Usuário que realizou a tentativa
+        quiz: Quiz respondido
+        attempt_answers: Respostas individuais da tentativa
+        
+    Restrições:
+        - answers_json limitado a 1MB (via CheckConstraint)
+        - Índice composto em (user_id, quiz_id)
+        - Índice em status para filtragem
+    """
     __tablename__ = "quiz_attempts"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -293,14 +549,11 @@ class QuizAttempt(Base):
     finished_at = Column(DateTime(timezone=True), nullable=True)
     time_spent_ms = Column(BigInteger, nullable=True)
     total_score = Column(Integer, nullable=True)
-    # string-backed enum to match the migration's VARCHAR + CHECK constraints
     status = Column(Enum(AttemptStatusEnum, native_enum=False), nullable=False, default=AttemptStatusEnum.in_progress)
-    # JSONB snapshot redundante (por segurança/export). Mantive o nome original answers_json + report_json.
     answers_json = Column(JSONB, nullable=True)
     report_json = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    # relações
     user = relationship("User", back_populates="attempts", lazy="joined")
     quiz = relationship("Quiz", back_populates="attempts", lazy="joined")
     attempt_answers = relationship("QuizAttemptAnswer", back_populates="attempt", cascade="all, delete-orphan")
@@ -313,6 +566,29 @@ class QuizAttempt(Base):
 
 
 class TrialAttempt(Base):
+    """
+    Modelo de tentativas de resposta a trilhas.
+    
+    Registra todas as tentativas de usuários em trilhas de avaliação,
+    agregando informações dos quizzes constituintes.
+    
+    Atributos:
+        id: Identificador único da tentativa
+        user_id: Referência ao usuário que realizou a tentativa
+        trial_id: Referência à trilha respondida
+        started_at: Data/hora de início da tentativa
+        finished_at: Data/hora de finalização (NULL se em andamento)
+        time_spent_ms: Tempo total gasto em milissegundos
+        total_score: Pontuação total obtida em todos os quizzes
+        status: Status da tentativa (in_progress/finished/aborted)
+        report_json: Relatório JSONB com detalhes agregados da tentativa
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        user: Usuário que realizou a tentativa
+        trial: Trilha respondida
+        trial_quiz_attempts: Tentativas dos quizzes individuais da trilha
+    """
     __tablename__ = "trial_attempts"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -332,6 +608,24 @@ class TrialAttempt(Base):
 
 
 class TrialAttemptQuiz(Base):
+    """
+    Modelo de tentativas de quizzes dentro de trilhas.
+    
+    Representa a tentativa de um quiz específico dentro de uma tentativa de trilha.
+    Armazena o desempenho individual em cada quiz da trilha.
+    
+    Atributos:
+        id: Identificador único da tentativa de quiz na trilha
+        trial_attempt_id: Referência à tentativa da trilha pai
+        quiz_id: Referência ao quiz respondido
+        display_order: Ordem do quiz na trilha
+        report_json: Relatório JSONB com detalhes do quiz
+        score: Pontuação obtida neste quiz específico
+        
+    Relacionamentos:
+        trial_attempt: Tentativa de trilha pai
+        quiz: Quiz respondido
+    """
     __tablename__ = "trial_attempt_quizzes"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -346,15 +640,42 @@ class TrialAttemptQuiz(Base):
 
 
 class QuizAttemptAnswer(Base):
+    """
+    Modelo de respostas individuais em tentativas de quiz.
+    
+    Registra cada resposta dada pelo usuário durante uma tentativa de quiz.
+    Como as perguntas são sempre de escolha única, cada registro representa
+    uma única seleção de alternativa.
+    
+    Atributos:
+        id: Identificador único da resposta na tentativa
+        attempt_id: Referência à tentativa de quiz pai
+        quiz_id: Referência ao quiz (redundante, para índices)
+        question_id: Referência à questão respondida
+        selected_answer_id: Alternativa selecionada (NULL se pulou)
+        is_correct: Indica se a resposta está correta
+        points_awarded: Pontos concedidos por esta resposta
+        time_spent_ms: Tempo gasto nesta questão em milissegundos
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        attempt: Tentativa de quiz pai
+        
+    Restrições:
+        - Índice composto em (attempt_id, question_id)
+        
+    Notas:
+        - is_correct é calculado comparando selected_answer_id com answers.is_correct
+        - points_awarded usa Question.base_points como referência
+        - selected_answer_id NULL indica que o usuário pulou a questão
+    """
     __tablename__ = "quiz_attempt_answers"
 
     id = Column(Integer, primary_key=True, index=True)
     attempt_id = Column(Integer, ForeignKey("quiz_attempts.id", ondelete="CASCADE"), nullable=False, index=True)
     quiz_id = Column(Integer, ForeignKey("quizzes.id", ondelete="CASCADE"), nullable=False, index=True)
     question_id = Column(Integer, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True)
-    # selected_answer_id: referência à alternativa escolhida. Pode ser NULL para "pulou".
     selected_answer_id = Column(Integer, ForeignKey("answers.id", ondelete="SET NULL"), nullable=True, index=True)
-    # Como as perguntas são sempre de escolha única, is_correct é NOT NULL e default False.
     is_correct = Column(Boolean, nullable=False, default=False)
     points_awarded = Column(Integer, nullable=True)
     time_spent_ms = Column(BigInteger, nullable=True)
@@ -366,30 +687,57 @@ class QuizAttemptAnswer(Base):
         Index("ix_attempt_answer_attempt_question", "attempt_id", "question_id"),
     )
 
-
 # -----------------------------
-# Notas de aplicação / migração
+# Notas de implementação
 # -----------------------------
-# - A garantia "EXATAMENTE UMA resposta correta por pergunta" agora é aplicada no banco (índice parcial + trigger)
-#   através da migration `backend/migrations/001_create_full_schema.sql`.
-# - Como as respostas de tentativa são sempre fechadas e single-choice, removi payloads JSONB por resposta.
-# - is_correct em QuizAttemptAnswer é NOT NULL com default False; ao gravar a tentativa, a aplicação deve:
-#     * preencher selected_answer_id (ou deixar NULL quando usuário pulou),
-#     * calcular is_correct comparando a alternativa selecionada com answers.is_correct,
-#     * calcular points_awarded usando Question.base_points (o schema atual não define pontos por-associação).
+# 
+# Integridade de dados:
+# - A garantia "EXATAMENTE UMA resposta correta por pergunta" é aplicada no banco
+#   através de índice parcial + trigger definidos em backend/migrations/001_create_full_schema.sql
+# 
+# Tentativas e respostas:
+# - As tentativas armazenam apenas respostas fechadas (selected_answer_id)
+# - is_correct em QuizAttemptAnswer é calculado comparando selected_answer_id com answers.is_correct
+# - points_awarded usa Question.base_points como referência base
+# 
+# Trilhas (Trials):
+# - Uma vez criada, uma trilha não pode ser editada (enforced via trigger no banco)
+# - O campo is_active controla se a trilha está disponível para tentativas
+# 
+# Pontuação:
+# - Atualmente usa Question.base_points para todas as questões
+# - Para pontuação por-quiz, adicione coluna `points` em `quiz_questions` via migration futura
 #
-# Próximos passos que posso gerar pra você:
-# - Alembic migration UP/DOWN para criar esse schema e (opcional) migrar dados existentes.
-# - Trigger/funcão adicional que auto-popula is_correct/points_awarded na inserção de QuizAttemptAnswer (se quiser fazer no DB).
-# - Se no futuro desejar pontos por-quiz, adicione uma coluna `points` em `quiz_questions` via migration
-#
-# Quer que eu gere a migration Alembic (com UP/DOWN) agora ou uma função/trigger que preencha is_correct automaticamente?
+# Enums:
+# - Todos os enums usam native_enum=False para compatibilidade com migrations SQL
+# - Valores armazenados como VARCHAR com CHECK constraints no banco
 
 
 # -----------------------------
 # Scans (histórico de pesquisas por imagem)
 # -----------------------------
 class Scan(Base):
+    """
+    Modelo de histórico de pesquisas por imagem de instrumentos.
+    
+    Registra todas as buscas realizadas usando reconhecimento de imagem,
+    incluindo resultados de detecção e estatísticas de inferência.
+    
+    Atributos:
+        id: Identificador único UUID gerado automaticamente
+        photo: URL ou caminho para a foto pesquisada
+        was_detected: Indica se houve detecção bem-sucedida
+        statistics: Estatísticas JSONB da inferência (confiança, tempo, etc)
+        result_label: Rótulo/nome do instrumento detectado
+        result_confidence: Nível de confiança da detecção (0.0 a 1.0)
+        user_id: Referência ao usuário que realizou a busca (opcional)
+        photo_taken_at: Data/hora em que a foto foi capturada
+        requested_at: Data/hora da requisição de busca
+        created_at: Data de criação do registro
+        
+    Relacionamentos:
+        user: Usuário que realizou a busca (se autenticado)
+    """
     __tablename__ = "scans"
 
     id = Column(String, primary_key=True, index=True, server_default=sa_text("gen_random_uuid()"))

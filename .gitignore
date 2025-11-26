@@ -30,8 +30,18 @@ backend/.env
 backend/__pycache__/
 backend/*.pyc
 backend/*.sqlite3
-backend/static/
-backend/static/uploads/
+backend/static/avatars/*
+backend/static/quizzes/*
+backend/static/trials/*
+backend/static/questions/*
+!backend/static/avatars/.gitkeep
+!backend/static/quizzes/.gitkeep
+!backend/static/trials/.gitkeep
+!backend/static/questions/.gitkeep
+backend/routers/__pycache__/
+backend/scripts/__pycache__/
+backend/tests/__pycache__/
+backend/migrations/__pycache__/
 
 # Node / JavaScript
 node_modules/

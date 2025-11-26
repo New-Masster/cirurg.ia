@@ -1,8 +1,28 @@
-fastapi
-uvicorn[standard]
-psycopg2-binary
-python-dotenv
-sqlalchemy
-boto3
-pytest
-requests
+# ============================================
+# Backend CirurgIA - Dependências Python
+# ============================================
+
+# Framework Web
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+
+# Banco de Dados
+sqlalchemy>=2.0.0
+psycopg2-binary>=2.9.0
+
+# Autenticação e Segurança
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+
+# Validação de Dados
+pydantic>=2.0.0
+
+# Configuração
+python-dotenv>=1.0.0
+
+# Requisições HTTP (Roboflow API)
+requests>=2.31.0
+certifi>=2023.0.0
+
+# Testes
+pytest>=7.4.0
