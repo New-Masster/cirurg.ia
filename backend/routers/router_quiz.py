@@ -16,6 +16,22 @@ import datetime
 
 router = APIRouter(tags=["Quizzes & Attempts"])
 
+# Resumo das rotas (Quizzes & Tentativas):
+# - POST   /attempts/{attempt_id}/finish      : Finalizar tentativa e gerar relatório (owner ou admin)
+# - POST   /quizzes/create                    : Criar quiz com perguntas e respostas (admin)
+# - GET    /quizzes/                          : Listar quizzes (admin)
+# - GET    /admin/quizzes/{quiz_id}/stats     : Estatísticas de um quiz (admin)
+# - GET    /categories/                       : Listar categorias
+# - GET    /public/quizzes                    : Listar quizzes públicos (apenas publicados)
+# - GET    /public/quizzes/{quiz_id}          : Obter detalhes públicos de quiz (não expõe resposta correta)
+# - POST   /attempts                          : Criar tentativa de quiz (usuário autenticado)
+# - POST   /attempts/replace                  : Abortar tentativa em progresso e criar nova (atômico)
+# - PATCH  /attempts/{attempt_id}             : Atualizar tentativa (salvar respostas / abortar)
+# - GET    /attempts/{attempt_id}             : Obter tentativa (owner/admin)
+# - GET    /attempts                          : Listar tentativas do usuário (opcional status)
+# - GET/POST/PUT/DELETE para /questions e /quizzes: CRUD de questões e quizzes (admin onde aplicável)
+
+
 logger = logging.getLogger(__name__)
 
 
@@ -47,6 +63,10 @@ def _save_dataurl_as_file(dataurl: str, dest_dir: str, filename_prefix: str = No
 
 
 @router.post('/attempts/{attempt_id}/finish', summary='Finalizar uma tentativa e gerar relatório')
+# Detalhes: protegido; apenas o dono da tentativa ou perfis de gerenciamento podem finalizar.
+# Recebe o attempt_id via path. Valida que a tentativa esteja em andamento e que existam respostas salvas.
+# Comporta-se como: calcula pontuação por questão, persiste registros em QuizAttemptAnswer, atualiza status para finished
+# e popula report_json com total_score, max_score, percent e per_question.
 def finish_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     """Finaliza uma tentativa existente, calcula score e persiste report_json e quiz_attempt_answers."""
     # Obtém o usuário logado (por email presente no token)
@@ -204,17 +224,12 @@ def finish_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(ge
 
 
 @router.post('/quizzes/create', summary='Criar quiz com perguntas e respostas (admin)')
+# Detalhes: protegido para perfis de gerência (super_admin, prof_saude, estagiario).
+# Recebe payload estruturado (title, category, image opcional como data-url, questions[] com opções e índice correto).
+# Comportamento: cria category se necessário, cria quiz, salva imagens data-URL em backend/static e cria questões/alternativas.
+# Retorno: 201 com id/title e Location header apontando para /quizzes/{id}.
 def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
-    """Cria quiz, questões, alternativas e associações a partir do payload enviado pelo frontend.
-
-    Payload esperado (exemplo):
-    {
-      "category": "Medicina",
-      "title": "Título",
-      "image": "data:image/png;base64,..." | null,
-      "questions": [ { text, image, options: [{text}, ...], correctIndex }, ... ]
-    }
-    """
+    """Cria quiz, questões, alternativas e associações a partir do payload enviado pelo frontend."""
     # resolve o usuário atual no DB (para campos created_by)
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
 
@@ -371,6 +386,7 @@ def create_quiz(payload: schemas.QuizCreate = Body(...), current_user: schemas.T
 
 
 @router.get('/quizzes/', summary='Listar quizzes (admin)')
+# Detalhes: protegido (admin). Retorna lista com id, title, category, num_questions, status e created_by.
 def list_quizzes(current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
     """Retorna uma lista simples de quizzes visíveis para o gerenciador."""
     quizzes = db.query(models.Quiz).order_by(models.Quiz.id.desc()).all()
@@ -404,12 +420,10 @@ def list_quizzes(current_user: schemas.TokenData = Depends(get_current_active_us
 
 
 @router.get('/admin/quizzes/{quiz_id}/stats', summary='Estatísticas do quiz (admin)')
+# Detalhes: protegido (admin). Agrega estatísticas por quiz: lista de tentativas, métricas por questão
+# (total attempts, correct_count, incorrect_count, avg_time_ms) e top questões.
 def quiz_stats(quiz_id: int, current_user: schemas.TokenData = Depends(get_current_active_user_with_role(['super_admin','prof_saude','estagiario'])), db: Session = Depends(get_db)):
-    """Calcula estatísticas agregadas para um quiz:
-      - lista de tentativas (últimas)
-      - estatísticas por questão (tentativas, acertos, erros, %acerto)
-      - questões mais acertadas / mais erradas
-    """
+    """Calcula estatísticas agregadas para um quiz."""
     quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
     if not quiz:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
@@ -497,6 +511,7 @@ def quiz_stats(quiz_id: int, current_user: schemas.TokenData = Depends(get_curre
 
 
 @router.get('/categories/', summary='Listar categorias')
+# Detalhes: autenticado. Retorna lista simples de nomes de categorias cadastradas.
 def list_categories(current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     """Retorna lista de categorias cadastradas (apenas nomes)."""
     cats = db.query(models.Category).order_by(models.Category.name).all()
@@ -504,12 +519,10 @@ def list_categories(current_user: schemas.TokenData = Depends(get_current_user),
 
 
 @router.get('/public/quizzes', summary='Listar quizzes públicos (apenas publicados)')
+# Detalhes: público. Retorna quizzes com status 'published' (quando coluna de status existe).
+# Campos retornados: id, title, category, num_questions, resume, image.
 def list_public_quizzes(db: Session = Depends(get_db)):
-    """Retorna lista pública de quizzes que estejam com status 'published'.
-
-    Este endpoint é público (não depende de autenticação) e devolve apenas campos públicos
-    úteis para o app móvel: id, title, category, num_questions e resume (quando disponível).
-    """
+    """Retorna lista pública de quizzes que estejam com status 'published'."""
     try:
         quizzes = db.query(models.Quiz).filter(models.Quiz.status == models.QuizStatusEnum.published).order_by(models.Quiz.id.desc()).all()
     except Exception:
@@ -535,11 +548,9 @@ def list_public_quizzes(db: Session = Depends(get_db)):
 
 
 @router.get('/public/quizzes/{quiz_id}', summary='Obter detalhes públicos de um quiz (public)')
+# Detalhes: público. Retorna questões e opções para consumo público. NÃO expõe qual alternativa é correta.
 def get_public_quiz(quiz_id: int, db: Session = Depends(get_db)):
-    """Return quiz details (questions + options) for public consumption.
-
-    Does NOT expose which option is correct.
-    """
+    """Return quiz details (questions + options) for public consumption."""
     quiz = db.query(models.Quiz).filter(models.Quiz.id == quiz_id).first()
     if not quiz:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Quiz não encontrado')
@@ -575,11 +586,11 @@ def get_public_quiz(quiz_id: int, db: Session = Depends(get_db)):
 
 
 @router.post('/attempts', summary='Criar tentativa de quiz (usuário autenticado)')
+# Detalhes: autenticado. Payload minimal: { "quiz_id": <number> }.
+# Garante que apenas quizzes publicados podem ser iniciados; impede múltiplas tentativas 'in_progress' por usuário.
+# Se já existir tentativa em progresso, retorna 409 com dados da tentativa existente.
 def create_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Cria uma nova tentativa para o quiz informado.
-
-    Payload: { "quiz_id": <number> }
-    """
+    """Cria uma nova tentativa para o quiz informado."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
@@ -629,12 +640,10 @@ def create_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = 
 
 
 @router.post('/attempts/replace', summary='Abortar tentativa em progresso (se existir) e criar nova tentativa (atômico)')
+# Detalhes: autenticado. Aborta qualquer tentativa in_progress do usuário e cria nova tentavia atômica.
+# Usa transação para evitar condições de corrida; retorna id/quiz_id/started_at da nova tentativa.
 def replace_attempt(payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Atomically abort any existing in-progress attempt for the user and create a new attempt.
-
-    Payload: { "quiz_id": <number> }
-    Returns the newly created attempt record (id, quiz_id, started_at).
-    """
+    """Atomically abort any existing in-progress attempt for the user and create a new attempt."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
@@ -686,11 +695,10 @@ def replace_attempt(payload: Dict = Body(...), current_user: schemas.TokenData =
 
 
 @router.patch('/attempts/{attempt_id}', summary='Atualizar tentativa (salvar respostas / abortar)')
+# Detalhes: autenticado. Permite atualizar answers_json (lista de respostas), status (in_progress/aborted/finished) e time_spent_ms.
+# Apenas owner ou perfis de gerência podem atualizar; valida formato de answers_json.
 def update_attempt(attempt_id: int, payload: Dict = Body(...), current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Atualiza uma tentativa. Pode atualizar answers_json, status e time_spent_ms.
-
-    Permissões: apenas o dono da tentativa (ou perfis managers) pode atualizar.
-    """
+    """Atualiza uma tentativa. Pode atualizar answers_json, status e time_spent_ms."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')
@@ -737,6 +745,8 @@ def update_attempt(attempt_id: int, payload: Dict = Body(...), current_user: sch
 
 
 @router.get('/attempts/{attempt_id}', summary='Obter tentativa (owner/admin)')
+# Detalhes: autenticado. Owner da tentativa ou perfis de gerenciamento podem acessar.
+# Enriquecimento: tenta incluir texto da questão e texto das alternativas no report_json.per_question quando disponível.
 def get_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
@@ -807,8 +817,9 @@ def get_attempt(attempt_id: int, current_user: schemas.TokenData = Depends(get_c
 
 
 @router.get('/attempts', summary='Listar tentativas do usuário (opcional status)')
+# Detalhes: autenticado. Pode filtrar por status via query string (in_progress|finished|aborted).
 def list_attempts(status: Optional[str] = None, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Retorna as tentativas do usuário autenticado. Opcionalmente filtra por status (in_progress, finished, aborted)."""
+    """Retorna as tentativas do usuário autenticado."""
     db_user = db.query(models.User).filter(models.User.email == current_user.email).first()
     if not db_user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Usuário não encontrado')

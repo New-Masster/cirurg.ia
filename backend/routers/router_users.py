@@ -15,6 +15,24 @@ required_admin = get_current_active_user_with_role(["super_admin", "prof_saude",
 # --- Definição do Router ---
 router = APIRouter(tags=["Usuários (Gestão de Admin)"])
 
+# Resumo das rotas (Usuários / Gestão):
+# - GET    /users/me/                : Obter dados do usuário logado
+# - PATCH  /users/me/                : Atualizar dados do próprio usuário (name, matricula)
+# - POST   /users/me/                : Compat POST para atualizar dados do próprio usuário
+# - GET    /users/                   : Listar todos os usuários (admin)
+# - POST   /change-password/         : Alterar senha do próprio usuário
+# - POST   /admin/register-user      : Cadastrar novo usuário (admin)
+# - PUT    /admin/users/{user_id}    : Editar usuário por ID (admin)
+# - DELETE /admin/users/{user_id}    : Excluir usuário (soft-delete) (admin)
+# - PATCH  /admin/users/{user_id}/deactivate : Inativar usuário (admin)
+# - POST   /users/me/deactivate      : Usuário desativa própria conta
+# - POST   /users/me/avatar-upload   : Fazer upload do avatar (multipart)
+# - GET    /users/me/avatar          : Obter URL pública do avatar do usuário autenticado
+#
+# Observações:
+# - Rotas administrativas usam a dependência `required_admin` que exige roles de gerenciamento.
+# - Comentários detalhados por rota podem ser encontrados imediatamente acima de cada função.
+
 # ----------------------------------------------------
 # READ: Obter Dados do Próprio Usuário (CORRIGIDA - ESTAVA FALTANDO!)
 # ----------------------------------------------------

@@ -11,6 +11,14 @@ from datetime import datetime
 router = APIRouter(tags=["Scans"])
 logger = logging.getLogger("router_scans")
 
+# Resumo das rotas (Scans):
+# - POST   /scans/        : Criar um scan (histórico) — autenticado
+# - GET    /scans/        : Listar scans do usuário autenticado
+#
+# Observações:
+# - Endpoints dependem de token quando aplicável (get_current_user).
+# - As funções retornam objetos modelados por schemas.ScanOut (quando especificado).
+
 
 @router.post("/scans/", response_model=schemas.ScanOut, summary="Criar um scan (histórico)")
 def create_scan(data: schemas.ScanCreate, current_user: schemas.TokenData = Depends(get_current_user), db: Session = Depends(get_db)):

@@ -23,9 +23,23 @@ def _detect_image_mime(data: bytes) -> str:
 
 router = APIRouter(tags=["Instruments"])
 
+# Resumo das rotas (Instruments):
+# - POST /instruments            : Criar instrumento (multipart/form-data ou campos textuais). Retorna InstrumentOut.
+# - PUT /instruments/{id}        : Atualizar instrumento (aceita multipart/form-data). Retorna InstrumentOut.
+# - DELETE /instruments/{id}     : Excluir instrumento (204 No Content).
+# - GET /instruments             : Listar instrumentos com histórico resumido (recent_scans).
+# - GET /instruments/by-name/{n} : Buscar instrumento por nome (substring, case-insensitive).
+# - GET /instruments/{id}        : Obter instrumento por id.
+# - GET /instruments/{id}/photo  : Servir foto do instrumento (Large Object, redirect para URL ou caminho relativo).
+#
+
 
 @router.post("/instruments", response_model=schemas.InstrumentOut, status_code=status.HTTP_201_CREATED)
 @router.post("/instruments/", response_model=schemas.InstrumentOut, status_code=status.HTTP_201_CREATED)
+# Detalhes: protegido (admin) dependendo do esquema de autenticação do app; aceita multipart/form-data
+# com campos textuais (name, types, resume, ...) e `photo_file` para upload. Se `photo_file` for enviado,
+# o arquivo é gravado como Large Object (OID) no Postgres; se `photo` for enviado como string, é usado tal valor.
+# Retorno: InstrumentOut com `photo` normalizado em URL absoluta sempre que possível.
 async def create_instrument(
     name: str = Form(...),
     types: Optional[str] = Form(None),
@@ -96,6 +110,8 @@ async def create_instrument(
 
 @router.put('/instruments/{instrument_id}', response_model=schemas.InstrumentOut)
 @router.put('/instruments/{instrument_id}/', response_model=schemas.InstrumentOut)
+# Detalhes: atualiza campos do instrumento. Funciona também com multipart/form-data para atualizar foto.
+# Se `photo_file` enviado, grava LO e atualiza `photo` para OID; se `photo` texto for enviado, sobrescreve.
 async def update_instrument(
     instrument_id: str,
     name: Optional[str] = Form(None),
@@ -176,6 +192,7 @@ async def update_instrument(
 
 @router.delete('/instruments/{instrument_id}', status_code=status.HTTP_204_NO_CONTENT)
 @router.delete('/instruments/{instrument_id}/', status_code=status.HTTP_204_NO_CONTENT)
+# Detalhes: exclui instrumento por id. Retorna 204 se sucesso; 404 se não encontrado.
 def delete_instrument(instrument_id: str, db: Session = Depends(get_db)):
     try:
         inst = db.query(models.Instrument).filter(models.Instrument.id == instrument_id).first()
@@ -193,12 +210,9 @@ def delete_instrument(instrument_id: str, db: Session = Depends(get_db)):
 
 @router.get("/instruments", response_model=List[schemas.InstrumentWithHistory])
 @router.get("/instruments/", response_model=List[schemas.InstrumentWithHistory])
+# Detalhes: lista instrumentos ordenados por nome e inclui `recent_scans` (limit param).
+# Cada item possui `photo` normalizado para URL absoluta quando aplicável e `recent_scans` com metadados.
 def list_instruments(limit_scans: int = 3, db: Session = Depends(get_db), request: Request = None):
-    """Lista instrumentos e inclui `recent_scans` (últimos `limit_scans`) relacionados.
-
-    A foto exposta em `instrument_photo` aponta para o endpoint `/instruments/{id}/photo` (URL absoluta),
-    assim o frontend pode renderizar a mesma imagem usada na lista de instrumentos.
-    """
     try:
         items = db.query(models.Instrument).order_by(models.Instrument.name).all()
         out_list = []
@@ -270,7 +284,7 @@ def list_instruments(limit_scans: int = 3, db: Session = Depends(get_db), reques
 @router.get("/instruments/by-name/{name}", response_model=schemas.InstrumentOut)
 @router.get("/instruments/by-name/{name}/", response_model=schemas.InstrumentOut)
 def get_instrument_by_name(name: str, db: Session = Depends(get_db), request: Request = None):
-    # Busca instrumento por nome (case-insensitive, substring)
+    """Detalhes: busca por nome (substring, case-insensitive). Retorna InstrumentOut ou 404."""
     try:
         pattern = f"%{name}%"
         inst = db.query(models.Instrument).filter(models.Instrument.name.ilike(pattern)).first()
@@ -303,7 +317,7 @@ def get_instrument_by_name(name: str, db: Session = Depends(get_db), request: Re
 @router.get("/instruments/{instrument_id}", response_model=schemas.InstrumentOut)
 @router.get("/instruments/{instrument_id}/", response_model=schemas.InstrumentOut)
 def get_instrument_by_id(instrument_id: str, db: Session = Depends(get_db), request: Request = None):
-    """Busca instrumento por ID (UUID/string)."""
+    """Detalhes: busca por ID (UUID/string). Normaliza campo `photo` para URL quando apropriado."""
     try:
         inst = db.query(models.Instrument).filter(models.Instrument.id == instrument_id).first()
         if not inst:
@@ -335,11 +349,13 @@ def get_instrument_by_id(instrument_id: str, db: Session = Depends(get_db), requ
 
 @router.get("/instruments/{instrument_id}/photo")
 def get_instrument_photo(instrument_id: str, request: Request, db: Session = Depends(get_db)):
-    """Serve a foto do instrumento.
+    """Detalhes: serve a foto do instrumento.
 
-    - Se `photo` for um OID numérico (somente dígitos), lê o Large Object do Postgres e retorna bytes de imagem.
-    - Se `photo` for uma URL (começa com http), redireciona para essa URL.
-    - Se `photo` for um caminho relativo, converte em URL absoluto baseado em `request.base_url`.
+    Comportamento:
+    - Se `photo` for um OID numérico, lê Large Object do Postgres e retorna bytes com media_type detectado.
+    - Se `photo` for URL (http/https), redireciona para ela.
+    - Se for caminho relativo, constrói URL absoluto a partir de `request.base_url` e redireciona.
+    Retorna 404 quando foto/instrumento não encontrados.
     """
     try:
         inst = db.query(models.Instrument).filter(models.Instrument.id == instrument_id).first()

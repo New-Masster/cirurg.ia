@@ -14,6 +14,28 @@ import datetime
 
 router = APIRouter(tags=["Trials"])
 
+# Resumo das rotas (Trials / Trilhas):
+# - POST   /trials/create                       : Criar uma trilha com quizzes (admin)
+# - GET    /trials/                              : Listar trilhas (admin)
+# - GET    /trials/active                        : Listar trilhas ativas (usuários autenticados)
+# - GET    /public/trials                        : Listar trilhas públicas
+# - GET    /public/trials/{trial_id}             : Detalhes públicos de trilha (com quizzes)
+# - POST   /trials/{trial_id}/publish            : Publicar trilha (admin)
+# - POST   /trials/{trial_id}/archive            : Arquivar trilha (admin)
+# - GET    /trials/{trial_id}                    : Detalhes de trilha (admin)
+# - GET    /admin/trials/{trial_id}/stats        : Estatísticas da trilha (admin)
+# - POST   /trials/{trial_id}/start              : Iniciar tentativa de trilha (usuário autenticado)
+# - GET    /trials/attempts                      : Listar tentativas do usuário (opcional status)
+# - GET    /trials/attempts/{attempt_id}         : Obter tentativa de trilha (owner/admin)
+# - POST   /trials/attempts/{attempt_id}/finish  : Finalizar tentativa de trilha
+# - POST   /trials/attempts/{attempt_id}/quiz/{quiz_id}/save : Salvar relatório de quiz dentro da tentativa
+# - PATCH  /trials/attempts/{attempt_id}         : Atualizar tentativa (ex: abortar)
+# - PATCH  /trials/{trial_id}/active             : Ativar / desativar trilha (admin)
+#
+# Observações:
+# - Rotas administrativas exigem role: super_admin, prof_saude ou estagiario.
+# - Os endpoints de leitura pública tentam respeitar campos `status` e `is_active` quando disponíveis.
+
 
 # Auxiliar: salva uma data-url (base64) em backend/static e retorna o caminho público /static/
 def _save_dataurl_as_file(dataurl: str, dest_dir: str, filename_prefix: str = None) -> str | None:

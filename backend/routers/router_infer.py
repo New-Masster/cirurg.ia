@@ -8,8 +8,17 @@ import certifi
 logger = logging.getLogger("router_infer")
 router = APIRouter()
 
+# Resumo das rotas (inferência de imagens):
+# - POST /infer : Recebe imagem multipart (campo 'file'), envia para Roboflow e retorna predições normalizadas.
+#
+
 
 @router.post("/infer")
+# Detalhes: público. Recebe multipart/form-data com campo 'file' (UploadFile).
+# Valida tamanho do upload (máx ~10MB). Envia para Roboflow usando variáveis de ambiente
+# `ROBOFLOW_API_KEY` e `ROBOFLOW_MODEL_ID`. Normaliza diferentes formatos de resposta do Roboflow
+# em uma lista uniforme de objetos {label, confidence, raw} e escolhe a melhor predição por confidence.
+# Retorno: JSON com { best_label, best_confidence, predictions, raw }.
 async def infer(file: UploadFile = File(...)):
     """Recebe imagem via multipart/form-data (campo 'file'), envia para Roboflow
     e devolve a predição mais provável juntamente com a lista de predições.

@@ -15,13 +15,23 @@ from sqlalchemy import func
 
 router = APIRouter(tags=["Notificações"])
 
+# Resumo das rotas (Notificações):
+# - GET  /notifications/                       : Listar notificações visíveis ao gerenciador (admins/managers)
+# - POST /notifications/internal               : Criar notificação interna (apenas admin)
+# - POST /notifications/{note_id}/mark-read    : Marcar notificação como lida (admin)
+# - POST /notifications/{note_id}/complete     : Marcar notificação como concluída (admin)
+# - POST /notifications/{note_id}/accept       : Aceitar solicitação (criar usuário ou resetar senha), admin
+#
 required_admin = get_current_active_user_with_role([
     "super_admin", "prof_saude", "estagiario"
-])  # Apenas estudante NÃO acessa
+])
 
 @router.get("/notifications/", response_model=List[dict], summary="Listar notificações (Gerenciador)")
 def list_notifications(db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
-    """Retorna notificações visíveis para quem tem acesso ao gerenciador (exceto estudante)."""
+    """Detalhes: protegido (apenas perfis de gerência). Retorna lista de notificações de visibilidade 'admin'.
+
+    Cada item contém: id, message, related_email, visibility, created_at (ISO), read_by (CSV), status, completed_by, payload (parsed JSON quando possível).
+    """
     notes = db.query(models.Notification).filter(models.Notification.visibility == 'admin').order_by(models.Notification.created_at.desc()).all()
     result = []
     for n in notes:
@@ -47,8 +57,9 @@ def list_notifications(db: Session = Depends(get_db), current_user: schemas.Toke
 
 @router.post("/notifications/internal", status_code=status.HTTP_201_CREATED, summary="Criar notificação interna (uso do servidor)")
 def create_notification(message: str, related_email: str | None = None, visibility: str = 'admin', db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
-    """Cria uma notificação (apenas admins podem criar via API). Intended for server use when an admin triggers an action.
-    For calls that should be created by the server automatically, consider calling the DB directly or implement a background task that has proper privileges.
+    """Detalhes: cria notificação com message, optional related_email e visibility.
+
+    Autorização: apenas admins/managers. Retorna id e message da notificação criada.
     """
     n = models.Notification(message=message, related_email=related_email, visibility=visibility)
     db.add(n)
@@ -58,10 +69,13 @@ def create_notification(message: str, related_email: str | None = None, visibili
 
 @router.post("/notifications/{note_id}/mark-read", status_code=status.HTTP_200_OK, summary="Marcar notificação como lida")
 def mark_read(note_id: int, db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Detalhes: marca notificação como lida adicionando o email do usuário ao campo `read_by` (CSV).
+
+    Retorna 200 com mensagem de confirmação. 404 se nota não existir.
+    """
     n = db.query(models.Notification).filter(models.Notification.id == note_id).first()
     if not n:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notificação não encontrada")
-    # adiciona o email do usuário ao campo read_by (csv)
     existing = (n.read_by or '').split(',') if n.read_by else []
     if current_user.email not in existing:
         existing.append(current_user.email)
@@ -72,6 +86,10 @@ def mark_read(note_id: int, db: Session = Depends(get_db), current_user: schemas
 
 @router.post('/notifications/{note_id}/complete', summary='Marcar notificação como concluída (admin)')
 def complete_notification(note_id: int, db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
+    """Detalhes: marca notificação como `completed`, registra `completed_by` e timestamp.
+
+    Autorização: admin/manager. Retorna 400 se já concluída ou 404 se inexistente.
+    """
     n = db.query(models.Notification).filter(models.Notification.id == note_id).first()
     if not n:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notificação não encontrada")
@@ -86,10 +104,13 @@ def complete_notification(note_id: int, db: Session = Depends(get_db), current_u
 
 @router.post('/notifications/{note_id}/accept', summary='Aceitar solicitação: criar usuário ou resetar senha')
 def accept_notification(note_id: int, data: dict | None = Body(None), db: Session = Depends(get_db), current_user: schemas.TokenData = Depends(required_admin)):
-    """Aceita a solicitação representada pela notificação.
-    - Se for uma solicitação de cadastro, cria o usuário e retorna senha temporária.
-    - Se for uma solicitação de recuperação, redefine a senha e retorna a senha temporária.
-    Opcional: enviar {'role': 'super_admin'|'prof_saude'|'estagiario'|'estudante'} no body para definir role ao criar usuário.
+    """Detalhes: aceita a solicitação descrita na notificação.
+
+    Comportamentos:
+    - Se a notificação indicar solicitação de cadastro, cria o usuário (gera senha temporária) e marca notificação como concluída.
+    - Se indicar recuperação de senha, redefine senha do usuário e marca notificação como concluída.
+    - Pode aceitar via payload opcional {'role': ...} para definir role no momento da criação.
+    Retornos: JSON com informações da ação (ex: email, temp_password) ou erros 400/404/409 conforme o caso.
     """
     n = db.query(_models.Notification).filter(_models.Notification.id == note_id).first()
     if not n:
