@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './UsersSection.css';
@@ -45,13 +45,7 @@ import UploadCard from '../components/UploadCard';
     setSuccess(null);
   };
 
-  const handleAvatarSelect = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    setAvatarFile(file);
-    setAvatarPreview(URL.createObjectURL(file));
-    setError(null); setSuccess(null);
-  };
+  // avatar selection handled by UploadCard via handleAvatarFile
   const handleAvatarFile = (file) => {
     if (!file) return;
     setAvatarFile(file);

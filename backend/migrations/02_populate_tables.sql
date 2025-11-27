@@ -1,56 +1,39 @@
--- 005_create_instruments_and_scans.sql
--- Create tables `instruments` and `scans` and include commented INSERTs
--- Use this file to apply table creation. INSERTs are idempotent and executed
--- via DO blocks if the rows do not exist.
+-- 02_populate_tables.sql
+-- Consolidated population migration: move all data INSERTs/DO blocks
+-- from other migrations into a single idempotent population script.
+-- Generated: 2025-11-26
 
 BEGIN;
 
--- Garantir extensão pgcrypto para gen_random_uuid()
+-- Ensure pgcrypto for gen_random_uuid() / crypt()
 DO $$
 BEGIN
     BEGIN
         CREATE EXTENSION IF NOT EXISTS pgcrypto;
     EXCEPTION WHEN OTHERS THEN
-        RAISE NOTICE 'pgcrypto extension not created: %', SQLERRM;
+        RAISE NOTICE 'pgcrypto extension not created (may lack privileges): %', SQLERRM;
     END;
 END$$;
 
--- Instruments table
-CREATE TABLE IF NOT EXISTS instruments (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    RBid integer UNIQUE,
-    name varchar(255) NOT NULL,
-    photo varchar(1024),
-    description text,
-    resume varchar(2048),
-    main_functions text,
-    application text,
-    types text,
-    blade_and_usage text,
-    similars varchar(1024),
-    created_at timestamptz DEFAULT now()
-);
+-- 1) Default super_admin user (idempotent)
+DO $$
+BEGIN
+    PERFORM 1 FROM users WHERE email = 'admin@cirurgia.com';
+    IF NOT FOUND THEN
+        INSERT INTO users (email, matricula, name, hashed_password, role, created_by, created_at)
+        VALUES (
+            'admin@cirurgia.com',
+            '0000000',
+            'Super Admin',
+            crypt('admin123', gen_salt('bf')),
+            'super_admin',
+            'migration',
+            now()
+        );
+    END IF;
+END$$;
 
--- Tabela de scans (histórico de pesquisas/consultas da câmera)
-CREATE TABLE IF NOT EXISTS scans (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    photo varchar(1024) NOT NULL,
-    was_detected boolean NOT NULL,
-    statistics jsonb,
-    result_label text,
-    result_confidence double precision,
-    user_id integer REFERENCES users(id) ON DELETE SET NULL,
-    photo_taken_at timestamptz,
-    requested_at timestamptz DEFAULT now(),
-    created_at timestamptz DEFAULT now()
-);
-
-COMMIT;
-
--- --------------------------------------------------
--- INSERTS: insert instruments if they do not exist
--- --------------------------------------------------
-
+-- 2) Populate instruments (idempotent DO blocks)
 -- Bisturi
 DO $$
 BEGIN
@@ -130,3 +113,54 @@ BEGIN
         );
     END IF;
 END$$;
+
+-- 3) Populate user_statistics from historical attempts (idempotent upsert)
+-- This aggregates existing quiz_attempts and trial_attempts into user_statistics.
+INSERT INTO user_statistics (user_id, time_active_ms, questions_answered, cumulative_points, quizzes_answered, trials_answered, updated_at)
+SELECT
+    u.id AS user_id,
+    COALESCE(qa_time.total_quiz_time_ms, 0) + COALESCE(tt_time.total_trial_time_ms, 0) AS time_active_ms,
+    COALESCE(q_answers.questions_answered, 0) AS questions_answered,
+    COALESCE(qat.cumulative_points, 0) AS cumulative_points,
+    COALESCE(qat.quizzes_answered, 0) AS quizzes_answered,
+    COALESCE(tt.trials_answered, 0) AS trials_answered,
+    now() AS updated_at
+FROM users u
+LEFT JOIN (
+    SELECT user_id, SUM(COALESCE(time_spent_ms,0)) AS total_quiz_time_ms
+    FROM quiz_attempts
+    GROUP BY user_id
+) qa_time ON qa_time.user_id = u.id
+LEFT JOIN (
+    SELECT user_id, SUM(COALESCE(time_spent_ms,0)) AS total_trial_time_ms
+    FROM trial_attempts
+    GROUP BY user_id
+) tt_time ON tt_time.user_id = u.id
+LEFT JOIN (
+    SELECT qa.user_id,
+           COUNT(*) FILTER (WHERE qaa.selected_answer_id IS NOT NULL) AS questions_answered
+    FROM quiz_attempts qa
+    JOIN quiz_attempt_answers qaa ON qaa.attempt_id = qa.id
+    GROUP BY qa.user_id
+) q_answers ON q_answers.user_id = u.id
+LEFT JOIN (
+    SELECT user_id,
+           COUNT(*) FILTER (WHERE status = 'finished' OR finished_at IS NOT NULL) AS quizzes_answered,
+           COALESCE(SUM(COALESCE(total_score,0)),0) AS cumulative_points
+    FROM quiz_attempts
+    GROUP BY user_id
+) qat ON qat.user_id = u.id
+LEFT JOIN (
+    SELECT user_id, COUNT(*) FILTER (WHERE status = 'finished' OR finished_at IS NOT NULL) AS trials_answered
+    FROM trial_attempts
+    GROUP BY user_id
+) tt ON tt.user_id = u.id
+ON CONFLICT (user_id) DO UPDATE
+SET time_active_ms = EXCLUDED.time_active_ms,
+    questions_answered = EXCLUDED.questions_answered,
+    cumulative_points = EXCLUDED.cumulative_points,
+    quizzes_answered = EXCLUDED.quizzes_answered,
+    trials_answered = EXCLUDED.trials_answered,
+    updated_at = now();
+
+COMMIT;

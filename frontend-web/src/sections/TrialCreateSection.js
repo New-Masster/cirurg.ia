@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
-import resolveImageUrl from '../utils/resolveImageUrl';
 import './QuizCreateSection.css';
 import UploadCard from '../components/UploadCard';
 
@@ -15,13 +14,7 @@ const TrialCreateSection = ({ onBack, onCreated, onCreateQuiz }) => {
   const [selectedQuizzes, setSelectedQuizzes] = useState([]);
   const [creating, setCreating] = useState(false);
 
-  const handleImageChange = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => setImage(reader.result);
-    reader.readAsDataURL(f);
-  };
+  // Upload handled by UploadCard inline callback; removed unused handler
 
   useEffect(() => {
     let mounted = true;

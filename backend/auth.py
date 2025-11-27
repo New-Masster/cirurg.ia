@@ -99,7 +99,18 @@ def verify_password(password: str, hashed_password: str) -> bool:
         >>> verify_password("senha_errada", hashed)
         False
     """
-    return pwd_context.verify(password, hashed_password)
+    try:
+        return pwd_context.verify(password, hashed_password)
+    except ValueError as e:
+        # Passlib/bcrypt raises ValueError when password bytes length > 72.
+        # As a fallback, safely truncate the UTF-8 bytes to 72 and retry verification.
+        msg = str(e)
+        if "72" in msg or "bytes" in msg:
+            password_bytes = password.encode("utf-8")[:72]
+            truncated = password_bytes.decode("utf-8", errors="ignore")
+            return pwd_context.verify(truncated, hashed_password)
+        # Re-raise if it's a different ValueError
+        raise
 
 
 # -----------------------------

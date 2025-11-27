@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { FiEdit, FiLink, FiCheckCircle, FiXCircle } from 'react-icons/fi';
+// removed unused icon imports (icons are used via img assets)
 import publicarIcon from '../assets/icons/publicar.svg';
 import arquivarIcon from '../assets/icons/arquivar.svg';
 import detalhesIcon from '../assets/icons/detalhes.svg';

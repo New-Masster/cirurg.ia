@@ -47,7 +47,7 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
       }
 
       // Se detalhes já carregados, apenas expande
-      const q = (trial && trial.quizzes || []).find(x => x.id === quizId);
+      const q = ((trial && trial.quizzes) || []).find(x => x.id === quizId);
       if (q && q.details) {
         copy.add(quizId);
         return copy;
@@ -105,6 +105,7 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
   if (loading) return <div>Carregando...</div>;
   if (error) return <div>{error}</div>;
   if (!trial) return <div>Trilha não encontrada.</div>;
+  const imageSrc = trial.image ? (trial.image.startsWith('http') ? trial.image : `${API_BASE_URL}${trial.image}`) : null;
 
   return (
     <div className="trial-detail">
@@ -123,7 +124,7 @@ const TrialDetailView = ({ trialId, onBack, onUpdated }) => {
 
       <div className="trial-resume">
         <p>{trial.resume}</p>
-        {trial.image && <img className="trial-image" src={trial.image && trial.image.startsWith('http') ? trial.image : `${API_BASE_URL}${trial.image}`} alt="trials" />}
+        {imageSrc && <img className="trial-image" src={imageSrc} alt="trials" />}
       </div>
 
       <div style={{marginTop:18}}>

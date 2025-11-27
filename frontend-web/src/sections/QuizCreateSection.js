@@ -120,6 +120,11 @@ const QuizCreateSection = ({ onBack }) => {
 
   const setOptionText = (qId, optId, text) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, options: q.options.map(o => o.id === optId ? { ...o, text } : o) } : q));
 
+  // helpers para manipular questões (adicionar, remover, atualizar)
+  const addQuestion = () => setQuestions(qs => [...qs, emptyQuestion()]);
+  const removeQuestion = (qId) => setQuestions(qs => qs.filter(q => q.id !== qId));
+  const updateQuestion = (qId, patch) => setQuestions(qs => qs.map(q => q.id === qId ? { ...q, ...patch } : q));
+
   const handleQuestionImage = (qId, file) => {
     if (!file) return;
     const reader = new FileReader();

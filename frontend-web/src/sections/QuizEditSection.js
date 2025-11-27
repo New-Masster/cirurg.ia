@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
 import './QuizCreateSection.css';
-import resolveImageUrl from '../utils/resolveImageUrl';
 import UploadCard from '../components/UploadCard';
 
 const emptyOption = () => ({ id: Date.now() + Math.random(), text: '' });
@@ -94,13 +93,7 @@ const QuizEditSection = ({ quizId, onBack, onSaved }) => {
     return () => { mounted = false; };
   }, [quizId]);
 
-  const handleImageChange = (e) => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const reader = new FileReader();
-    reader.onload = () => setImage(reader.result);
-    reader.readAsDataURL(f);
-  };
+  // image changes are handled via UploadCard; keep handlers inline where used
 
   const addQuestion = () => setQuestions(qs => [...qs, emptyQuestion()]);
   const removeQuestion = (id) => setQuestions(qs => qs.filter(q => q.id !== id));
